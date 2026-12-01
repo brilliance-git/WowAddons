@@ -1,6 +1,8 @@
 # BiS Tracker changelog
 
 ## 1.0
+- Built-in Warrior lists: Fury and Prot from Wowhead's WoW: Forever BiS guides (patch 1.60.1), with the guides' tiers. `/bis reset confirm` reloads them.
+- Tier labels (`; Great`) and per-list slots (`Off Hand: 871`) in the import format; two-handers have their own slot group.
 - Two named BiS lists per character, imported from item IDs, links, Wowhead item URLs or a pasted guide table (matched by item name).
 - Item tooltips show the item's slot and rank on each list, what the other list wants in that slot, whether you have it, and which boss drops it.
 - Blue/orange/gold borders on list items in bags, the loot window and roll frames; chat alerts when one drops, is rolled on or is looted.

@@ -95,6 +95,7 @@ local function makeCell(i)
 end
 
 local function fillSide(b, li, id, rank, of, slot)
+  local tier = id and Lists.data[li].tiers and Lists.data[li].tiers[id]
   b.li, b.itemID = li, id
   if not id then
     b.icon:Hide(); b.name:SetText(""); b.sub:SetText(""); b:EnableMouse(false)
@@ -107,7 +108,8 @@ local function fillSide(b, li, id, rank, of, slot)
   local on = Lists.On(id)
   local both = on and on[1] and on[2]
   local have = ns.Core.Have(id)
-  local prefix = of > 1 and ("|cff888888" .. ((slot == "FINGER" or slot == "TRINKET") and rank or (rank == 1 and "BiS" or "alt")) .. "|r ") or ""
+  local short = tier or (of > 1 and ((slot == "FINGER" or slot == "TRINKET") and tostring(rank) or (rank == 1 and "BiS" or "alt")))
+  local prefix = short and ("|cff888888" .. short .. "|r ") or ""
   b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
     .. (both and (" |cff" .. Lists.BOTH .. "both|r") or ""))
   b.sub:SetText(Sources.Describe(id) or "source unknown")
@@ -266,10 +268,11 @@ local function buildImport()
   help:SetJustifyH("LEFT")
   help:SetText("One item per line, best first within each slot. Item IDs, Wowhead item URLs, item links "
     .. "(shift-click items while this box has focus) or a gear table copied from a guide page all work. "
+    .. "\"Off Hand: 871\" puts an item in a slot; \"; Great\" at the end labels its tier. "
     .. "Lines starting with # are ignored. Saving replaces the whole list.")
 
   local sf = CreateFrame("ScrollFrame", "BisTrackerImportScroll", f, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 14, -110)
+  sf:SetPoint("TOPLEFT", 14, -124)
   sf:SetPoint("BOTTOMRIGHT", -34, 46)
   local bg = f:CreateTexture(nil, "BACKGROUND")
   bg:SetColorTexture(0, 0, 0, 0.5)
@@ -288,8 +291,8 @@ local function buildImport()
   local save = smallButton(f, "Save", 100, 22)
   save:SetPoint("BOTTOMRIGHT", -14, 14)
   save:SetScript("OnClick", function()
-    local ids, missed = Lists.Parse(f.box:GetText(), Sources.ResolveName)
-    ns.Core.SetList(f.li, f.name:GetText(), ids)
+    local ids, missed, slots, tiers = Lists.Parse(f.box:GetText(), Sources.ResolveName)
+    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers)
     ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
     if #missed > 0 then
       ns.Core.print("|cffff8040couldn't match " .. #missed .. " line(s)|r (use the item ID or a link for these):")
@@ -320,7 +323,7 @@ function UI.Import(li)
   importFrame.li = li
   importFrame.title:SetText("Import " .. Lists.Name(li))
   importFrame.name:SetText(Lists.Name(li))
-  importFrame.box:SetText(Lists.Format(Lists.data[li].items, function(id)
+  importFrame.box:SetText(Lists.Format(Lists.data[li], function(id)
     local name = (C_Item and C_Item.GetItemInfo or GetItemInfo)(id)
     return name
   end))

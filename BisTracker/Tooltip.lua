@@ -14,21 +14,16 @@ local function itemLines(tt, id)
   local w = Lists.Where(id)
   if not w then return end
   local core = ns.Core
-  local slotName = Lists.SLOT_NAME[w.slot] or w.slot
   tt:AddLine(" ")
   local head = "|cffffd100BiS|r" .. (core.Have(id) and "  |cff40ff40(you have it)|r" or "")
   tt:AddLine(head)
   for li = 1, Lists.COUNT do
     local r = w[li]
-    if r and r.rank then
-      local rank
-      if r.of <= 1 then rank = "BiS"
-      elseif w.slot == "FINGER" or w.slot == "TRINKET" then rank = "pick " .. r.rank .. " of " .. r.of
-      else rank = r.rank == 1 and ("BiS, " .. (r.of - 1) .. " alt" .. (r.of > 2 and "s" or ""))
-                  or ("alt #" .. (r.rank - 1)) end
-      tt:AddLine("  " .. Lists.Colored(li) .. ": |cffffffff" .. slotName .. "|r - " .. rank)
+    local slotName = Lists.SLOT_NAME[r.slot] or r.slot
+    if r.rank then
+      tt:AddLine("  " .. Lists.Colored(li) .. ": |cffffffff" .. slotName .. "|r - " .. Lists.RankText(r))
     else
-      local others = r and r.others or {}
+      local others = r.others or {}
       if #others == 0 then
         tt:AddLine("  " .. Lists.Colored(li) .. ": " .. GREY .. "not listed (nothing for " .. slotName .. ")|r")
       else

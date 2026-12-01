@@ -11,14 +11,15 @@ Lists.COLORS = { "66ccff", "ff9933" }   -- list 1 blue, list 2 orange
 Lists.BOTH = "ffd100"                   -- gold when an item is on both
 
 -- Equip slot -> the slot group a BiS list fills. Rings and trinkets are one
--- group each (you wear two), and every main-hand weapon competes with the others.
+-- group each (you wear two). One-handers are Main Hand unless a list puts
+-- them in Off Hand ("Off Hand: 871"); two-handers are their own group.
 local SLOT_OF = {
   INVTYPE_HEAD = "HEAD", INVTYPE_NECK = "NECK", INVTYPE_SHOULDER = "SHOULDER",
   INVTYPE_CLOAK = "BACK", INVTYPE_CHEST = "CHEST", INVTYPE_ROBE = "CHEST",
   INVTYPE_WRIST = "WRIST", INVTYPE_HAND = "HANDS", INVTYPE_WAIST = "WAIST",
   INVTYPE_LEGS = "LEGS", INVTYPE_FEET = "FEET", INVTYPE_FINGER = "FINGER",
   INVTYPE_TRINKET = "TRINKET",
-  INVTYPE_WEAPON = "MAINHAND", INVTYPE_2HWEAPON = "MAINHAND", INVTYPE_WEAPONMAINHAND = "MAINHAND",
+  INVTYPE_WEAPON = "MAINHAND", INVTYPE_2HWEAPON = "TWOHAND", INVTYPE_WEAPONMAINHAND = "MAINHAND",
   INVTYPE_WEAPONOFFHAND = "OFFHAND", INVTYPE_SHIELD = "OFFHAND", INVTYPE_HOLDABLE = "OFFHAND",
   INVTYPE_RANGED = "RANGED", INVTYPE_RANGEDRIGHT = "RANGED", INVTYPE_THROWN = "RANGED",
   INVTYPE_RELIC = "RANGED",
@@ -30,18 +31,20 @@ local SLOT_OF_LABEL = {
   cloak = "BACK", chest = "CHEST", robe = "CHEST", wrist = "WRIST", wrists = "WRIST",
   hands = "HANDS", hand = "HANDS", waist = "WAIST", legs = "LEGS", feet = "FEET",
   finger = "FINGER", ring = "FINGER", trinket = "TRINKET",
-  ["one-hand"] = "MAINHAND", ["two-hand"] = "MAINHAND", ["main hand"] = "MAINHAND",
-  ["off hand"] = "OFFHAND", ["held in off-hand"] = "OFFHAND", ["held in off hand"] = "OFFHAND",
+  ["one-hand"] = "MAINHAND", ["two-hand"] = "TWOHAND", ["main hand"] = "MAINHAND", mainhand = "MAINHAND",
+  ["2h"] = "TWOHAND", twohand = "TWOHAND", ["1h"] = "MAINHAND",
+  ["off hand"] = "OFFHAND", offhand = "OFFHAND", ["off-hand"] = "OFFHAND",
+  ["held in off-hand"] = "OFFHAND", ["held in off hand"] = "OFFHAND",
   shield = "OFFHAND", ranged = "RANGED", thrown = "RANGED", relic = "RANGED", wand = "RANGED",
-  libram = "RANGED", idol = "RANGED", totem = "RANGED",
+  libram = "RANGED", idol = "RANGED", totem = "RANGED", ["ranged/relic"] = "RANGED", other = "OTHER",
 }
 
 Lists.SLOT_ORDER = { "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS",
-                     "FEET", "FINGER", "TRINKET", "MAINHAND", "OFFHAND", "RANGED", "OTHER" }
+                     "FEET", "FINGER", "TRINKET", "MAINHAND", "TWOHAND", "OFFHAND", "RANGED", "OTHER" }
 Lists.SLOT_NAME = {
   HEAD = "Head", NECK = "Neck", SHOULDER = "Shoulder", BACK = "Back", CHEST = "Chest",
   WRIST = "Wrist", HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet",
-  FINGER = "Ring", TRINKET = "Trinket", MAINHAND = "Main Hand", OFFHAND = "Off Hand",
+  FINGER = "Ring", TRINKET = "Trinket", MAINHAND = "Main Hand", TWOHAND = "Two-Hand", OFFHAND = "Off Hand",
   RANGED = "Ranged/Relic", OTHER = "Other",
 }
 
@@ -50,8 +53,17 @@ Lists.equipLocOf = nil
 -- Set by the addon: function(itemID) -> journal label ("Head, Plate") or nil.
 Lists.labelOf = nil
 
--- Which slot group an item fills; "OTHER" when we can't tell (yet).
-function Lists.SlotOf(itemID)
+-- A slot label ("Off Hand", "ring", "2h") -> slot group, or nil.
+function Lists.SlotFromLabel(label)
+  if type(label) ~= "string" then return nil end
+  return SLOT_OF_LABEL[label:lower():match("^%s*(.-)%s*$")]
+end
+
+-- Which slot group an item fills on list li (its override there, if any);
+-- "OTHER" when we can't tell (yet).
+function Lists.SlotOf(itemID, li)
+  local l = li and Lists.data and Lists.data[li]
+  if l and l.slots and l.slots[itemID] then return l.slots[itemID] end
   local loc = Lists.equipLocOf and Lists.equipLocOf(itemID)
   if loc and SLOT_OF[loc] then return SLOT_OF[loc] end
   local label = Lists.labelOf and Lists.labelOf(itemID)
@@ -73,33 +85,49 @@ end
 -- a Wowhead URL (".../item=19019/..."), "Head: 16866", or a bare number.
 -- Lines with no number go to resolve(line) -> itemID, which looks for an
 -- item *name* in the line, so a gear table copied from a guide page works.
+-- "Off Hand: 871" pins the item to a slot on this list; "; Great" after the
+-- item (or a line starting with BiS/Great/Good/Option, as guide tables do)
+-- sets its tier label.
 -- Lines starting with # or -- are comments. Duplicates are dropped.
--- Returns ids, and the lines that looked like items but couldn't be matched.
+-- Returns ids, missed lines, slots { [id] = slot }, tiers { [id] = label }.
+local TIER_WORDS = { "Offensive BiS", "Defensive BiS", "BiS", "Great", "Good", "Option" }
 function Lists.Parse(text, resolve)
-  local ids, seen, missed = {}, {}, {}
-  if type(text) ~= "string" then return ids, missed end
+  local ids, seen, missed, slots, tiers = {}, {}, {}, {}, {}
+  if type(text) ~= "string" then return ids, missed, slots, tiers end
   for line in (text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
     local trimmed = line:match("^%s*(.-)%s*$")
     if trimmed ~= "" and not trimmed:find("^#") and not trimmed:find("^%-%-") then
       -- A bare number only counts at the start ("16866  Lionheart Helm") or
       -- after a label ("Head: 16866"); elsewhere in a copied table row it's
       -- more likely an item level or a stat.
+      local tier = trimmed:match(";%s*([^;]-)%s*$")
+      if tier then trimmed = trimmed:gsub("%s*;[^;]*$", "") end
+      if not tier then
+        for _, w in ipairs(TIER_WORDS) do
+          local lw = trimmed:lower()
+          if lw:sub(1, #w) == w:lower() and not lw:sub(#w + 1, #w + 1):find("[%w']") then tier = w; break end
+        end
+      end
+      if tier == "" then tier = nil end
+      local label, lid = trimmed:match("^([%a%s%-/]+):%s*(%d+)")
+      local slot = label and Lists.SlotFromLabel(label)
       local id = trimmed:match("|Hitem:(%d+)") or trimmed:match("[?&/]item=(%d+)")
-        or trimmed:match("^item:(%d+)") or trimmed:match("^(%d+)%f[%D]")
-        or trimmed:match("^[%a%s%-]+:%s*(%d+)%s*$")
+        or trimmed:match("^item:(%d+)") or trimmed:match("^(%d+)%f[%D]") or lid
       id = tonumber(id)
       if not id and resolve then id = resolve(trimmed) end
       if id and id > 0 then
         if not seen[id] then
           seen[id] = true
           ids[#ids + 1] = id
+          slots[id] = slot
+          tiers[id] = tier
         end
       elseif trimmed:find("%a%a%a") then
         missed[#missed + 1] = trimmed
       end
     end
   end
-  return ids, missed
+  return ids, missed, slots, tiers
 end
 
 -- Find an item name inside a line of text. `names` = { [lowercased name] = id }.
@@ -119,12 +147,15 @@ function Lists.MatchName(line, names)
   return best
 end
 
--- Item IDs -> text the import box shows (one per line, with the name when known).
-function Lists.Format(ids, nameOf)
+-- A list -> text the import box shows: "[Slot: ]ID  Name[ ; Tier]" per line.
+function Lists.Format(list, nameOf)
   local out = {}
-  for _, id in ipairs(ids or {}) do
+  for _, id in ipairs(list.items or {}) do
     local name = nameOf and nameOf(id)
-    out[#out + 1] = name and (id .. "  " .. name) or tostring(id)
+    local slot = list.slots and list.slots[id]
+    local tier = list.tiers and list.tiers[id]
+    out[#out + 1] = (slot and (Lists.SLOT_NAME[slot] .. ": ") or "") .. id .. (name and ("  " .. name) or "")
+      .. (tier and ("  ; " .. tier) or "")
   end
   return table.concat(out, "\n")
 end
@@ -163,7 +194,7 @@ function Lists.InSlot(li, slot)
   local out = {}
   local l = Lists.data and Lists.data[li]
   for _, id in ipairs((l and l.items) or {}) do
-    if Lists.SlotOf(id) == slot then out[#out + 1] = id end
+    if Lists.SlotOf(id, li) == slot then out[#out + 1] = id end
   end
   return out
 end
@@ -176,28 +207,46 @@ function Lists.On(itemID)
 end
 
 -- Where an item sits on each list:
--- { slot = "HEAD", [li] = { rank = 1, of = 2 } or { rank = nil, others = { ids in that slot } } }
+-- { slot = "HEAD", [li] = { slot, rank = 1, of = 2, tier = "BiS" }
+--                       or { slot, others = { ids that list wants in that slot } } }
 -- Returns nil when it's on neither list.
 function Lists.Where(itemID)
-  if not Lists.On(itemID) then return nil end
+  local on = Lists.On(itemID)
+  if not on then return nil end
   local slot = Lists.SlotOf(itemID)
+  for li = 1, Lists.COUNT do
+    if on[li] then slot = Lists.SlotOf(itemID, li); break end
+  end
   local res = { slot = slot }
   for li = 1, Lists.COUNT do
-    local inSlot = Lists.InSlot(li, slot)
+    local mySlot = on[li] and Lists.SlotOf(itemID, li) or slot
+    local inSlot = Lists.InSlot(li, mySlot)
     local rank
     for i, id in ipairs(inSlot) do
       if id == itemID then rank = i; break end
     end
+    local tier = Lists.data[li].tiers and Lists.data[li].tiers[itemID]
     if rank then
-      res[li] = { rank = rank, of = #inSlot }
-    elseif index[itemID] and index[itemID][li] then
+      res[li] = { slot = mySlot, rank = rank, of = #inSlot, tier = tier }
+    elseif on[li] then
       -- On the list but its slot isn't known yet (item not cached): still say so.
-      res[li] = { rank = 1, of = 1 }
+      res[li] = { slot = mySlot, rank = 1, of = 1, tier = tier }
     else
-      res[li] = { others = inSlot }
+      res[li] = { slot = mySlot, others = inSlot }
     end
   end
   return res
+end
+
+-- How an item ranks, for display: the guide's tier when the list has one
+-- ("Great"), else "BiS" / "alt #2", or "pick 2 of 3" for rings and trinkets.
+function Lists.RankText(r)
+  if not (r and r.rank) then return nil end
+  local pos = r.of > 1 and (" (" .. r.rank .. " of " .. r.of .. ")") or ""
+  if r.tier then return r.tier .. pos end
+  if r.of <= 1 then return "BiS" end
+  if r.slot == "FINGER" or r.slot == "TRINKET" then return "pick " .. r.rank .. " of " .. r.of end
+  return r.rank == 1 and ("BiS" .. pos) or ("alt #" .. (r.rank - 1) .. pos)
 end
 
 -- Color for an item's highlight: gold on both lists, else that list's color.

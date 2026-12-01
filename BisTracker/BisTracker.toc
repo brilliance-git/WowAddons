@@ -9,6 +9,7 @@
 ## X-Website: https://github.com/brilliance-git/WowAddons
 
 Lists.lua
+Seed.lua
 Sources.lua
 Core.lua
 Tooltip.lua

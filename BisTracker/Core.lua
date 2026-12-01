@@ -75,11 +75,13 @@ function Core.Refresh()
   end)
 end
 
--- Replace a list's items (and name).
-function Core.SetList(li, name, ids)
+-- Replace a list's items (and name, slot overrides, tier labels).
+function Core.SetList(li, name, ids, slots, tiers)
   local l = BisTrackerDB.lists[li]
   if name and name ~= "" then l.name = name end
   l.items = ids
+  l.slots = slots or {}
+  l.tiers = tiers or {}
   Lists.Invalidate()
   Sources.Invalidate()
   Core.Refresh()
@@ -99,6 +101,8 @@ function Core.RemoveItem(li, id)
   for i, x in ipairs(l.items) do
     if x == id then
       table.remove(l.items, i)
+      if l.slots then l.slots[id] = nil end
+      if l.tiers then l.tiers[id] = nil end
       Lists.Invalidate()
       Core.Refresh()
       return true
@@ -110,12 +114,12 @@ end
 -- Move an item up (-1) or down (+1) among the items of the same slot.
 function Core.MoveItem(li, id, dir)
   local items = BisTrackerDB.lists[li].items
-  local slot = Lists.SlotOf(id)
+  local slot = Lists.SlotOf(id, li)
   local pos
   for i, x in ipairs(items) do if x == id then pos = i end end
   if not pos then return end
   local j = pos + dir
-  while items[j] and Lists.SlotOf(items[j]) ~= slot do j = j + dir end
+  while items[j] and Lists.SlotOf(items[j], li) ~= slot do j = j + dir end
   if not items[j] then return end
   items[pos], items[j] = items[j], items[pos]
   Lists.Invalidate()
@@ -144,8 +148,7 @@ local function where(id)
   for li = 1, Lists.COUNT do
     local r = w[li]
     if r and r.rank then
-      parts[#parts + 1] = Lists.Colored(li) .. " " .. Lists.SLOT_NAME[w.slot]
-        .. (r.of > 1 and (" #" .. r.rank) or "")
+      parts[#parts + 1] = Lists.Colored(li) .. " " .. Lists.SLOT_NAME[r.slot] .. " " .. Lists.RankText(r)
     end
   end
   return table.concat(parts, ", ")
@@ -202,6 +205,30 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
+-- Replace both lists with the guide lists in Seed.lua for your class.
+function Core.LoadSeed(quiet)
+  local _, class = UnitClass("player")
+  local seed = ns.Seed and ns.Seed[class]
+  if not seed then
+    if not quiet then print("no built-in lists for your class; use Import.") end
+    return false
+  end
+  for li = 1, Lists.COUNT do
+    local s = seed[li]
+    if s then
+      local ids, _, slots, tiers = Lists.Parse(s.text)
+      BisTrackerDB.lists[li] = { name = s.name, items = ids, slots = slots, tiers = tiers }
+    end
+  end
+  Lists.data = BisTrackerDB.lists
+  Lists.Invalidate()
+  Sources.Invalidate()
+  if not quiet then Core.Refresh() end
+  print("loaded the built-in lists: " .. Lists.Colored(1) .. " and " .. Lists.Colored(2)
+    .. " (" .. (seed.source or "guide") .. ").")
+  return true
+end
+
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
@@ -212,19 +239,13 @@ local function initDB()
   for k, v in pairs(DEFAULTS) do
     if db[k] == nil then db[k] = type(v) == "table" and {} or v end
   end
-  if type(db.lists) ~= "table" or #db.lists == 0 then
-    db.lists = {}
-    -- Seed lists from Seed.lua for this class, if there are any.
-    local seed = ns.Seed and ns.Seed.For and ns.Seed.For()
-    for li = 1, Lists.COUNT do
-      local s = seed and seed[li]
-      db.lists[li] = { name = (s and s.name) or ("List " .. li), items = (s and { unpack(s.items) }) or {} }
-    end
-  end
+  if type(db.lists) ~= "table" then db.lists = {} end
   for li = 1, Lists.COUNT do
     db.lists[li] = db.lists[li] or { name = "List " .. li, items = {} }
-    db.lists[li].items = db.lists[li].items or {}
+    local l = db.lists[li]
+    l.items, l.slots, l.tiers = l.items or {}, l.slots or {}, l.tiers or {}
   end
+  db.seeded = db.seeded or false
   Lists.data = db.lists
   Lists.Invalidate()
 end
@@ -235,6 +256,10 @@ f:SetScript("OnEvent", function(_, event, ...)
     -- The journal addon can load after us; rebuild the drop index when it does.
     if ... == "ForeverDungeonJournal" then Sources.Invalidate(); Core.Refresh() end
   elseif event == "PLAYER_LOGIN" then
+    -- First run with both lists empty: start from the guide lists for this class.
+    local db = BisTrackerDB
+    if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
+    db.seeded = true
     for _, ev in ipairs({ "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
                           "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
@@ -291,6 +316,7 @@ local HELP = {
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
+  "/bis reset confirm - replace both lists with the built-in guide lists for your class",
 }
 
 local function itemFrom(text)
@@ -342,6 +368,12 @@ SlashCmdList.BISTRACKER = function(msg)
       print(string.format("%s%s: %d needed (%s)", d.name, d.level and (" (" .. d.level .. ")") or "",
         d.need, table.concat(bosses, ", ")))
     end
+  elseif cmd == "reset" then
+    if rest:lower() ~= "confirm" then
+      print("this replaces BOTH lists with the built-in guide lists. Type |cffffd100/bis reset confirm|r to do it.")
+      return
+    end
+    Core.LoadSeed()
   elseif cmd == "alerts" then
     BisTrackerDB.alerts = not BisTrackerDB.alerts
     print("drop alerts " .. (BisTrackerDB.alerts and "on" or "off"))

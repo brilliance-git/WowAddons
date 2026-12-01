@@ -13,6 +13,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 | File | What it does |
 |---|---|
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
+| `Seed.lua` | Built-in lists (Warrior: Fury and Prot from the Wowhead WoW: Forever guides) |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
 | `Core.lua` | Settings, events, loot and roll alerts, slash commands |
 | `Tooltip.lua` | Item tooltip lines and boss tooltip lines |
@@ -22,32 +23,39 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 ## Setting up your lists
 
-`/bis` opens the window. Click **Import list 1** (or 2), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
+**Warriors start with lists already loaded:** Fury (list 1) and Prot (list 2), from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Great, Good, Option) in the guide's order. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
+
+To use other lists, or another class: `/bis` opens the window. Click **Import list 1** (or 2), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
 
 - item IDs: `12640` or `Head: 12640`
 - Wowhead item URLs: `https://www.wowhead.com/forever/item=12640/lionheart-helm`
 - item links: shift-click items while the import box has focus
 - a gear table copied from a guide page (select the table in your browser, copy, paste). Lines are matched by item name against ForeverDungeonJournal's loot and the items your client has cached. Anything it can't match is printed in chat after saving, so you can add those by ID.
 
-Saving replaces the whole list. Reopening Import shows the current list as `ID  Name` lines you can edit.
+Two optional extras per line:
+
+- `Off Hand: 871` puts the item in that slot on this list. Use it for one-handers you want in your off hand, since the game can't tell main hand from off hand for most of them.
+- `; Great` at the end gives the item a tier label. When you paste a guide table, a line that starts with BiS / Offensive BiS / Great / Good / Option gets that tier automatically.
+
+Saving replaces the whole list. Reopening Import shows the current list as `Slot: ID  Name ; Tier` lines you can edit.
 
 Or one item at a time: `/bis add 1 [item]`, `/bis remove [item]`, `/bis name 1 Fury`.
 
-Slots: rings and trinkets are one group each (you wear two), every main-hand or two-hand weapon competes in **Main Hand**, and shields and off-hand items go in **Off Hand**.
+Slots: rings and trinkets are one group each (you wear two). One-handers go in **Main Hand** unless a list puts them in **Off Hand**. Two-handers get their own **Two-Hand** group, and shields and held-in-off-hand items go in **Off Hand**.
 
 ## What you get
 
 - **Item tooltips** on anything on either list:
   ```
   BiS  (you have it)
-    Fury: Head - BiS
-    Prot: wants Helm of Valor
-    Drops: Warchief Rend Blackhand - Blackrock Spire
+    Fury: Main Hand - BiS (1 of 7)
+    Prot: Main Hand - Great (3 of 11)
+    Drops: ...
   ```
-  Ranks read `BiS`, `alt #1`, `alt #2`... For rings and trinkets it's `pick 2 of 3`.
+  or, for an item only one list wants, `Prot: wants Wristguards of Heroism` (the other list's top pick for that slot). The rank is the item's tier and its place among that list's items for the slot. Items you imported without tiers read `BiS`, `alt #1`, ... (`pick 2 of 3` for rings and trinkets).
 - **Highlights:** blue border = list 1, orange = list 2, gold = both. Shown in Blizzard's bags, the loot window and Need/Greed roll frames. Bag addons replace Blizzard's bag buttons, so those only get the tooltip.
 - **Alerts** (chat plus the on-screen text line, no sound): a list item in your loot window, a roll on one ("Roll on this!"), you looting one, or someone else looting one. `/bis alerts` turns them off.
-- **Compare tab:** both lists slot by slot, side by side, with icon, rank, whether you have it, and where it drops. Shift-click links an item, Ctrl-click moves it up within its slot, right-click removes it.
+- **Compare tab:** both lists slot by slot, side by side, with icon, tier, whether you have it, and where it drops. Shift-click links an item, Ctrl-click moves it up within its slot, right-click removes it.
 - **Dungeons tab** (also `/bis where`): every dungeon that drops something on your lists, sorted by how many of those you still need, with the bosses and items. Items with no known dungeon source (quests, crafting, raids) are listed at the bottom.
 - **Dungeon panel:** when you zone into a dungeon with list items you don't have yet, a small panel opens listing just the bosses that matter and their items (`[1]`, `[2]` or `[1+2]` = which list), and chat gets a one-line-per-boss summary. Bosses grey out as they die. Bosses with nothing for you are counted, not listed. Drag it to move it, `/bis dungeon` hides/shows it.
 - **Boss tooltips:** inside a dungeon, mousing over a boss lists the BiS items it drops.
