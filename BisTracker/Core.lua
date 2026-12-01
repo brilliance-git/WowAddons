@@ -13,6 +13,7 @@ local DEFAULTS = {
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
   tab = "compare",      -- main window tab: "compare" or "dungeons"
+  collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
 }
 
 local function print(msg)

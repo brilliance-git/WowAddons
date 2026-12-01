@@ -33,7 +33,7 @@ end
 -- Index: itemID -> { { dungeon, boss }, ... } from both sources
 ---------------------------------------------------------------------------
 
-local index, labels, names
+local index, labels, names, quals
 
 function Sources.Invalidate() index = nil end
 
@@ -49,7 +49,7 @@ local function addSource(id, dungeon, boss)
 end
 
 local function build()
-  index, labels, names = {}, {}, {}
+  index, labels, names, quals = {}, {}, {}, {}
   local f = fdj()
   if f then
     for dungeon, d in pairs(f.DB) do
@@ -60,6 +60,7 @@ local function build()
             if id then
               addSource(id, dungeon, bossName(boss))
               labels[id] = labels[id] or it[3]
+              quals[id] = quals[id] or tonumber(it[4])
               if type(it[2]) == "string" and it[2] ~= "" then names[it[2]:lower()] = id end
             end
           end
@@ -113,11 +114,44 @@ end
 -- "Edwin VanCleef (Deadmines)"; the first source plus "+N more".
 function Sources.Describe(itemID)
   local s = Sources.For(itemID)
-  if not s or #s == 0 then return nil end
+  if not s or #s == 0 then
+    local cat, text = Sources.Guide(itemID)
+    return cat and (text or cat) or nil
+  end
   local first = s[1]
   local txt = (first.boss ~= "" and first.boss .. " - " or "") .. first.dungeon
   if #s > 1 then txt = txt .. " (+" .. (#s - 1) .. " more)" end
   return txt
+end
+
+-- Item quality (4 epic, 3 rare/blue, 2 uncommon/green): from the client, or
+-- the journal's loot table while the client hasn't cached the item yet.
+function Sources.Quality(itemID)
+  local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local q = getInfo and select(3, getInfo(itemID))
+  if q then return q end
+  if not index then build() end
+  return quals[itemID] or 0
+end
+
+-- Best quality first (epic > blue > green); ties keep their list order.
+function Sources.SortByQuality(ids)
+  local pos = {}
+  for i, id in ipairs(ids) do pos[id] = i end
+  table.sort(ids, function(a, b)
+    local qa, qb = Sources.Quality(a), Sources.Quality(b)
+    if qa ~= qb then return qa > qb end
+    return pos[a] < pos[b]
+  end)
+  return ids
+end
+
+-- Where the guide says an item comes from: category ("Crafted", "Quest",
+-- "Reputation", ...) and the source text, from Seed.lua. nil if unknown.
+function Sources.Guide(itemID)
+  local s = ns.Seed and ns.Seed.SOURCES and ns.Seed.SOURCES[itemID]
+  if s then return s[1], s[2] end
+  return nil
 end
 
 ---------------------------------------------------------------------------
@@ -209,6 +243,7 @@ function Sources.Dungeon(instanceName)
       end
     end
   end
+  for _, b in ipairs(bosses) do Sources.SortByQuality(b.items) end
   return bosses, jname or instanceName, jname ~= nil
 end
 

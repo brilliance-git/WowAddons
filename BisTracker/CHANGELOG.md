@@ -1,5 +1,12 @@
 # BiS Tracker changelog
 
+## 1.1.0
+- Tags show the item's tier on each list in that list's color, split by a pipe: `[BiS | Great]`, `[Good | -]` (Fury | Prot), instead of `[1+2]`. A legend sits at the top of the Dungeons tab and the dungeon panel.
+- Dungeons tab: click a dungeon to collapse it (remembered), plus a Collapse all / Expand all button.
+- Items are sorted best quality first (epic, then blue) under each boss and in every group.
+- Items no journal boss drops are grouped by source: boss drops not in the journal, dungeon trash, crafted, quest rewards, reputation, vendor/currency, PvP, world drops; each group collapsible, with the guide's source text.
+- Tooltips and the Compare tab show the guide's source (e.g. "Blacksmithing", "Alterac Valley Revered") when no dungeon boss drops the item.
+
 ## 1.0.3
 - Fix the "blocked from an action" popup on login: the addon no longer registers the combat log (`COMBAT_LOG_EVENT_UNFILTERED`), which this client (build 71139) forbids for addons. Bosses now count as dead from encounter-end events, your target dying, or looting the corpse.
 - Blocked actions during login name the startup step that was running.

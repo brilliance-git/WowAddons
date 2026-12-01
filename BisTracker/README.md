@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Fury and Prot). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.0.3 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.1.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -14,7 +14,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 |---|---|
 | `Log.lua` | Troubleshooting log and its viewer |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
-| `Seed.lua` | Built-in lists (Warrior: Fury and Prot from the Wowhead WoW: Forever guides) |
+| `Seed.lua` | Built-in lists (Warrior: Fury and Prot from the Wowhead WoW: Forever guides) and each item's source |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
 | `Core.lua` | Settings, events, loot and roll alerts, slash commands |
 | `Tooltip.lua` | Item tooltip lines and boss tooltip lines |
@@ -57,7 +57,8 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **Highlights:** blue border = list 1, orange = list 2, gold = both. Shown in Blizzard's bags, the loot window and Need/Greed roll frames. Bag addons replace Blizzard's bag buttons, so those only get the tooltip.
 - **Alerts** (chat plus the on-screen text line, no sound): a list item in your loot window, a roll on one ("Roll on this!"), you looting one, or someone else looting one. `/bis alerts` turns them off.
 - **Compare tab:** both lists slot by slot, side by side, with icon, tier, whether you have it, and where it drops. Shift-click links an item, Ctrl-click moves it up within its slot, right-click removes it.
-- **Dungeons tab** (also `/bis where`): every dungeon that drops something on your lists, sorted by how many of those you still need, with the bosses and items. Items with no known dungeon source (quests, crafting, raids) are listed at the bottom.
+- **Tags** like `[BiS | Great]` show the item's tier on each list, list 1 first, each in its list's color (blue Fury, orange Prot); `-` means that list doesn't have it.
+- **Dungeons tab** (also `/bis where`): every dungeon that drops something on your lists, sorted by how many of those you still need, with the bosses and items, epics first. Click a dungeon's name to collapse it (remembered), or use **Collapse all**. Items no dungeon boss drops are grouped below by source (crafted, quest rewards, reputation, vendor/currency, PvP, world drops...), with where each comes from.
 - **Dungeon panel:** when you zone into a dungeon with list items you don't have yet, a small panel opens listing just the bosses that matter and their items (`[1]`, `[2]` or `[1+2]` = which list), and chat gets a one-line-per-boss summary. Bosses grey out as they die (from the encounter ending, your target dying, or looting the corpse). Bosses with nothing for you are counted, not listed. Drag it to move it, `/bis dungeon` hides/shows it.
 - **Boss tooltips:** inside a dungeon, mousing over a boss lists the BiS items it drops.
 

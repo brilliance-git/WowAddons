@@ -156,6 +156,14 @@ end
 -- Dungeons tab: text rows
 ---------------------------------------------------------------------------
 
+-- Dungeons tab: click a dungeon's name to fold it away. Remembered per character.
+local function toggleSection(self)
+  if not self.section then return itemClick(self, "LeftButton") end
+  local c = BisTrackerDB.collapsed
+  c[self.section] = not c[self.section] or nil
+  UI.Refresh()
+end
+
 local function makeTextRow(i)
   local r = CreateFrame("Button", nil, content)
   r:SetHeight(TEXT_H)
@@ -166,18 +174,33 @@ local function makeTextRow(i)
   r.text:SetWordWrap(false)
   r:SetScript("OnEnter", itemTooltip)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  r:SetScript("OnClick", itemClick)
+  r:SetScript("OnClick", function(self, button)
+    if self.section then toggleSection(self) else itemClick(self, button) end
+  end)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   textRows[i] = r
   return r
 end
 
+local function sectionHeader(key, text)
+  local closed = BisTrackerDB.collapsed[key]
+  return { section = key, text = (closed and "|cffaaaaaa[+]|r " or "|cffaaaaaa[-]|r ") .. text }
+end
+
+UI.sections = {}   -- section keys shown on the Dungeons tab, for Collapse all
+
 local function showDungeons()
   local lines = {}
   local all = Sources.AllDungeons()
+  wipe(UI.sections)
+  lines[#lines + 1] = { text = "|cff888888Tags show the tier on each list:|r " .. Lists.Legend()
+    .. "  |cff888888- click a dungeon to collapse it|r" }
+  lines[#lines + 1] = { text = "" }
   for _, d in ipairs(all) do
-    lines[#lines + 1] = { text = "|cffffd100" .. d.name .. "|r" .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
-      .. "  -  " .. (d.need > 0 and ("|cffffffff" .. d.need .. " needed|r") or "|cff40ff40all collected|r") }
-    for _, b in ipairs(d.bosses) do
+    UI.sections[#UI.sections + 1] = d.name
+    lines[#lines + 1] = sectionHeader(d.name, "|cffffd100" .. d.name .. "|r" .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
+      .. "  -  " .. (d.need > 0 and ("|cffffffff" .. d.need .. " needed|r") or "|cff40ff40all collected|r"))
+    for _, b in ipairs(BisTrackerDB.collapsed[d.name] and {} or d.bosses) do
       lines[#lines + 1] = { text = "    |cffffffff" .. b.name .. "|r" }
       for _, id in ipairs(b.items) do
         local have = ns.Core.Have(id)
@@ -187,18 +210,41 @@ local function showDungeons()
     end
     lines[#lines + 1] = { text = "" }
   end
-  local unknown = {}
+  -- Items no journal boss drops, grouped by where the guide says they come
+  -- from, each group collapsible, best quality first.
+  local seen, groups = {}, {}
   for li = 1, Lists.COUNT do
     for _, id in ipairs(Lists.data[li].items) do
-      if not Sources.For(id) and not unknown[id] then unknown[id] = true; unknown[#unknown + 1] = id end
+      if not Sources.For(id) and not seen[id] then
+        seen[id] = true
+        local cat = Sources.Guide(id) or "Unknown"
+        groups[cat] = groups[cat] or {}
+        table.insert(groups[cat], id)
+      end
     end
   end
-  if #unknown > 0 then
-    lines[#lines + 1] = { text = "|cff888888Not from a known dungeon boss (quests, crafting, raids, world drops):|r" }
-    for _, id in ipairs(unknown) do
-      local have = ns.Core.Have(id)
-      lines[#lines + 1] = { itemID = id, dim = have,
-        text = "    " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "") }
+  local CAT_ORDER = { "Boss", "Dungeon trash", "Crafted", "Quest", "Reputation", "Vendor", "PvP", "World drop", "Unknown" }
+  local CAT_NAME = { Boss = "Boss drops (not in the journal)", ["Dungeon trash"] = "Dungeon trash drops",
+    Crafted = "Crafted", Quest = "Quest rewards", Reputation = "Reputation", Vendor = "Vendor / currency",
+    PvP = "PvP", ["World drop"] = "World drops", Unknown = "Source unknown" }
+  for _, cat in ipairs(CAT_ORDER) do
+    local ids = groups[cat]
+    if ids then
+      Sources.SortByQuality(ids)
+      local key = "__cat_" .. cat
+      UI.sections[#UI.sections + 1] = key
+      local need = 0
+      for _, id in ipairs(ids) do if not ns.Core.Have(id) then need = need + 1 end end
+      lines[#lines + 1] = sectionHeader(key, "|cffffd100" .. CAT_NAME[cat] .. "|r  -  "
+        .. (need > 0 and ("|cffffffff" .. need .. " needed|r") or "|cff40ff40all collected|r"))
+      for _, id in ipairs(BisTrackerDB.collapsed[key] and {} or ids) do
+        local have = ns.Core.Have(id)
+        local _, text = Sources.Guide(id)
+        lines[#lines + 1] = { itemID = id, dim = have,
+          text = "    " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
+            .. (text and ("  |cff888888" .. text .. "|r") or "") }
+      end
+      lines[#lines + 1] = { text = "" }
     end
   end
   for i, l in ipairs(lines) do
@@ -208,12 +254,15 @@ local function showDungeons()
     r:SetWidth(content:GetWidth())
     r.text:SetText(l.text)
     r.text:SetAlpha(l.dim and 0.5 or 1)
-    r.itemID, r.li = l.itemID, nil
+    r.itemID, r.li, r.section = l.itemID, nil, l.section
     r:Show()
   end
   for i = #lines + 1, #textRows do textRows[i]:Hide() end
   emptyText:SetShown(#lines == 0)
   emptyText:SetText("Your lists are empty. Import them first (Compare tab).")
+  local allClosed = #UI.sections > 0
+  for _, k in ipairs(UI.sections) do if not BisTrackerDB.collapsed[k] then allClosed = false end end
+  frame.collapseAll:SetText(allClosed and "Expand all" or "Collapse all")
   content:SetHeight(math.max(1, #lines * TEXT_H))
 end
 
@@ -224,6 +273,7 @@ function UI.Refresh()
     if k == tab then t:LockHighlight() else t:UnlockHighlight() end
   end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab == "compare") end
+  frame.collapseAll:SetShown(tab == "dungeons")
   if tab == "dungeons" then
     for _, c in ipairs(cells) do c.row:Hide() end
     showDungeons()
@@ -364,6 +414,16 @@ function UI.Build()
   tabs.dungeons = smallButton(frame, "Dungeons", 90, 22)
   tabs.dungeons:SetPoint("LEFT", tabs.compare, "RIGHT", 4, 0)
   tabs.dungeons:SetScript("OnClick", function() BisTrackerDB.tab = "dungeons"; UI.Refresh() end)
+
+  -- Dungeons tab only: fold every section, or open them all if all are folded.
+  frame.collapseAll = smallButton(frame, "Collapse all", 96, 22)
+  frame.collapseAll:SetPoint("LEFT", tabs.dungeons, "RIGHT", 4, 0)
+  frame.collapseAll:SetScript("OnClick", function()
+    local c, allClosed = BisTrackerDB.collapsed, true
+    for _, k in ipairs(UI.sections) do if not c[k] then allClosed = false end end
+    for _, k in ipairs(UI.sections) do c[k] = (not allClosed) or nil end
+    UI.Refresh()
+  end)
 
   local imp2 = smallButton(frame, "Import list 2", 110, 22)
   imp2:SetPoint("TOPRIGHT", -14, -30)

@@ -46,6 +46,9 @@ local function itemLines(tt, id)
         0.8, 0.8, 0.8)
     end
     if #s > 3 then tt:AddLine("  " .. GREY .. "(+" .. (#s - 3) .. " more)|r") end
+  else
+    local cat, text = Sources.Guide(id)
+    if cat then tt:AddLine("  " .. GREY .. "Source:|r " .. (text or cat) .. GREY .. " (" .. cat .. ")|r", 0.8, 0.8, 0.8) end
   end
 end
 

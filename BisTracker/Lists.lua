@@ -261,16 +261,35 @@ function Lists.HighlightColor(itemID)
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
--- Short tag naming the lists an item is on: "[1]", "[2]" or "[1+2]", each
--- number in its list's color.
+-- The item's tier on one list, short: the guide's tier ("Great"), else
+-- "BiS" / "alt 2" / "pick 2" (rings and trinkets). nil when not on that list.
+function Lists.ShortRank(r)
+  if not (r and r.rank) then return nil end
+  if r.tier then return r.tier end
+  if r.of <= 1 or r.rank == 1 then return "BiS" end
+  if r.slot == "FINGER" or r.slot == "TRINKET" then return "pick " .. r.rank end
+  return "alt " .. (r.rank - 1)
+end
+
+-- Tag with the item's tier on each list, in list order and each list's
+-- color, split by a pipe: "[BiS | Great]", "[Good | -]", "[- | Option]".
+-- ("||" is a literal pipe in WoW text; a single | starts an escape code.)
 function Lists.Tag(itemID)
-  local on = Lists.On(itemID)
-  if not on then return "" end
+  local w = Lists.Where(itemID)
+  if not w then return "" end
   local parts = {}
   for li = 1, Lists.COUNT do
-    if on[li] then parts[#parts + 1] = Lists.Colored(li, tostring(li)) end
+    local s = Lists.ShortRank(w[li])
+    parts[#parts + 1] = s and Lists.Colored(li, s) or "|cff666666-|r"
   end
-  return "[" .. table.concat(parts, "+") .. "]"
+  return "|cff888888[|r" .. table.concat(parts, " |cff888888|||r ") .. "|cff888888]|r"
+end
+
+-- "[Fury | Prot]" in the list colors: explains the tags.
+function Lists.Legend()
+  local parts = {}
+  for li = 1, Lists.COUNT do parts[#parts + 1] = Lists.Colored(li) end
+  return "|cff888888[|r" .. table.concat(parts, " |cff888888|||r ") .. "|cff888888]|r"
 end
 
 return Lists

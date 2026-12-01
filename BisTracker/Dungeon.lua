@@ -75,7 +75,7 @@ function Dungeon.Refresh()
   if not frame then return end
   if current then bosses, displayName = Sources.Dungeon(current) end
   if not frame:IsShown() then return end
-  local lines = {}
+  local lines = { { text = "|cff888888tier on|r " .. Lists.Legend() } }
   local skipped, need = 0, 0
   for _, b in ipairs(bosses) do
     if #b.items > 0 then
@@ -84,11 +84,10 @@ function Dungeon.Refresh()
       for _, id in ipairs(b.items) do
         local have = ns.Core.Have(id)
         if not have then need = need + 1 end
-        local where = ns.Core.WhereText(id)
         lines[#lines + 1] = {
           itemID = id,
           text = "   " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id)
-            .. (have and " |cff40ff40(have)|r" or "") .. (where ~= "" and ("  |cff888888" .. where:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r") or ""),
+            .. (have and " |cff40ff40(have)|r" or ""),
           dim = have or dead,
         }
       end
@@ -97,7 +96,7 @@ function Dungeon.Refresh()
     end
   end
   title:SetText("BiS in " .. (displayName or current or "?"))
-  if #lines == 0 then
+  if #lines == 1 then
     lines[1] = { text = Sources.JournalAvailable() and "|cff888888Nothing from your lists drops here.|r"
       or "|cff888888No loot data for this dungeon yet. Install ForeverDungeonJournal, or drops you see are learned.|r" }
   end
