@@ -1,14 +1,19 @@
-# LFG Rivals
+# WoW Addons
+
+- [LFG Rivals](#lfg-rivals) (`LFGRivals/`): LFG recruiting list sorted by loot competition.
+- [CarrotSwap](CarrotSwap/README.md) (`CarrotSwap/`): wears Carrot on a Stick while mounted.
+
+## LFG Rivals
 
 A WoW addon that turns Looking-For-Group into a recruiting list: **healers first, then DPS sorted by how little they'd compete with you for loot.** Inspired by LFG Forever's role/class filters.
 
-## Install
+### Install
 
 Copy the `LFGRivals` folder into `World of Warcraft/<flavor>/Interface/AddOns/`.
 
 The TOC lists interface `11507, 16001`. If the client says "out of date", run `/dump select(4, GetBuildInfo())` in game and put that number in `LFGRivals.toc`.
 
-## Use
+### Use
 
 - `/rivals` (or `/lfgr`) toggles the window, and so does the **minimap button** (left-click). Right-click the button to search now, drag it to move it around the minimap, and use `/rivals minimap` to hide or show it.
 - **Search:** pick a category (Dungeons, Raids…) and an activity, like Blizzard's LFG browser. Dungeons are sorted by level and show their range: green if your level is in it, orange if it's above you, grey if you've outleveled it. "Dungeons for my level" searches every dungeon whose range includes you. Ranges come from ForeverDungeonJournal when it's installed, otherwise from the game's LFG data. The game won't let an addon search from a dropdown pick, so picking makes a refresh due and the search runs on your next key press or Refresh click.
@@ -28,19 +33,19 @@ The TOC lists interface `11507, 16001`. If the client says "out of date", run `/
 - Toggles: show tanks (Players tab), include chat LFG.
 - `/rivals debug` prints what the Group Finder API returned. Paste it into an issue if search results don't show up.
 
-## Options (`Options` button or `/rivals options`)
+### Options (`Options` button or `/rivals options`)
 
 - **Alerts:** when a new healer, or a DPS at or under your alert score (default 30), shows up while the window is closed, you get a chat line and a pulsing minimap button (no sound). `/rivals alerts` toggles them.
 - **Level filter:** with one dungeon picked, only players inside that dungeon's level range are shown (on by default). Otherwise you can show only players within *N* levels of you (`/rivals level 5`, `0` = off). Players with no known level (chat) are always shown. Chat LFG that names a different dungeon ("LFG rfk heal") is hidden while you've picked a dungeon.
 - **Hide DPS above** a Rival score (`/rivals max 60`).
 - **Whisper messages:** text typed into chat when you click `W`, one for players and one for group leaders. `{name}`, `{dungeon}`, `{role}` and `{me}` get filled in. You still press Enter to send.
 
-## Where players come from
+### Where players come from
 
 1. **Group Finder listings** (`C_LFGList`), including role, class and spec when the client provides them.
 2. **"LFG" messages in chat channels.** Class comes from the sender's GUID, and role/spec come from keywords ("resto", "shadow", "boomkin", "tank"…). Messages containing "LFM", "LF2M" or "need" are ignored, since those are groups recruiting, not players looking. Chat entries expire after 15 minutes.
 
-## Auto-refresh (timer + your keystrokes)
+### Auto-refresh (timer + your keystrokes)
 
 Blizzard only lets a Group Finder search start from a real click or key press, so a plain timer can't search on its own. Instead:
 
@@ -51,7 +56,7 @@ Blizzard only lets a Group Finder search start from a real click or key press, s
 
 Searches use the category/activity picked in the window. If nothing is picked, Refresh falls back to re-running Blizzard's last Group Finder search.
 
-## The "Rival" score (0–100)
+### The "Rival" score (0–100)
 
 How much that player wants the same drops as you. Lower is better.
 
@@ -70,7 +75,7 @@ When the spec isn't known (e.g. a Druid listed as DPS with no note), the score i
 
 All tuning lives in `Data.lua` (`SPECS`, `STAT_SIM`, `WEIGHTS`, `SPEC_KEYWORDS`). The class list assumes Vanilla-style classes and specs.
 
-### Dungeon loot
+#### Dungeon loot
 
 When you've picked one dungeon and the addon knows at least 4 of its drops, the score uses that dungeon's loot instead of the table above. Each drop counts by how much you'd want it (armor type or weapon type, times how well its stats fit your spec). A player's score is the share of *your* wanted drops that they'd also want. The line at the bottom of the window says which model is in use.
 
@@ -82,14 +87,14 @@ Loot comes from up to three places:
 
 `/rivals loot` shows what's known for the picked dungeon.
 
-## Troubleshooting
+### Troubleshooting
 
 - `/rivals log` opens a copyable log (Ctrl+A, Ctrl+C) of every search attempt, blocked action, Group Finder event and scan. `/rivals verbose` echoes it to chat as it happens.
 - The log also records every `C_LFGList.Search` call, including Blizzard's own, so running one search in Blizzard's LFG window shows the arguments this client uses.
 - The log is saved in `WTF/Account/<account>/SavedVariables/LFGRivals.lua` (`log` = this session, `logPrev` = last session).
 - If the game blocks the addon's search ("Interface action failed because of an AddOn"), LFG Rivals stops trying for the rest of the session. Search in Blizzard's LFG window instead and the results still fill this window.
 
-## Searching on WoW Forever
+### Searching on WoW Forever
 
 Confirmed on 1.60.1 (build 71037): addons may call `C_LFGList.Search(categoryID, 0, 0, nil, nil, nil, activityIDs)` **once per click or key press**. A second call in the same key press is blocked ("Interface action failed because of an AddOn"). LFG Rivals makes exactly one call.
 
