@@ -1,0 +1,351 @@
+-- BiS Tracker: settings, events, slash commands, loot alerts.
+
+local ADDON, ns = ...
+local Lists, Sources = ns.Lists, ns.Sources
+local Core = {}
+ns.Core = Core
+
+local DEFAULTS = {
+  lists = nil,          -- { { name, items = { itemID, ... } }, { ... } }, see Lists.lua
+  drops = {},           -- [dungeon] = { [itemID] = boss name or "" }, see Sources.lua
+  alerts = true,        -- chat line + on-screen text when a list item drops
+  panel = true,         -- show the dungeon panel inside dungeons
+  panelPos = nil,       -- { point, x, y }
+  windowPos = nil,
+  tab = "compare",      -- main window tab: "compare" or "dungeons"
+}
+
+local function print(msg)
+  DEFAULT_CHAT_FRAME:AddMessage("|cffffd100BiS Tracker|r: " .. msg)
+end
+Core.print = print
+
+local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local getInfo    = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+
+-- Name, link, quality, icon for an item; asks the server for it when it
+-- isn't cached yet (GET_ITEM_INFO_RECEIVED refreshes the UI when it arrives).
+function Core.Item(id)
+  local name, link, quality, _, _, _, _, _, _, icon = getInfo(id)
+  if not name then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    local label = Sources.Label(id)
+    local instIcon
+    if getInstant then
+      local ok, _, _, _, _, ic = pcall(getInstant, id)
+      if ok then instIcon = ic end
+    end
+    return "item " .. id .. (label and (" (" .. label .. ")") or ""), nil, 1, instIcon
+  end
+  return name, link, quality, icon
+end
+
+-- Item name in its quality color.
+function Core.ColoredName(id)
+  local name, link, quality = Core.Item(id)
+  local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality or 1]
+  if color and color.hex then return color.hex .. name .. "|r" end
+  return name
+end
+
+-- Do I have it (equipped, bags or bank)?
+function Core.Have(id)
+  if IsEquippedItem and IsEquippedItem(id) then return true end
+  return GetItemCount and (GetItemCount(id, true) or 0) > 0 or false
+end
+
+-- Lists.lua needs to know item slots; feed it from the client.
+Lists.equipLocOf = function(id)
+  if not getInstant then return nil end
+  local ok, _, _, _, equipLoc = pcall(getInstant, id)
+  if ok and equipLoc and equipLoc ~= "" then return equipLoc end
+  return nil
+end
+Lists.labelOf = function(id) return Sources.Label(id) end
+
+local dirty = false
+function Core.Refresh()
+  if dirty then return end
+  dirty = true
+  C_Timer.After(0.2, function()
+    dirty = false
+    if ns.UI then ns.UI.Refresh() end
+    if ns.Dungeon then ns.Dungeon.Refresh() end
+    if ns.Highlight then ns.Highlight.Refresh() end
+  end)
+end
+
+-- Replace a list's items (and name).
+function Core.SetList(li, name, ids)
+  local l = BisTrackerDB.lists[li]
+  if name and name ~= "" then l.name = name end
+  l.items = ids
+  Lists.Invalidate()
+  Sources.Invalidate()
+  Core.Refresh()
+end
+
+function Core.AddItem(li, id)
+  local l = BisTrackerDB.lists[li]
+  for _, x in ipairs(l.items) do if x == id then return false end end
+  l.items[#l.items + 1] = id
+  Lists.Invalidate()
+  Core.Refresh()
+  return true
+end
+
+function Core.RemoveItem(li, id)
+  local l = BisTrackerDB.lists[li]
+  for i, x in ipairs(l.items) do
+    if x == id then
+      table.remove(l.items, i)
+      Lists.Invalidate()
+      Core.Refresh()
+      return true
+    end
+  end
+  return false
+end
+
+-- Move an item up (-1) or down (+1) among the items of the same slot.
+function Core.MoveItem(li, id, dir)
+  local items = BisTrackerDB.lists[li].items
+  local slot = Lists.SlotOf(id)
+  local pos
+  for i, x in ipairs(items) do if x == id then pos = i end end
+  if not pos then return end
+  local j = pos + dir
+  while items[j] and Lists.SlotOf(items[j]) ~= slot do j = j + dir end
+  if not items[j] then return end
+  items[pos], items[j] = items[j], items[pos]
+  Lists.Invalidate()
+  Core.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Loot alerts
+---------------------------------------------------------------------------
+
+local alerted = {}   -- [link .. who] = time, so one drop isn't announced 3 times
+
+local function alert(key, msg)
+  if not BisTrackerDB.alerts then return end
+  local now = GetTime()
+  if alerted[key] and now - alerted[key] < 60 then return end
+  alerted[key] = now
+  print(msg)
+  if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0) end
+end
+
+local function where(id)
+  local w = Lists.Where(id)
+  if not w then return "" end
+  local parts = {}
+  for li = 1, Lists.COUNT do
+    local r = w[li]
+    if r and r.rank then
+      parts[#parts + 1] = Lists.Colored(li) .. " " .. Lists.SLOT_NAME[w.slot]
+        .. (r.of > 1 and (" #" .. r.rank) or "")
+    end
+  end
+  return table.concat(parts, ", ")
+end
+Core.WhereText = where
+
+local function onLootOpened()
+  if not (GetNumLootItems and GetLootSlotLink) then return end
+  -- The corpse you're looting is normally your (dead) target.
+  local source = ""
+  if UnitExists and UnitExists("target") and UnitIsDead("target") then source = UnitName("target") or "" end
+  for i = 1, GetNumLootItems() do
+    local ok, link = pcall(GetLootSlotLink, i)
+    if ok and link then
+      Sources.Record(link, source)
+      local id = tonumber(link:match("|Hitem:(%d+)"))
+      if id and Lists.On(id) and not Core.Have(id) then
+        alert(link .. "loot", "BiS drop! " .. link .. " - " .. where(id))
+      end
+    end
+  end
+  if ns.Highlight then ns.Highlight.Loot() end
+  Core.Refresh()   -- newly learned drops show up in the dungeon panel and boss tooltips
+end
+
+local function onLootChat(text)
+  if type(text) ~= "string" then return end
+  for link in text:gmatch("|c%x+|Hitem:.-|h.-|h|r") do
+    local id = tonumber(link:match("|Hitem:(%d+)"))
+    if id and Lists.On(id) then
+      local mine = text:find("^You ") ~= nil
+      if mine then
+        alert(link .. "me", "|cff40ff40Got it!|r " .. link .. " - " .. where(id))
+        Core.Refresh()
+      else
+        local who = text:match("^(%S+) receives?") or "Someone"
+        alert(link .. who, who .. " got " .. link .. " (" .. where(id) .. ")")
+      end
+    end
+  end
+end
+
+local function onRoll(rollID)
+  if not GetLootRollItemLink then return end
+  local link = GetLootRollItemLink(rollID)
+  local id = link and tonumber(link:match("|Hitem:(%d+)"))
+  if id and Lists.On(id) and not Core.Have(id) then
+    alert(link .. "roll", "|cffff4040Roll on this!|r " .. link .. " is BiS - " .. where(id))
+  end
+  if ns.Highlight then C_Timer.After(0.1, ns.Highlight.Rolls) end
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("PLAYER_LOGIN")
+
+local function initDB()
+  BisTrackerDB = BisTrackerDB or {}
+  local db = BisTrackerDB
+  for k, v in pairs(DEFAULTS) do
+    if db[k] == nil then db[k] = type(v) == "table" and {} or v end
+  end
+  if type(db.lists) ~= "table" or #db.lists == 0 then
+    db.lists = {}
+    -- Seed lists from Seed.lua for this class, if there are any.
+    local seed = ns.Seed and ns.Seed.For and ns.Seed.For()
+    for li = 1, Lists.COUNT do
+      local s = seed and seed[li]
+      db.lists[li] = { name = (s and s.name) or ("List " .. li), items = (s and { unpack(s.items) }) or {} }
+    end
+  end
+  for li = 1, Lists.COUNT do
+    db.lists[li] = db.lists[li] or { name = "List " .. li, items = {} }
+    db.lists[li].items = db.lists[li].items or {}
+  end
+  Lists.data = db.lists
+  Lists.Invalidate()
+end
+
+f:SetScript("OnEvent", function(_, event, ...)
+  if event == "ADDON_LOADED" then
+    if ... == ADDON then initDB() end
+    -- The journal addon can load after us; rebuild the drop index when it does.
+    if ... == "ForeverDungeonJournal" then Sources.Invalidate(); Core.Refresh() end
+  elseif event == "PLAYER_LOGIN" then
+    for _, ev in ipairs({ "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
+                          "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
+                          "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+                          "COMBAT_LOG_EVENT_UNFILTERED", "ENCOUNTER_END", "BOSS_KILL" }) do
+      pcall(f.RegisterEvent, f, ev)
+    end
+    ns.Tooltip.Install()
+    ns.Highlight.Install()
+    ns.UI.Build()
+    ns.Dungeon.Build()
+    local n = #BisTrackerDB.lists[1].items + #BisTrackerDB.lists[2].items
+    if n == 0 then
+      print("no BiS lists yet. Type |cffffd100/bis|r and click Import to paste them in.")
+    end
+  elseif event == "LOOT_OPENED" then
+    onLootOpened()
+  elseif event == "LOOT_CLOSED" then
+    if ns.Highlight then ns.Highlight.Loot() end
+  elseif event == "CHAT_MSG_LOOT" then
+    onLootChat((...))
+  elseif event == "START_LOOT_ROLL" then
+    onRoll((...))
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    -- Slots come from item info, so the list index may change.
+    Lists.Invalidate()
+    Core.Refresh()
+  elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+    Core.Refresh()
+  elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+    ns.Dungeon.OnZone()
+  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
+    if CombatLogGetCurrentEventInfo then
+      local _, sub, _, _, _, _, _, _, destName = CombatLogGetCurrentEventInfo()
+      if sub == "UNIT_DIED" and destName then ns.Dungeon.Killed(destName) end
+    end
+  elseif event == "ENCOUNTER_END" then
+    local _, name, _, _, success = ...
+    if success == 1 and name then ns.Dungeon.Killed(name) end
+  elseif event == "BOSS_KILL" then
+    local _, name = ...
+    if name then ns.Dungeon.Killed(name) end
+  end
+end)
+
+---------------------------------------------------------------------------
+-- Slash commands
+---------------------------------------------------------------------------
+
+local HELP = {
+  "/bis - open the lists window (Compare / Dungeons / Import)",
+  "/bis add 1 [item] - add an item to list 1 (shift-click it into chat); /bis add 2 [item] for list 2",
+  "/bis remove [item] - remove an item from both lists",
+  "/bis name 1 Pre-raid - rename a list",
+  "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
+  "/bis where - dungeons with the most items you still need",
+  "/bis alerts - turn drop alerts on/off",
+}
+
+local function itemFrom(text)
+  return tonumber(text:match("|Hitem:(%d+)") or text:match("item=(%d+)") or text:match("(%d+)"))
+end
+
+SLASH_BISTRACKER1 = "/bis"
+SLASH_BISTRACKER2 = "/bistracker"
+SlashCmdList.BISTRACKER = function(msg)
+  msg = msg or ""
+  local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
+  cmd = (cmd or ""):lower()
+  if cmd == "" then
+    ns.UI.Toggle()
+  elseif cmd == "add" then
+    local li, what = rest:match("^([12])%s+(.+)$")
+    local id = what and itemFrom(what)
+    if not id then print("usage: /bis add 1 [item link or item ID]"); return end
+    if Core.AddItem(tonumber(li), id) then
+      print("added " .. Core.ColoredName(id) .. " to " .. Lists.Colored(tonumber(li)))
+    else
+      print("already on " .. Lists.Colored(tonumber(li)))
+    end
+  elseif cmd == "remove" or cmd == "rm" then
+    local id = itemFrom(rest)
+    if not id then print("usage: /bis remove [item link or item ID]"); return end
+    local any = false
+    for li = 1, Lists.COUNT do any = Core.RemoveItem(li, id) or any end
+    print(any and ("removed " .. Core.ColoredName(id)) or "that item isn't on either list")
+  elseif cmd == "name" then
+    local li, name = rest:match("^([12])%s+(.+)$")
+    if not li then print("usage: /bis name 1 Pre-raid"); return end
+    BisTrackerDB.lists[tonumber(li)].name = name
+    Core.Refresh()
+    print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+  elseif cmd == "dungeon" or cmd == "panel" then
+    ns.Dungeon.Toggle()
+  elseif cmd == "where" then
+    local all = Sources.AllDungeons()
+    if #all == 0 then
+      print(Sources.JournalAvailable() and "nothing on your lists drops in a known dungeon."
+        or "no loot data yet: install ForeverDungeonJournal, or run dungeons so drops get learned.")
+      return
+    end
+    for i = 1, math.min(8, #all) do
+      local d = all[i]
+      local bosses = {}
+      for _, b in ipairs(d.bosses) do bosses[#bosses + 1] = b.name end
+      print(string.format("%s%s: %d needed (%s)", d.name, d.level and (" (" .. d.level .. ")") or "",
+        d.need, table.concat(bosses, ", ")))
+    end
+  elseif cmd == "alerts" then
+    BisTrackerDB.alerts = not BisTrackerDB.alerts
+    print("drop alerts " .. (BisTrackerDB.alerts and "on" or "off"))
+  else
+    for _, l in ipairs(HELP) do print(l) end
+  end
+end

@@ -1,0 +1,284 @@
+-- BiS Tracker: which boss drops what.
+--   1. The ForeverDungeonJournal addon (optional): full boss loot lists, read
+--      live from _G.ForeverDungeonJournal_NS.DB, nothing copied.
+--   2. Drops you've seen: every green-or-better equippable item in a loot
+--      window inside a dungeon is saved with the dungeon and the corpse it
+--      came from, so dungeons the journal doesn't cover fill in as you run them.
+
+local ADDON, ns = ...
+local Sources = {}
+ns.Sources = Sources
+
+local GOOD_QUALITY = { "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }  -- green and up
+
+local function fdj()
+  local f = _G.ForeverDungeonJournal_NS
+  if type(f) == "table" and type(f.DB) == "table" then return f end
+  return nil
+end
+function Sources.JournalAvailable() return fdj() ~= nil end
+
+-- "The Deadmines" / "Scarlet Monastery - Armory" -> "deadminesscarletmonasteryarmory"-style key.
+local function norm(s)
+  if type(s) ~= "string" then return "" end
+  return (s:lower():gsub("^the ", ""):gsub("[^%w]", ""))
+end
+Sources.Norm = norm
+
+local function bossName(boss)
+  return boss.name or boss[1] or "?"
+end
+
+---------------------------------------------------------------------------
+-- Index: itemID -> { { dungeon, boss }, ... } from both sources
+---------------------------------------------------------------------------
+
+local index, labels, names
+
+function Sources.Invalidate() index = nil end
+
+local function addSource(id, dungeon, boss)
+  index[id] = index[id] or {}
+  for _, s in ipairs(index[id]) do
+    if norm(s.dungeon) == norm(dungeon) and (s.boss == boss or boss == "" or s.boss == "") then
+      if s.boss == "" then s.boss = boss end
+      return
+    end
+  end
+  index[id][#index[id] + 1] = { dungeon = dungeon, boss = boss }
+end
+
+local function build()
+  index, labels, names = {}, {}, {}
+  local f = fdj()
+  if f then
+    for dungeon, d in pairs(f.DB) do
+      if type(d) == "table" then
+        for _, boss in ipairs(d.bosses or {}) do
+          for _, it in ipairs((type(boss) == "table" and boss.loot) or {}) do
+            local id = type(it) == "table" and tonumber(it[1])
+            if id then
+              addSource(id, dungeon, bossName(boss))
+              labels[id] = labels[id] or it[3]
+              if type(it[2]) == "string" and it[2] ~= "" then names[it[2]:lower()] = id end
+            end
+          end
+        end
+      end
+    end
+  end
+  for dungeon, items in pairs((BisTrackerDB and BisTrackerDB.drops) or {}) do
+    for id, boss in pairs(items) do addSource(id, dungeon, boss) end
+  end
+end
+
+-- Every place an item drops: { { dungeon = "Deadmines", boss = "Edwin VanCleef" }, ... } or nil.
+function Sources.For(itemID)
+  if not index then build() end
+  return index[itemID]
+end
+
+-- The journal's "Slot, Type" label for an item (used to tell its slot before
+-- the client has the item cached).
+function Sources.Label(itemID)
+  if not index then build() end
+  return labels[itemID]
+end
+
+-- [lowercased item name] = itemID for every item the journal knows.
+function Sources.Names()
+  if not index then build() end
+  return names
+end
+
+-- Import helper: the item a line of pasted text names, or nil. Tries the
+-- journal's item names, then each tab/comma-separated cell as an item name
+-- the client has cached (GetItemInfo accepts names for cached items).
+function Sources.ResolveName(line)
+  local id = ns.Lists.MatchName(line, Sources.Names())
+  if id then return id end
+  local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not getInfo then return nil end
+  for cell in (line .. "\t"):gmatch("([^\t,]+)[\t,]") do
+    cell = cell:match("^%s*(.-)%s*$")
+    if #cell >= 4 then
+      local _, link = getInfo(cell)
+      local found = link and tonumber(link:match("|Hitem:(%d+)"))
+      if found then return found end
+    end
+  end
+  return nil
+end
+
+-- "Edwin VanCleef (Deadmines)"; the first source plus "+N more".
+function Sources.Describe(itemID)
+  local s = Sources.For(itemID)
+  if not s or #s == 0 then return nil end
+  local first = s[1]
+  local txt = (first.boss ~= "" and first.boss .. " - " or "") .. first.dungeon
+  if #s > 1 then txt = txt .. " (+" .. (#s - 1) .. " more)" end
+  return txt
+end
+
+---------------------------------------------------------------------------
+-- Dungeons
+---------------------------------------------------------------------------
+
+-- Any dungeon name (from GetInstanceInfo, a zone, the journal) -> the
+-- journal's dungeon name, or nil.
+local found = {}
+function Sources.FindDungeon(name)
+  local f = fdj()
+  if not f or not name or name == "" then return nil end
+  if found[name] ~= nil then return found[name] or nil end
+  local wanted, hit = norm(name), nil
+  for n in pairs(f.DB) do
+    if norm(n) == wanted then hit = n; break end
+  end
+  if not hit and f.DUNGEON_SEARCH_ALIASES then
+    for n, aliases in pairs(f.DUNGEON_SEARCH_ALIASES) do
+      for _, a in ipairs(aliases) do
+        if norm(a) == wanted then hit = n; break end
+      end
+      if hit then break end
+    end
+  end
+  if not hit then
+    -- "Stormwind Stockade" vs "The Stockade", "Scarlet Monastery" wings etc.
+    local stem = wanted:gsub("s$", "")
+    if #stem >= 5 then
+      for n in pairs(f.DB) do
+        local s = norm(n):gsub("s$", "")
+        if s ~= "" and (s:find(stem, 1, true) or stem:find(s, 1, true)) then hit = n; break end
+      end
+    end
+  end
+  found[name] = hit or false
+  return hit
+end
+
+-- Bosses in a dungeon, in journal order, with the items on your lists they drop:
+-- { { name = "Boss", items = { id, ... } }, ... }. Drops you've seen there are
+-- added under their boss (or "Other drops" when the boss isn't known).
+-- Also returns the dungeon's display name and whether the journal knows it.
+function Sources.Dungeon(instanceName)
+  local f = fdj()
+  local jname = Sources.FindDungeon(instanceName)
+  local bosses, byName = {}, {}
+  local function boss(name)
+    local key = norm(name)
+    if not byName[key] then
+      byName[key] = { name = name, items = {}, has = {} }
+      bosses[#bosses + 1] = byName[key]
+    end
+    return byName[key]
+  end
+  local function add(b, id)
+    if ns.Lists.On(id) and not b.has[id] then
+      b.has[id] = true
+      b.items[#b.items + 1] = id
+    end
+  end
+  if f and jname then
+    for _, b in ipairs(f.DB[jname].bosses or {}) do
+      if type(b) == "table" then
+        local entry = boss(bossName(b))
+        for _, it in ipairs(b.loot or {}) do
+          local id = type(it) == "table" and tonumber(it[1])
+          if id then add(entry, id) end
+        end
+      end
+    end
+  end
+  local drops = BisTrackerDB and BisTrackerDB.drops or {}
+  for dungeon, items in pairs(drops) do
+    if norm(dungeon) == norm(instanceName) or (jname and norm(dungeon) == norm(jname)) then
+      for id, b in pairs(items) do
+        local placed = false
+        if b ~= "" then
+          -- Only file it under a real boss if it's already one we know, or
+          -- if the journal doesn't know this dungeon at all.
+          if byName[norm(b)] or not jname then add(boss(b), id); placed = true end
+        end
+        if not placed then
+          -- Already listed under a journal boss? Then leave it there.
+          local listed = false
+          for _, e in ipairs(bosses) do if e.has[id] then listed = true end end
+          if not listed then add(boss("Other drops"), id) end
+        end
+      end
+    end
+  end
+  return bosses, jname or instanceName, jname ~= nil
+end
+
+-- Every dungeon that drops something on your lists, most items first:
+-- { { name, count, bosses = { { name, items } } }, ... }
+function Sources.AllDungeons()
+  local names, out = {}, {}
+  local f = fdj()
+  if f then for n in pairs(f.DB) do names[n] = true end end
+  for n in pairs((BisTrackerDB and BisTrackerDB.drops) or {}) do
+    if not (f and Sources.FindDungeon(n)) then names[n] = true end
+  end
+  for n in pairs(names) do
+    local bosses = Sources.Dungeon(n)
+    local count, need, list = 0, 0, {}
+    for _, b in ipairs(bosses) do
+      if #b.items > 0 then
+        list[#list + 1] = b
+        count = count + #b.items
+        for _, id in ipairs(b.items) do if not ns.Core.Have(id) then need = need + 1 end end
+      end
+    end
+    if count > 0 then
+      local level = f and f.DB[n] and f.DB[n].level
+      out[#out + 1] = { name = n, count = count, need = need, bosses = list, level = level }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.need ~= b.need then return a.need > b.need end
+    return a.name < b.name
+  end)
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Source 2: drops you've seen
+---------------------------------------------------------------------------
+
+function Sources.CurrentInstance()
+  if not (IsInInstance and GetInstanceInfo) then return nil end
+  local inInst, kind = IsInInstance()
+  if not inInst or (kind ~= "party" and kind ~= "raid") then return nil end
+  return (GetInstanceInfo())
+end
+
+local function goodQuality(link)
+  for _, c in ipairs(GOOD_QUALITY) do
+    if link:find(c, 1, true) then return true end
+  end
+  return false
+end
+
+-- Called for each item in an open loot window. `source` is the boss/corpse
+-- name when known, else "".
+function Sources.Record(link, source)
+  local inst = Sources.CurrentInstance()
+  if not inst or type(link) ~= "string" or not goodQuality(link) then return end
+  local id = tonumber(link:match("|Hitem:(%d+)"))
+  if not id then return end
+  local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if getInstant then
+    local ok, _, _, _, equipLoc = pcall(getInstant, id)
+    if not ok or not equipLoc or equipLoc == "" then return end
+  end
+  local db = BisTrackerDB
+  db.drops = db.drops or {}
+  db.drops[inst] = db.drops[inst] or {}
+  local old = db.drops[inst][id]
+  if old == nil or (old == "" and source ~= "") then
+    db.drops[inst][id] = source or ""
+    Sources.Invalidate()
+  end
+end

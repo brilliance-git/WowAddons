@@ -1,0 +1,9 @@
+# BiS Tracker changelog
+
+## 1.0
+- Two named BiS lists per character, imported from item IDs, links, Wowhead item URLs or a pasted guide table (matched by item name).
+- Item tooltips show the item's slot and rank on each list, what the other list wants in that slot, whether you have it, and which boss drops it.
+- Blue/orange/gold borders on list items in bags, the loot window and roll frames; chat alerts when one drops, is rolled on or is looted.
+- Compare tab (both lists slot by slot) and Dungeons tab (dungeons ranked by list items still needed).
+- In-dungeon panel with the bosses worth watching, greyed as they die, and boss mouseover tooltips with their BiS drops.
+- Boss loot from ForeverDungeonJournal when installed, plus drops you see yourself.

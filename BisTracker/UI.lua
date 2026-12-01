@@ -1,0 +1,406 @@
+-- BiS Tracker: the main window.
+--   Compare:  both lists side by side, slot by slot, with what you have and who drops it.
+--   Dungeons: every dungeon that drops something on your lists, most needed first.
+--   Import:   paste a list (item IDs, links, Wowhead URLs or item names).
+
+local ADDON, ns = ...
+local Lists, Sources = ns.Lists, ns.Sources
+local UI = {}
+ns.UI = UI
+
+local W, H = 660, 500
+local CELL_H, TEXT_H = 30, 16
+local SLOT_W = 84
+local frame, scroll, content, tabs, colHead, emptyText
+local cells, textRows = {}, {}
+local importFrame
+
+local function smallButton(parent, text, w, h)
+  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  b:SetSize(w or 80, h or 22)
+  b:SetText(text)
+  return b
+end
+
+local function itemTooltip(self)
+  if not self.itemID then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetHyperlink("item:" .. self.itemID)
+  if self.li then
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Shift-click: link   Ctrl-click: move up   Right-click: remove", 0.6, 0.6, 0.6)
+  end
+  GameTooltip:Show()
+end
+
+local function itemClick(self, button)
+  local id = self.itemID
+  if not id then return end
+  if button == "RightButton" and self.li then
+    ns.Core.RemoveItem(self.li, id)
+    ns.Core.print("removed " .. ns.Core.ColoredName(id) .. " from " .. Lists.Colored(self.li)
+      .. " (|cffffd100/bis add " .. self.li .. " " .. id .. "|r puts it back)")
+  elseif IsModifiedClick and IsModifiedClick("CHATLINK") then
+    local _, link = ns.Core.Item(id)
+    if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+  elseif IsControlKeyDown() and self.li then
+    ns.Core.MoveItem(self.li, id, -1)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Compare tab: one row per item rank per slot, list 1 left, list 2 right
+---------------------------------------------------------------------------
+
+local function makeCell(i)
+  local c = { }
+  local row = CreateFrame("Frame", nil, content)
+  row:SetHeight(CELL_H)
+  c.row = row
+  c.slot = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  c.slot:SetPoint("TOPLEFT", 2, -3)
+  c.slot:SetWidth(SLOT_W - 4)
+  c.slot:SetJustifyH("LEFT")
+  c.line = row:CreateTexture(nil, "BACKGROUND")
+  c.line:SetColorTexture(1, 1, 1, 0.08)
+  c.line:SetPoint("TOPLEFT")
+  c.line:SetPoint("TOPRIGHT")
+  c.line:SetHeight(1)
+  c.side = {}
+  for li = 1, Lists.COUNT do
+    local b = CreateFrame("Button", nil, row)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetHeight(CELL_H)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(24, 24)
+    b.icon:SetPoint("LEFT", 0, 0)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.name:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 4, 0)
+    b.name:SetPoint("RIGHT", b, "RIGHT", -2, 0)
+    b.name:SetJustifyH("LEFT")
+    b.name:SetWordWrap(false)
+    b.sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.sub:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 4, 0)
+    b.sub:SetPoint("RIGHT", b, "RIGHT", -2, 0)
+    b.sub:SetJustifyH("LEFT")
+    b.sub:SetWordWrap(false)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b:SetScript("OnEnter", itemTooltip)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", itemClick)
+    c.side[li] = b
+  end
+  cells[i] = c
+  return c
+end
+
+local function fillSide(b, li, id, rank, of, slot)
+  b.li, b.itemID = li, id
+  if not id then
+    b.icon:Hide(); b.name:SetText(""); b.sub:SetText(""); b:EnableMouse(false)
+    return
+  end
+  b:EnableMouse(true)
+  local _, _, _, icon = ns.Core.Item(id)
+  b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  b.icon:Show()
+  local on = Lists.On(id)
+  local both = on and on[1] and on[2]
+  local have = ns.Core.Have(id)
+  local prefix = of > 1 and ("|cff888888" .. ((slot == "FINGER" or slot == "TRINKET") and rank or (rank == 1 and "BiS" or "alt")) .. "|r ") or ""
+  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
+    .. (both and (" |cff" .. Lists.BOTH .. "both|r") or ""))
+  b.sub:SetText(Sources.Describe(id) or "source unknown")
+  b.icon:SetDesaturated(have and true or false)
+end
+
+local function showCompare()
+  local width = content:GetWidth()
+  local colW = (width - SLOT_W) / 2
+  for li = 1, Lists.COUNT do
+    colHead[li]:SetText(Lists.Colored(li) .. "  |cff888888(" .. #Lists.data[li].items .. " items)|r")
+  end
+  local n, y = 0, 0
+  for _, slot in ipairs(Lists.SLOT_ORDER) do
+    local a, b = Lists.InSlot(1, slot), Lists.InSlot(2, slot)
+    local count = math.max(#a, #b)
+    for i = 1, count do
+      n = n + 1
+      local c = cells[n] or makeCell(n)
+      c.row:ClearAllPoints()
+      c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+      c.row:SetWidth(width)
+      c.slot:SetText(i == 1 and Lists.SLOT_NAME[slot] or "")
+      c.line:SetShown(i == 1)
+      for li, ids in ipairs({ a, b }) do
+        local side = c.side[li]
+        side:ClearAllPoints()
+        side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W + (li - 1) * colW, 0)
+        side:SetWidth(colW - 6)
+        fillSide(side, li, ids[i], i, #ids, slot)
+      end
+      c.row:Show()
+      y = y + CELL_H
+    end
+  end
+  for i = n + 1, #cells do cells[i].row:Hide() end
+  emptyText:SetShown(n == 0)
+  emptyText:SetText("No items yet. Click |cffffd100Import " .. Lists.Name(1) .. "|r or |cffffd100Import "
+    .. Lists.Name(2) .. "|r and paste a list:\nitem IDs, item links, Wowhead item URLs, or a gear table copied from a guide.")
+  content:SetHeight(math.max(1, y))
+end
+
+---------------------------------------------------------------------------
+-- Dungeons tab: text rows
+---------------------------------------------------------------------------
+
+local function makeTextRow(i)
+  local r = CreateFrame("Button", nil, content)
+  r:SetHeight(TEXT_H)
+  r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.text:SetPoint("LEFT", 4, 0)
+  r.text:SetPoint("RIGHT")
+  r.text:SetJustifyH("LEFT")
+  r.text:SetWordWrap(false)
+  r:SetScript("OnEnter", itemTooltip)
+  r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  r:SetScript("OnClick", itemClick)
+  textRows[i] = r
+  return r
+end
+
+local function showDungeons()
+  local lines = {}
+  local all = Sources.AllDungeons()
+  for _, d in ipairs(all) do
+    lines[#lines + 1] = { text = "|cffffd100" .. d.name .. "|r" .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
+      .. "  -  " .. (d.need > 0 and ("|cffffffff" .. d.need .. " needed|r") or "|cff40ff40all collected|r") }
+    for _, b in ipairs(d.bosses) do
+      lines[#lines + 1] = { text = "    |cffffffff" .. b.name .. "|r" }
+      for _, id in ipairs(b.items) do
+        local have = ns.Core.Have(id)
+        lines[#lines + 1] = { itemID = id, dim = have,
+          text = "        " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "") }
+      end
+    end
+    lines[#lines + 1] = { text = "" }
+  end
+  local unknown = {}
+  for li = 1, Lists.COUNT do
+    for _, id in ipairs(Lists.data[li].items) do
+      if not Sources.For(id) and not unknown[id] then unknown[id] = true; unknown[#unknown + 1] = id end
+    end
+  end
+  if #unknown > 0 then
+    lines[#lines + 1] = { text = "|cff888888Not from a known dungeon boss (quests, crafting, raids, world drops):|r" }
+    for _, id in ipairs(unknown) do
+      local have = ns.Core.Have(id)
+      lines[#lines + 1] = { itemID = id, dim = have,
+        text = "    " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "") }
+    end
+  end
+  for i, l in ipairs(lines) do
+    local r = textRows[i] or makeTextRow(i)
+    r:ClearAllPoints()
+    r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * TEXT_H)
+    r:SetWidth(content:GetWidth())
+    r.text:SetText(l.text)
+    r.text:SetAlpha(l.dim and 0.5 or 1)
+    r.itemID, r.li = l.itemID, nil
+    r:Show()
+  end
+  for i = #lines + 1, #textRows do textRows[i]:Hide() end
+  emptyText:SetShown(#lines == 0)
+  emptyText:SetText("Your lists are empty. Import them first (Compare tab).")
+  content:SetHeight(math.max(1, #lines * TEXT_H))
+end
+
+function UI.Refresh()
+  if not (frame and frame:IsShown()) then return end
+  local tab = BisTrackerDB.tab
+  for k, t in pairs(tabs) do
+    if k == tab then t:LockHighlight() else t:UnlockHighlight() end
+  end
+  for li = 1, Lists.COUNT do colHead[li]:SetShown(tab == "compare") end
+  if tab == "dungeons" then
+    for _, c in ipairs(cells) do c.row:Hide() end
+    showDungeons()
+  else
+    for _, r in ipairs(textRows) do r:Hide() end
+    showCompare()
+  end
+  local src = Sources.JournalAvailable() and "|cff40ff40ForeverDungeonJournal found|r"
+    or "|cffff8040ForeverDungeonJournal not installed: drop sources only come from drops you've seen|r"
+  frame.status:SetText(src)
+end
+
+---------------------------------------------------------------------------
+-- Import dialog
+---------------------------------------------------------------------------
+
+local function buildImport()
+  local f = CreateFrame("Frame", "BisTrackerImportFrame", UIParent, "BasicFrameTemplateWithInset")
+  f:SetSize(460, 440)
+  f:SetPoint("CENTER")
+  f:SetFrameStrata("DIALOG")
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.title:SetPoint("TOP", 0, -5)
+
+  local nameLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  nameLabel:SetPoint("TOPLEFT", 14, -34)
+  nameLabel:SetText("List name:")
+  f.name = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+  f.name:SetSize(200, 20)
+  f.name:SetPoint("LEFT", nameLabel, "RIGHT", 10, 0)
+  f.name:SetAutoFocus(false)
+  f.name:SetMaxLetters(30)
+
+  local help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  help:SetPoint("TOPLEFT", 14, -58)
+  help:SetPoint("RIGHT", -14, 0)
+  help:SetJustifyH("LEFT")
+  help:SetText("One item per line, best first within each slot. Item IDs, Wowhead item URLs, item links "
+    .. "(shift-click items while this box has focus) or a gear table copied from a guide page all work. "
+    .. "Lines starting with # are ignored. Saving replaces the whole list.")
+
+  local sf = CreateFrame("ScrollFrame", "BisTrackerImportScroll", f, "UIPanelScrollFrameTemplate")
+  sf:SetPoint("TOPLEFT", 14, -110)
+  sf:SetPoint("BOTTOMRIGHT", -34, 46)
+  local bg = f:CreateTexture(nil, "BACKGROUND")
+  bg:SetColorTexture(0, 0, 0, 0.5)
+  bg:SetPoint("TOPLEFT", sf, -4, 4)
+  bg:SetPoint("BOTTOMRIGHT", sf, 4, -4)
+  f.box = CreateFrame("EditBox", nil, sf)
+  f.box:SetMultiLine(true)
+  f.box:SetAutoFocus(false)
+  f.box:SetFontObject(ChatFontNormal)
+  f.box:SetWidth(400)
+  f.box:SetMaxLetters(0)
+  f.box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  sf:SetScrollChild(f.box)
+  sf:SetScript("OnMouseDown", function() f.box:SetFocus() end)
+
+  local save = smallButton(f, "Save", 100, 22)
+  save:SetPoint("BOTTOMRIGHT", -14, 14)
+  save:SetScript("OnClick", function()
+    local ids, missed = Lists.Parse(f.box:GetText(), Sources.ResolveName)
+    ns.Core.SetList(f.li, f.name:GetText(), ids)
+    ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
+    if #missed > 0 then
+      ns.Core.print("|cffff8040couldn't match " .. #missed .. " line(s)|r (use the item ID or a link for these):")
+      for i = 1, math.min(8, #missed) do DEFAULT_CHAT_FRAME:AddMessage("   " .. missed[i]) end
+      if #missed > 8 then DEFAULT_CHAT_FRAME:AddMessage("   ...and " .. (#missed - 8) .. " more") end
+    end
+    f:Hide()
+  end)
+  local cancel = smallButton(f, "Cancel", 100, 22)
+  cancel:SetPoint("RIGHT", save, "LEFT", -6, 0)
+  cancel:SetScript("OnClick", function() f:Hide() end)
+  local clear = smallButton(f, "Clear", 70, 22)
+  clear:SetPoint("BOTTOMLEFT", 14, 14)
+  clear:SetScript("OnClick", function() f.box:SetText(""); f.box:SetFocus() end)
+
+  -- Shift-clicking an item while the box has focus pastes its link.
+  if ChatEdit_InsertLink then
+    hooksecurefunc("ChatEdit_InsertLink", function(link)
+      if f:IsShown() and f.box:HasFocus() and type(link) == "string" then f.box:Insert(link .. "\n") end
+    end)
+  end
+  f:Hide()
+  return f
+end
+
+function UI.Import(li)
+  importFrame = importFrame or buildImport()
+  importFrame.li = li
+  importFrame.title:SetText("Import " .. Lists.Name(li))
+  importFrame.name:SetText(Lists.Name(li))
+  importFrame.box:SetText(Lists.Format(Lists.data[li].items, function(id)
+    local name = (C_Item and C_Item.GetItemInfo or GetItemInfo)(id)
+    return name
+  end))
+  importFrame:Show()
+  importFrame.box:SetFocus()
+end
+
+---------------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------------
+
+function UI.Build()
+  if frame then return end
+  frame = CreateFrame("Frame", "BisTrackerFrame", UIParent, "BasicFrameTemplateWithInset")
+  frame:SetSize(W, H)
+  local pos = BisTrackerDB.windowPos
+  if pos then frame:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3]) else frame:SetPoint("CENTER") end
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:SetClampedToScreen(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, _, x, y = self:GetPoint()
+    BisTrackerDB.windowPos = { point, x, y }
+  end)
+  tinsert(UISpecialFrames, "BisTrackerFrame")   -- Escape closes it
+  local t = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  t:SetPoint("TOP", 0, -5)
+  t:SetText("BiS Tracker")
+
+  tabs = {}
+  tabs.compare = smallButton(frame, "Compare", 90, 22)
+  tabs.compare:SetPoint("TOPLEFT", 14, -30)
+  tabs.compare:SetScript("OnClick", function() BisTrackerDB.tab = "compare"; UI.Refresh() end)
+  tabs.dungeons = smallButton(frame, "Dungeons", 90, 22)
+  tabs.dungeons:SetPoint("LEFT", tabs.compare, "RIGHT", 4, 0)
+  tabs.dungeons:SetScript("OnClick", function() BisTrackerDB.tab = "dungeons"; UI.Refresh() end)
+
+  local imp2 = smallButton(frame, "Import list 2", 110, 22)
+  imp2:SetPoint("TOPRIGHT", -14, -30)
+  imp2:SetScript("OnClick", function() UI.Import(2) end)
+  local imp1 = smallButton(frame, "Import list 1", 110, 22)
+  imp1:SetPoint("RIGHT", imp2, "LEFT", -4, 0)
+  imp1:SetScript("OnClick", function() UI.Import(1) end)
+  local panel = smallButton(frame, "Dungeon panel", 110, 22)
+  panel:SetPoint("RIGHT", imp1, "LEFT", -4, 0)
+  panel:SetScript("OnClick", function() ns.Dungeon.Toggle() end)
+
+  scroll = CreateFrame("ScrollFrame", "BisTrackerScroll", frame, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 14, -80)
+  scroll:SetPoint("BOTTOMRIGHT", -34, 30)
+  content = CreateFrame("Frame", nil, scroll)
+  content:SetSize(W - 50, 1)
+  scroll:SetScrollChild(content)
+
+  colHead = {}
+  for li = 1, Lists.COUNT do
+    colHead[li] = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    colHead[li]:SetPoint("TOPLEFT", scroll, "TOPLEFT", SLOT_W + (li - 1) * ((W - 50 - SLOT_W) / 2), 20)
+    colHead[li]:SetJustifyH("LEFT")
+  end
+  emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  emptyText:SetPoint("CENTER", scroll, "CENTER")
+  emptyText:SetWidth(W - 100)
+
+  frame.status = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  frame.status:SetPoint("BOTTOMLEFT", 16, 10)
+
+  frame:SetScript("OnShow", UI.Refresh)
+  frame:Hide()
+end
+
+function UI.Show(tab)
+  if tab then BisTrackerDB.tab = tab end
+  frame:Show()
+  UI.Refresh()
+end
+
+function UI.Toggle()
+  if frame:IsShown() then frame:Hide() else UI.Show() end
+end
