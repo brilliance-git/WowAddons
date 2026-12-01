@@ -9,26 +9,31 @@ ns.Highlight = Highlight
 
 local getContainerItemID = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
 
+-- Our border texture per Blizzard button. Kept in our own table: writing
+-- fields onto Blizzard's frames can taint them ("blocked from an action").
+local glows = setmetatable({}, { __mode = "k" })
+
 local function glow(button, id)
   if not button then return end
   local r, g, b
   if id then r, g, b = Lists.HighlightColor(id) end
+  local t = glows[button]
   if not r then
-    if button.bisGlow then button.bisGlow:Hide() end
+    if t then t:Hide() end
     return
   end
-  if not button.bisGlow then
-    local t = button:CreateTexture(nil, "OVERLAY")
+  if not t then
+    t = button:CreateTexture(nil, "OVERLAY")
     t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     t:SetBlendMode("ADD")
     local w = button:GetWidth()
     if not w or w < 10 then w = 37 end
     t:SetSize(w * 1.75, w * 1.75)
     t:SetPoint("CENTER", button, "CENTER", 0, 0)
-    button.bisGlow = t
+    glows[button] = t
   end
-  button.bisGlow:SetVertexColor(r, g, b)
-  button.bisGlow:Show()
+  t:SetVertexColor(r, g, b)
+  t:Show()
 end
 
 ---------------------------------------------------------------------------

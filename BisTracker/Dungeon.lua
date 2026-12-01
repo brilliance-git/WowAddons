@@ -18,6 +18,9 @@ local shownFor         -- instance we already printed the summary for
 
 local norm = function(s) return Sources.Norm(s) end
 
+-- Are we inside a dungeon?
+function Dungeon.Active() return current ~= nil end
+
 -- Items on your lists a boss drops (only inside the current dungeon).
 function Dungeon.BossItems(name)
   if not current or not name then return nil end

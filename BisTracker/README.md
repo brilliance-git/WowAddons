@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Fury and Prot). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.0.1 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -64,5 +64,9 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 
 1. **ForeverDungeonJournal** (if installed): its boss loot tables, read live in game.
 2. **Drops you've seen:** every green-or-better equippable item in a loot window inside a dungeon is saved with the dungeon and the boss you were looting (your dead target), so custom or missing dungeons fill in as you run them.
+
+## Troubleshooting
+
+If you get a "BisTracker has been blocked from an action" popup, chat shows which action the game blocked, and `/bis blocked` lists the last 10 with time, combat state and dungeon. Report that line.
 
 Lists and learned drops are saved per character in `WTF\Account\<account>\<realm>\<character>\SavedVariables\BisTracker.lua`.

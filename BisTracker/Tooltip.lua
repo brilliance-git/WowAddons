@@ -10,6 +10,11 @@ ns.Tooltip = Tooltip
 
 local GREY = "|cff888888"
 
+-- What we already added to each tooltip since it was last cleared. Kept in
+-- our own table: writing fields onto Blizzard's tooltips can taint them.
+local doneItem = setmetatable({}, { __mode = "k" })
+local doneUnit = setmetatable({}, { __mode = "k" })
+
 local function itemLines(tt, id)
   local w = Lists.Where(id)
   if not w then return end
@@ -44,27 +49,32 @@ local function itemLines(tt, id)
   end
 end
 
-local function onItem(tt, id)
-  if not id or tt.bisDone == id then return end
-  tt.bisDone = id
+-- resize: the old OnTooltipSet* hooks need a Show() to fit the new lines;
+-- TooltipDataProcessor sizes the tooltip itself, so it must not be called there.
+local function onItem(tt, id, resize)
+  if not id or doneItem[tt] == id then return end
+  doneItem[tt] = id
   itemLines(tt, id)
-  tt:Show()
+  if resize then tt:Show() end
 end
 
-local function onUnit(tt, unit)
-  if tt.bisUnitDone then return end
+local function onUnit(tt, unit, resize)
+  if doneUnit[tt] then return end
+  -- Boss lines only matter in a dungeon; skip everything else (nameplates,
+  -- unit frames, combat) without touching the tooltip.
+  if not ns.Dungeon.Active() then return end
   unit = unit or "mouseover"
   if not (UnitExists(unit) and not UnitIsPlayer(unit)) then return end
   local items = ns.Dungeon.BossItems(UnitName(unit))
   if not items or #items == 0 then return end
-  tt.bisUnitDone = true
+  doneUnit[tt] = true
   tt:AddLine(" ")
   tt:AddLine("|cffffd100Drops your BiS:|r")
   for _, id in ipairs(items) do
     local have = ns.Core.Have(id) and " |cff40ff40(have)|r" or ""
     tt:AddLine("  " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. have)
   end
-  tt:Show()
+  if resize then tt:Show() end
 end
 
 local function idFromTooltip(tt)
@@ -77,31 +87,30 @@ function Tooltip.Install()
   -- Newer clients route everything through TooltipDataProcessor.
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-      if tt.bisDone then return end
-      local id = (data and data.id) or idFromTooltip(tt)
-      if id then tt.bisDone = id; itemLines(tt, id) end
+      onItem(tt, (data and data.id) or idFromTooltip(tt), false)
     end)
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-      if tt ~= GameTooltip then return end
+      if tt ~= GameTooltip or not ns.Dungeon.Active() then return end
       local _, unit = tt:GetUnit()
-      onUnit(tt, unit)
+      onUnit(tt, unit, false)
     end)
   else
     for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
       local tt = _G[name]
       if tt and tt.HookScript then
-        tt:HookScript("OnTooltipSetItem", function(self) onItem(self, idFromTooltip(self)) end)
+        tt:HookScript("OnTooltipSetItem", function(self) onItem(self, idFromTooltip(self), true) end)
       end
     end
     GameTooltip:HookScript("OnTooltipSetUnit", function(self)
+      if not ns.Dungeon.Active() then return end
       local _, unit = self:GetUnit()
-      onUnit(self, unit)
+      onUnit(self, unit, true)
     end)
   end
   for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
     local tt = _G[name]
     if tt and tt.HookScript then
-      tt:HookScript("OnTooltipCleared", function(self) self.bisDone = nil; self.bisUnitDone = nil end)
+      tt:HookScript("OnTooltipCleared", function(self) doneItem[self] = nil; doneUnit[self] = nil end)
     end
   end
 end

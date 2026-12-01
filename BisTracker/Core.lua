@@ -260,7 +260,8 @@ f:SetScript("OnEvent", function(_, event, ...)
     local db = BisTrackerDB
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
-    for _, ev in ipairs({ "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
+    for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
+                          "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
                           "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
                           "COMBAT_LOG_EVENT_UNFILTERED", "ENCOUNTER_END", "BOSS_KILL" }) do
@@ -273,6 +274,21 @@ f:SetScript("OnEvent", function(_, event, ...)
     local n = #BisTrackerDB.lists[1].items + #BisTrackerDB.lists[2].items
     if n == 0 then
       print("no BiS lists yet. Type |cffffd100/bis|r and click Import to paste them in.")
+    end
+  elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+    -- The game blamed us for a protected call. Save what and when, so it can
+    -- be tracked down: /bis blocked prints it.
+    local addon, func = ...
+    if addon == ADDON then
+      local db = BisTrackerDB
+      db.blocked = db.blocked or {}
+      local entry = date("%Y-%m-%d %H:%M:%S") .. " " .. event .. " " .. tostring(func)
+        .. (InCombatLockdown and InCombatLockdown() and " (in combat)" or "")
+        .. (Sources.CurrentInstance() and (" in " .. Sources.CurrentInstance()) or "")
+      table.insert(db.blocked, 1, entry)
+      for i = #db.blocked, 11, -1 do db.blocked[i] = nil end
+      print("|cffff4040the game blocked an action:|r " .. tostring(func)
+        .. ". Please report this line (|cffffd100/bis blocked|r shows it again).")
     end
   elseif event == "LOOT_OPENED" then
     onLootOpened()
@@ -374,6 +390,10 @@ SlashCmdList.BISTRACKER = function(msg)
       return
     end
     Core.LoadSeed()
+  elseif cmd == "blocked" then
+    local b = BisTrackerDB.blocked
+    if not b or #b == 0 then print("no blocked actions recorded."); return end
+    for _, l in ipairs(b) do print(l) end
   elseif cmd == "alerts" then
     BisTrackerDB.alerts = not BisTrackerDB.alerts
     print("drop alerts " .. (BisTrackerDB.alerts and "on" or "off"))
