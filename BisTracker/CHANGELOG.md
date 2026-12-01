@@ -1,5 +1,11 @@
 # BiS Tracker changelog
 
+## 1.2.0
+- Prot is list 1 (blue) and Fury list 2 (orange), so everything reads Prot | Fury. Lists saved the old way round are swapped once, automatically.
+- New **BiS** tab (opens by default): only the BiS pick(s) for each slot, both lists side by side.
+- Import buttons removed from the window; use `/bis import 1` / `/bis import prot` (or 2 / fury).
+- Cleanup: tabs on the left and window actions on the right; column headers and the footer show how many items / BiS items you have per list; the footer only mentions ForeverDungeonJournal when it's missing; dropped the redundant "both" label; shorter Dungeons legend; "Ranged/Relic" is now "Ranged".
+
 ## 1.1.1
 - Tags show each list's ranking instead of the tier word: `BiS`, then the item's position in that slot (`[BiS | 3]`). Items the guide marks plain BiS (co-BiS) stay `BiS`. The Compare tab uses the same ranking; tooltips still show the full tier, e.g. "Great (3 of 11)".
 

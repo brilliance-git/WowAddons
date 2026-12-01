@@ -7,7 +7,7 @@ local Lists = {}
 ns.Lists = Lists
 
 Lists.COUNT = 2
-Lists.COLORS = { "66ccff", "ff9933" }   -- list 1 blue, list 2 orange
+Lists.COLORS = { "66ccff", "ff9933" }   -- list 1 blue (Prot), list 2 orange (Fury)
 Lists.BOTH = "ffd100"                   -- gold when an item is on both
 
 -- Equip slot -> the slot group a BiS list fills. Rings and trinkets are one
@@ -45,7 +45,7 @@ Lists.SLOT_NAME = {
   HEAD = "Head", NECK = "Neck", SHOULDER = "Shoulder", BACK = "Back", CHEST = "Chest",
   WRIST = "Wrist", HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet",
   FINGER = "Ring", TRINKET = "Trinket", MAINHAND = "Main Hand", TWOHAND = "Two-Hand", OFFHAND = "Off Hand",
-  RANGED = "Ranged/Relic", OTHER = "Other",
+  RANGED = "Ranged", OTHER = "Other",
 }
 
 -- Set by the addon: function(itemID) -> equipLoc or nil (item not cached yet).
@@ -269,6 +269,12 @@ function Lists.ShortRank(r)
   if not (r and r.rank) then return nil end
   if r.rank == 1 or r.tier == "BiS" then return "BiS" end
   return tostring(r.rank)
+end
+
+-- Is this item a BiS pick on list li (top of its slot, or marked BiS)?
+function Lists.IsBiS(li, itemID)
+  local w = Lists.Where(itemID)
+  return w and Lists.ShortRank(w[li]) == "BiS" or false
 end
 
 -- Tag with the item's ranking on each list, in list order and each list's

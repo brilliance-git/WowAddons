@@ -12,7 +12,7 @@ local DEFAULTS = {
   panel = true,         -- show the dungeon panel inside dungeons
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
-  tab = "compare",      -- main window tab: "compare" or "dungeons"
+  tab = "bis",          -- main window tab: "bis", "compare" or "dungeons"
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
 }
 
@@ -253,9 +253,19 @@ local function initDB()
     l.items, l.slots, l.tiers = l.items or {}, l.slots or {}, l.tiers or {}
   end
   db.seeded = db.seeded or false
+  -- 1.2: Prot is list 1 (blue) and Fury list 2 (orange). Swap lists saved
+  -- the old way round, once.
+  if (db.listOrder or 1) < 2 then
+    if db.lists[1].name == "Fury" and db.lists[2].name == "Prot" then
+      db.lists[1], db.lists[2] = db.lists[2], db.lists[1]
+      db.swappedLists = true
+    end
+    db.listOrder = 2
+  end
   Lists.data = db.lists
   Lists.Invalidate()
   ns.Log.Attach(db)
+  if db.swappedLists then ns.Log.Add("init", "swapped lists: Prot is now list 1, Fury list 2"); db.swappedLists = nil end
   local version, build, _, iface = GetBuildInfo()
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   ns.Log.Add("init", "client", version, "build", build, "interface", iface, "| addon", meta and meta(ADDON, "Version"))
@@ -376,7 +386,8 @@ end)
 ---------------------------------------------------------------------------
 
 local HELP = {
-  "/bis - open the lists window (Compare / Dungeons / Import)",
+  "/bis - open the window (BiS / Compare / Dungeons)",
+  "/bis import 1 (or /bis import prot) - edit or paste a list",
   "/bis add 1 [item] - add an item to list 1 (shift-click it into chat); /bis add 2 [item] for list 2",
   "/bis remove [item] - remove an item from both lists",
   "/bis name 1 Pre-raid - rename a list",
@@ -443,6 +454,17 @@ SlashCmdList.BISTRACKER = function(msg)
       return
     end
     Core.LoadSeed()
+  elseif cmd == "import" then
+    -- /bis import 1, /bis import prot
+    local li = tonumber(rest)
+    if not li then
+      for i = 1, Lists.COUNT do if Lists.Name(i):lower() == rest:lower() then li = i end end
+    end
+    if not (li and BisTrackerDB.lists[li]) then
+      print("usage: /bis import " .. Lists.Name(1):lower() .. "  or  /bis import " .. Lists.Name(2):lower())
+      return
+    end
+    ns.UI.Import(li)
   elseif cmd == "log" then
     ns.Log.Show()
   elseif cmd == "verbose" then

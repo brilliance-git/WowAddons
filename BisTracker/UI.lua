@@ -1,7 +1,8 @@
 -- BiS Tracker: the main window.
---   Compare:  both lists side by side, slot by slot, with what you have and who drops it.
+--   BiS:      just the BiS pick(s) per slot, both lists side by side.
+--   Compare:  every item on both lists, slot by slot, with what you have and who drops it.
 --   Dungeons: every dungeon that drops something on your lists, most needed first.
---   Import:   paste a list (item IDs, links, Wowhead URLs or item names).
+--   Import (/bis import): paste a list (item IDs, links, Wowhead URLs or item names).
 
 local ADDON, ns = ...
 local Lists, Sources = ns.Lists, ns.Sources
@@ -94,7 +95,7 @@ local function makeCell(i)
   return c
 end
 
-local function fillSide(b, li, id, rank, of, slot)
+local function fillSide(b, li, id, rank, of, slot, noRank)
   local tier = id and Lists.data[li].tiers and Lists.data[li].tiers[id]
   b.li, b.itemID = li, id
   if not id then
@@ -105,26 +106,52 @@ local function fillSide(b, li, id, rank, of, slot)
   local _, _, _, icon = ns.Core.Item(id)
   b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   b.icon:Show()
-  local on = Lists.On(id)
-  local both = on and on[1] and on[2]
   local have = ns.Core.Have(id)
   local short = Lists.ShortRank({ rank = rank, of = of, tier = tier })
-  local prefix = short and ("|cff888888" .. short .. "|r ") or ""
-  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
-    .. (both and (" |cff" .. Lists.BOTH .. "both|r") or ""))
+  local prefix = (short and not noRank) and ("|cff888888" .. short .. "|r ") or ""
+  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or ""))
   b.sub:SetText(Sources.Describe(id) or "source unknown")
   b.icon:SetDesaturated(have and true or false)
 end
 
-local function showCompare()
+-- How many of these items you have: "3/16".
+local function haveCount(ids)
+  local n = 0
+  for _, id in ipairs(ids) do if ns.Core.Have(id) then n = n + 1 end end
+  return n .. "/" .. #ids
+end
+
+-- A list's BiS picks in one slot (keeps rank info for fillSide).
+local function bisInSlot(li, slot)
+  local out = {}
+  for _, id in ipairs(Lists.InSlot(li, slot)) do
+    if Lists.IsBiS(li, id) then out[#out + 1] = id end
+  end
+  return out
+end
+
+-- Every BiS pick on a list.
+local function allBiS(li)
+  local out = {}
+  for _, slot in ipairs(Lists.SLOT_ORDER) do
+    for _, id in ipairs(bisInSlot(li, slot)) do out[#out + 1] = id end
+  end
+  return out
+end
+
+-- Compare (every item) and BiS (only the BiS picks) share this layout.
+local function showSlots(bisOnly)
   local width = content:GetWidth()
   local colW = (width - SLOT_W) / 2
   for li = 1, Lists.COUNT do
-    colHead[li]:SetText(Lists.Colored(li) .. "  |cff888888(" .. #Lists.data[li].items .. " items)|r")
+    local ids = bisOnly and allBiS(li) or Lists.data[li].items
+    colHead[li]:SetText(Lists.Colored(li) .. (bisOnly and " BiS" or "") .. "  |cff888888" .. haveCount(ids) .. " have|r")
   end
   local n, y = 0, 0
   for _, slot in ipairs(Lists.SLOT_ORDER) do
-    local a, b = Lists.InSlot(1, slot), Lists.InSlot(2, slot)
+    local a = bisOnly and bisInSlot(1, slot) or Lists.InSlot(1, slot)
+    local b = bisOnly and bisInSlot(2, slot) or Lists.InSlot(2, slot)
+    local full = { Lists.InSlot(1, slot), Lists.InSlot(2, slot) }
     local count = math.max(#a, #b)
     for i = 1, count do
       n = n + 1
@@ -139,7 +166,10 @@ local function showCompare()
         side:ClearAllPoints()
         side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W + (li - 1) * colW, 0)
         side:SetWidth(colW - 6)
-        fillSide(side, li, ids[i], i, #ids, slot)
+        -- Rank comes from the full slot list, so a co-BiS second pick keeps its place.
+        local rank
+        for r, x in ipairs(full[li]) do if x == ids[i] then rank = r end end
+        fillSide(side, li, ids[i], rank or i, #full[li], slot, bisOnly)
       end
       c.row:Show()
       y = y + CELL_H
@@ -147,8 +177,9 @@ local function showCompare()
   end
   for i = n + 1, #cells do cells[i].row:Hide() end
   emptyText:SetShown(n == 0)
-  emptyText:SetText("No items yet. Click |cffffd100Import " .. Lists.Name(1) .. "|r or |cffffd100Import "
-    .. Lists.Name(2) .. "|r and paste a list:\nitem IDs, item links, Wowhead item URLs, or a gear table copied from a guide.")
+  emptyText:SetText("No items yet. Type |cffffd100/bis import 1|r or |cffffd100/bis import 2|r and paste a list:\n"
+    .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide.\n"
+    .. "|cffffd100/bis reset confirm|r loads the built-in Prot and Fury lists.")
   content:SetHeight(math.max(1, y))
 end
 
@@ -193,8 +224,8 @@ local function showDungeons()
   local lines = {}
   local all = Sources.AllDungeons()
   wipe(UI.sections)
-  lines[#lines + 1] = { text = "|cff888888Tags show the rank on each list (BiS > 2 > 3...):|r " .. Lists.Legend()
-    .. "  |cff888888- click a dungeon to collapse it|r" }
+  lines[#lines + 1] = { text = "|cff888888Rank on|r " .. Lists.Legend()
+    .. "  |cff888888(BiS, then 2, 3...)  -  click a name to collapse|r" }
   lines[#lines + 1] = { text = "" }
   for _, d in ipairs(all) do
     UI.sections[#UI.sections + 1] = d.name
@@ -259,7 +290,7 @@ local function showDungeons()
   end
   for i = #lines + 1, #textRows do textRows[i]:Hide() end
   emptyText:SetShown(#lines == 0)
-  emptyText:SetText("Your lists are empty. Import them first (Compare tab).")
+  emptyText:SetText("Your lists are empty. Type |cffffd100/bis import 1|r to add one.")
   local allClosed = #UI.sections > 0
   for _, k in ipairs(UI.sections) do if not BisTrackerDB.collapsed[k] then allClosed = false end end
   frame.collapseAll:SetText(allClosed and "Expand all" or "Collapse all")
@@ -272,18 +303,24 @@ function UI.Refresh()
   for k, t in pairs(tabs) do
     if k == tab then t:LockHighlight() else t:UnlockHighlight() end
   end
-  for li = 1, Lists.COUNT do colHead[li]:SetShown(tab == "compare") end
+  if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
+  for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
   frame.collapseAll:SetShown(tab == "dungeons")
   if tab == "dungeons" then
     for _, c in ipairs(cells) do c.row:Hide() end
     showDungeons()
   else
     for _, r in ipairs(textRows) do r:Hide() end
-    showCompare()
+    showSlots(tab == "bis")
   end
-  local src = Sources.JournalAvailable() and "|cff40ff40ForeverDungeonJournal found|r"
-    or "|cffff8040ForeverDungeonJournal not installed: drop sources only come from drops you've seen|r"
-  frame.status:SetText(src)
+  -- Footer: BiS progress per list; a warning only when something's missing.
+  local parts = {}
+  for li = 1, Lists.COUNT do parts[#parts + 1] = Lists.Colored(li) .. " BiS " .. haveCount(allBiS(li)) end
+  local status = table.concat(parts, "   ")
+  if not Sources.JournalAvailable() then
+    status = status .. "   |cffff8040ForeverDungeonJournal not installed: boss drops only from what you've seen|r"
+  end
+  frame.status:SetText(status)
 end
 
 ---------------------------------------------------------------------------
@@ -407,33 +444,30 @@ function UI.Build()
   t:SetPoint("TOP", 0, -5)
   t:SetText("BiS Tracker")
 
+  -- Tabs on the left, window actions on the right.
   tabs = {}
-  tabs.compare = smallButton(frame, "Compare", 90, 22)
-  tabs.compare:SetPoint("TOPLEFT", 14, -30)
-  tabs.compare:SetScript("OnClick", function() BisTrackerDB.tab = "compare"; UI.Refresh() end)
-  tabs.dungeons = smallButton(frame, "Dungeons", 90, 22)
-  tabs.dungeons:SetPoint("LEFT", tabs.compare, "RIGHT", 4, 0)
-  tabs.dungeons:SetScript("OnClick", function() BisTrackerDB.tab = "dungeons"; UI.Refresh() end)
+  local prev
+  for _, t in ipairs({ { "bis", "BiS" }, { "compare", "Compare" }, { "dungeons", "Dungeons" } }) do
+    local b = smallButton(frame, t[2], 90, 22)
+    if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
+    b:SetScript("OnClick", function() BisTrackerDB.tab = t[1]; UI.Refresh() end)
+    tabs[t[1]] = b
+    prev = b
+  end
+
+  local panel = smallButton(frame, "Dungeon panel", 110, 22)
+  panel:SetPoint("TOPRIGHT", -14, -30)
+  panel:SetScript("OnClick", function() ns.Dungeon.Toggle() end)
 
   -- Dungeons tab only: fold every section, or open them all if all are folded.
   frame.collapseAll = smallButton(frame, "Collapse all", 96, 22)
-  frame.collapseAll:SetPoint("LEFT", tabs.dungeons, "RIGHT", 4, 0)
+  frame.collapseAll:SetPoint("RIGHT", panel, "LEFT", -4, 0)
   frame.collapseAll:SetScript("OnClick", function()
     local c, allClosed = BisTrackerDB.collapsed, true
     for _, k in ipairs(UI.sections) do if not c[k] then allClosed = false end end
     for _, k in ipairs(UI.sections) do c[k] = (not allClosed) or nil end
     UI.Refresh()
   end)
-
-  local imp2 = smallButton(frame, "Import list 2", 110, 22)
-  imp2:SetPoint("TOPRIGHT", -14, -30)
-  imp2:SetScript("OnClick", function() UI.Import(2) end)
-  local imp1 = smallButton(frame, "Import list 1", 110, 22)
-  imp1:SetPoint("RIGHT", imp2, "LEFT", -4, 0)
-  imp1:SetScript("OnClick", function() UI.Import(1) end)
-  local panel = smallButton(frame, "Dungeon panel", 110, 22)
-  panel:SetPoint("RIGHT", imp1, "LEFT", -4, 0)
-  panel:SetScript("OnClick", function() ns.Dungeon.Toggle() end)
 
   scroll = CreateFrame("ScrollFrame", "BisTrackerScroll", frame, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 14, -80)
