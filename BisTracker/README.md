@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Fury and Prot). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.0.2 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.0.3 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -58,7 +58,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **Alerts** (chat plus the on-screen text line, no sound): a list item in your loot window, a roll on one ("Roll on this!"), you looting one, or someone else looting one. `/bis alerts` turns them off.
 - **Compare tab:** both lists slot by slot, side by side, with icon, tier, whether you have it, and where it drops. Shift-click links an item, Ctrl-click moves it up within its slot, right-click removes it.
 - **Dungeons tab** (also `/bis where`): every dungeon that drops something on your lists, sorted by how many of those you still need, with the bosses and items. Items with no known dungeon source (quests, crafting, raids) are listed at the bottom.
-- **Dungeon panel:** when you zone into a dungeon with list items you don't have yet, a small panel opens listing just the bosses that matter and their items (`[1]`, `[2]` or `[1+2]` = which list), and chat gets a one-line-per-boss summary. Bosses grey out as they die. Bosses with nothing for you are counted, not listed. Drag it to move it, `/bis dungeon` hides/shows it.
+- **Dungeon panel:** when you zone into a dungeon with list items you don't have yet, a small panel opens listing just the bosses that matter and their items (`[1]`, `[2]` or `[1+2]` = which list), and chat gets a one-line-per-boss summary. Bosses grey out as they die (from the encounter ending, your target dying, or looting the corpse). Bosses with nothing for you are counted, not listed. Drag it to move it, `/bis dungeon` hides/shows it.
 - **Boss tooltips:** inside a dungeon, mousing over a boss lists the BiS items it drops.
 
 ## Where drop info comes from

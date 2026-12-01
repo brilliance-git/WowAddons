@@ -55,6 +55,11 @@ function Log.Add(tag, ...)
   if Log.viewer and Log.viewer:IsShown() then Log.FillViewer() end
 end
 
+-- What the addon is doing right now during startup (nil once it's done);
+-- blocked-action lines include it.
+Log.step = nil
+function Log.Step(name) Log.step = name end
+
 -- A hook into Blizzard code ran. Cheap: no string building.
 function Log.Mark(name)
   local m = Log.marks[name]

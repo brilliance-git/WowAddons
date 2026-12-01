@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.0.3
+- Fix the "blocked from an action" popup on login: the addon no longer registers the combat log (`COMBAT_LOG_EVENT_UNFILTERED`), which this client (build 71139) forbids for addons. Bosses now count as dead from encounter-end events, your target dying, or looting the corpse.
+- Blocked actions during login name the startup step that was running.
+
 ## 1.0.2
 - Troubleshooting log: `/bis log` opens it (copyable), `/bis verbose` echoes it to chat, `/bis snapshot` adds a state dump. It records startup (client, hooks installed, lists, journal), dungeon entry and the boss list, boss kills, loot and rolls, learned drops, alerts, imports, errors in our hooks, and blocked actions. Saved per character; the previous session's log is kept too.
 - Blocked actions now also record which of the addon's hooks ran in the 2 seconds before, and blocks blamed on other addons are logged too.

@@ -163,6 +163,7 @@ local function onLootOpened()
   if UnitExists and UnitExists("target") and UnitIsDead("target") then source = UnitName("target") or "" end
   ns.Log.Add("loot", "window opened, items", GetNumLootItems(), "source", source ~= "" and source or "(unknown)",
     "in", Sources.CurrentInstance() or "(not in a dungeon)")
+  if source ~= "" then ns.Dungeon.Killed(source) end   -- looting a boss means it's dead
   for i = 1, GetNumLootItems() do
     local ok, link = pcall(GetLootSlotLink, i)
     if ok and link then
@@ -292,17 +293,26 @@ f:SetScript("OnEvent", function(_, event, ...)
     local db = BisTrackerDB
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
+    -- No COMBAT_LOG_EVENT_UNFILTERED: newer clients forbid it for addons
+    -- (registering it raised ADDON_ACTION_FORBIDDEN on every login). Boss
+    -- deaths come from encounter events, your dead target and looted corpses.
+    -- Each startup step is logged as the current step, so a block during
+    -- login names the step that caused it.
+    local Step = ns.Log.Step
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
                           "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
                           "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
-                          "COMBAT_LOG_EVENT_UNFILTERED", "ENCOUNTER_END", "BOSS_KILL" }) do
-      pcall(f.RegisterEvent, f, ev)
+                          "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH" }) do
+      Step("RegisterEvent " .. ev)
+      local ok = pcall(f.RegisterEvent, f, ev)
+      if not ok then ns.Log.Add("init", "event not available:", ev) end
     end
-    ns.Tooltip.Install()
-    ns.Highlight.Install()
-    ns.UI.Build()
-    ns.Dungeon.Build()
+    Step("Tooltip.Install"); ns.Tooltip.Install()
+    Step("Highlight.Install"); ns.Highlight.Install()
+    Step("UI.Build"); ns.UI.Build()
+    Step("Dungeon.Build"); ns.Dungeon.Build()
+    Step(nil)
     ns.Log.Add("init", "lists:", Lists.Name(1), #BisTrackerDB.lists[1].items, "|", Lists.Name(2),
       #BisTrackerDB.lists[2].items, "| ForeverDungeonJournal:", Sources.JournalAvailable())
     local n = #BisTrackerDB.lists[1].items + #BisTrackerDB.lists[2].items
@@ -317,6 +327,7 @@ f:SetScript("OnEvent", function(_, event, ...)
       local db = BisTrackerDB
       db.blocked = db.blocked or {}
       local entry = date("%Y-%m-%d %H:%M:%S") .. " " .. event .. " " .. tostring(func)
+        .. (ns.Log.step and (" during startup step: " .. ns.Log.step) or "")
         .. (InCombatLockdown and InCombatLockdown() and " (in combat)" or "")
         .. (Sources.CurrentInstance() and (" in " .. Sources.CurrentInstance()) or "")
         .. " | our hooks in the last 2s: " .. ns.Log.RecentMarks(2)
@@ -345,10 +356,10 @@ f:SetScript("OnEvent", function(_, event, ...)
     Core.Refresh()
   elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     ns.Dungeon.OnZone()
-  elseif event == "COMBAT_LOG_EVENT_UNFILTERED" then
-    if CombatLogGetCurrentEventInfo then
-      local _, sub, _, _, _, _, _, _, destName = CombatLogGetCurrentEventInfo()
-      if sub == "UNIT_DIED" and destName then ns.Dungeon.Killed(destName) end
+  elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and ... == "target") then
+    -- Your target is a dead boss: count it as killed.
+    if ns.Dungeon.Active() and UnitExists("target") and UnitIsDead("target") then
+      ns.Dungeon.Killed(UnitName("target"))
     end
   elseif event == "ENCOUNTER_END" then
     local _, name, _, _, success = ...
