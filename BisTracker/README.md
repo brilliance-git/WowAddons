@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Fury and Prot). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.0.1 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.0.2 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -12,6 +12,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 | File | What it does |
 |---|---|
+| `Log.lua` | Troubleshooting log and its viewer |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
 | `Seed.lua` | Built-in lists (Warrior: Fury and Prot from the Wowhead WoW: Forever guides) |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
@@ -67,6 +68,10 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 
 ## Troubleshooting
 
-If you get a "BisTracker has been blocked from an action" popup, chat shows which action the game blocked, and `/bis blocked` lists the last 10 with time, combat state and dungeon. Report that line.
+- `/bis log` opens the log: Ctrl+A, Ctrl+C to copy it. **Show last session** shows the one before (handy after a crash or relog). **Add snapshot** (or `/bis snapshot`) adds the current state: lists, whether ForeverDungeonJournal is found, the instance and its journal match, and which hooks have run.
+- `/bis verbose` also prints each log line in chat as it happens.
+- It logs startup (client version, which tooltip and bag/loot hooks got installed), entering a dungeon (journal match and bosses with list items), boss kills, loot windows, rolls, learned drops, alerts, imports, and any error in the addon's hooks.
+- "BisTracker has been blocked from an action" popup: chat names the blocked function, and the log line also lists which of the addon's hooks ran in the 2 seconds before, which points at the cause. `/bis blocked` lists the last 10. Copy `/bis log` and report it.
+- The log is also saved in `WTF\Account\<account>\<realm>\<character>\SavedVariables\BisTracker.lua` (`log`, `logPrev`).
 
 Lists and learned drops are saved per character in `WTF\Account\<account>\<realm>\<character>\SavedVariables\BisTracker.lua`.

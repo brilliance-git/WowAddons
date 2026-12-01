@@ -68,6 +68,7 @@ local function onUnit(tt, unit, resize)
   local items = ns.Dungeon.BossItems(UnitName(unit))
   if not items or #items == 0 then return end
   doneUnit[tt] = true
+  ns.Log.Add("tooltip", "boss", UnitName(unit), "drops", #items, "list item(s)")
   tt:AddLine(" ")
   tt:AddLine("|cffffd100Drops your BiS:|r")
   for _, id in ipairs(items) do
@@ -84,28 +85,31 @@ local function idFromTooltip(tt)
 end
 
 function Tooltip.Install()
+  local G = ns.Log.Guard
   -- Newer clients route everything through TooltipDataProcessor.
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+    Tooltip.mode = "TooltipDataProcessor"
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, G("tooltipItem", function(tt, data)
       onItem(tt, (data and data.id) or idFromTooltip(tt), false)
-    end)
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
+    end))
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, G("tooltipUnit", function(tt)
       if tt ~= GameTooltip or not ns.Dungeon.Active() then return end
       local _, unit = tt:GetUnit()
       onUnit(tt, unit, false)
-    end)
+    end))
   else
+    Tooltip.mode = "OnTooltipSet* hooks"
     for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
       local tt = _G[name]
       if tt and tt.HookScript then
-        tt:HookScript("OnTooltipSetItem", function(self) onItem(self, idFromTooltip(self), true) end)
+        tt:HookScript("OnTooltipSetItem", G("tooltipItem", function(self) onItem(self, idFromTooltip(self), true) end))
       end
     end
-    GameTooltip:HookScript("OnTooltipSetUnit", function(self)
+    GameTooltip:HookScript("OnTooltipSetUnit", G("tooltipUnit", function(self)
       if not ns.Dungeon.Active() then return end
       local _, unit = self:GetUnit()
       onUnit(self, unit, true)
-    end)
+    end))
   end
   for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do
     local tt = _G[name]
@@ -113,4 +117,5 @@ function Tooltip.Install()
       tt:HookScript("OnTooltipCleared", function(self) doneItem[self] = nil; doneUnit[self] = nil end)
     end
   end
+  ns.Log.Add("init", "tooltips via", Tooltip.mode)
 end

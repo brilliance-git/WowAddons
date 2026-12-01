@@ -2,12 +2,13 @@
 ## Title: BiS Tracker
 ## Notes: Two BiS lists side by side: item tooltips say where an item sits on each, and dungeons show which bosses drop your BiS.
 ## Author: brilliance-git
-## Version: 1.0.1
+## Version: 1.0.2
 ## IconTexture: Interface\AddOns\BisTracker\BisTracker
 ## SavedVariablesPerCharacter: BisTrackerDB
 ## OptionalDeps: ForeverDungeonJournal
 ## X-Website: https://github.com/brilliance-git/WowAddons
 
+Log.lua
 Lists.lua
 Seed.lua
 Sources.lua

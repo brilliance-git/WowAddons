@@ -100,16 +100,30 @@ function Highlight.Refresh()
 end
 
 function Highlight.Install()
+  local G = ns.Log.Guard
+  local bags = G("highlightBags", updateContainer)
+  local loot = G("highlightLoot", Highlight.Loot)
+  local rolls = G("highlightRolls", Highlight.Rolls)
+  local hooked = {}
   if ContainerFrame_Update then
-    hooksecurefunc("ContainerFrame_Update", updateContainer)
+    hooksecurefunc("ContainerFrame_Update", bags)
+    hooked[#hooked + 1] = "ContainerFrame_Update"
   end
+  local n = 0
   for i = 1, (NUM_CONTAINER_FRAMES or 13) do
     local f = _G["ContainerFrame" .. i]
-    if f then f:HookScript("OnShow", function(self) C_Timer.After(0, function() updateContainer(self) end) end) end
+    if f then
+      n = n + 1
+      f:HookScript("OnShow", function(self) C_Timer.After(0, function() bags(self) end) end)
+    end
   end
-  if LootFrame_Update then hooksecurefunc("LootFrame_Update", Highlight.Loot) end
-  if LootFrame then LootFrame:HookScript("OnShow", function() C_Timer.After(0, Highlight.Loot) end) end
+  hooked[#hooked + 1] = n .. " ContainerFrame OnShow"
+  if LootFrame_Update then hooksecurefunc("LootFrame_Update", loot); hooked[#hooked + 1] = "LootFrame_Update" end
+  if LootFrame then LootFrame:HookScript("OnShow", function() C_Timer.After(0, loot) end); hooked[#hooked + 1] = "LootFrame OnShow" end
   if GroupLootFrame_OpenNewFrame then
-    hooksecurefunc("GroupLootFrame_OpenNewFrame", function() C_Timer.After(0, Highlight.Rolls) end)
+    hooksecurefunc("GroupLootFrame_OpenNewFrame", function() C_Timer.After(0, rolls) end)
+    hooked[#hooked + 1] = "GroupLootFrame_OpenNewFrame"
   end
+  ns.Log.Add("init", "highlight hooks:", table.concat(hooked, ", "),
+    "| LootButton1", _G.LootButton1 ~= nil, "GroupLootFrame1", _G.GroupLootFrame1 ~= nil)
 end

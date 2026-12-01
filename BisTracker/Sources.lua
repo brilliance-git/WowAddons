@@ -280,5 +280,6 @@ function Sources.Record(link, source)
   if old == nil or (old == "" and source ~= "") then
     db.drops[inst][id] = source or ""
     Sources.Invalidate()
+    ns.Log.Add("loot", "learned", link, "from", source ~= "" and source or "(unknown)", "in", inst)
   end
 end

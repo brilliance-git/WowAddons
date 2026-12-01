@@ -37,6 +37,7 @@ function Dungeon.Killed(name)
   for _, b in ipairs(bosses) do
     if norm(b.name) == n and not killed[n] then
       killed[n] = true
+      ns.Log.Add("dungeon", "boss died:", b.name)
       Dungeon.Refresh()
       return
     end
@@ -171,9 +172,18 @@ function Dungeon.OnZone()
   current = inst
   wipe(killed)
   if not frame then return end
-  if not inst then frame:Hide(); return end
-  bosses, displayName = Sources.Dungeon(inst)
+  if not inst then
+    ns.Log.Add("zone", "left dungeon")
+    frame:Hide()
+    return
+  end
+  local known
+  bosses, displayName, known = Sources.Dungeon(inst)
   local n, parts = summary()
+  local withItems = 0
+  for _, b in ipairs(bosses) do if #b.items > 0 then withItems = withItems + 1 end end
+  ns.Log.Add("zone", "entered", inst, "| journal match:", known and displayName or "none",
+    "| bosses", #bosses, "with list items", withItems, "| still needed", n)
   if n > 0 then
     if shownFor ~= inst then
       shownFor = inst

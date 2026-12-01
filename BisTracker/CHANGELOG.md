@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.0.2
+- Troubleshooting log: `/bis log` opens it (copyable), `/bis verbose` echoes it to chat, `/bis snapshot` adds a state dump. It records startup (client, hooks installed, lists, journal), dungeon entry and the boss list, boss kills, loot and rolls, learned drops, alerts, imports, errors in our hooks, and blocked actions. Saved per character; the previous session's log is kept too.
+- Blocked actions now also record which of the addon's hooks ran in the 2 seconds before, and blocks blamed on other addons are logged too.
+- Errors inside tooltip/bag/loot hooks are caught and logged instead of breaking Blizzard's code.
+
 ## 1.0.1
 - Fix "BisTracker has been blocked from an action only available to the Blizzard UI": the addon no longer writes its own fields onto Blizzard's tooltips, bag, loot or roll buttons, no longer re-shows tooltips the client sizes itself, and leaves unit tooltips alone outside dungeons.
 - If the game ever blocks an action again, the chat says which one and `/bis blocked` lists the last 10.

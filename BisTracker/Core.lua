@@ -133,11 +133,12 @@ end
 local alerted = {}   -- [link .. who] = time, so one drop isn't announced 3 times
 
 local function alert(key, msg)
-  if not BisTrackerDB.alerts then return end
+  if not BisTrackerDB.alerts then ns.Log.Add("alert", "(alerts off)", msg); return end
   local now = GetTime()
   if alerted[key] and now - alerted[key] < 60 then return end
   alerted[key] = now
   print(msg)
+  ns.Log.Add("alert", msg)
   if UIErrorsFrame then UIErrorsFrame:AddMessage(msg, 1, 0.82, 0) end
 end
 
@@ -160,6 +161,8 @@ local function onLootOpened()
   -- The corpse you're looting is normally your (dead) target.
   local source = ""
   if UnitExists and UnitExists("target") and UnitIsDead("target") then source = UnitName("target") or "" end
+  ns.Log.Add("loot", "window opened, items", GetNumLootItems(), "source", source ~= "" and source or "(unknown)",
+    "in", Sources.CurrentInstance() or "(not in a dungeon)")
   for i = 1, GetNumLootItems() do
     local ok, link = pcall(GetLootSlotLink, i)
     if ok and link then
@@ -194,6 +197,7 @@ end
 local function onRoll(rollID)
   if not GetLootRollItemLink then return end
   local link = GetLootRollItemLink(rollID)
+  ns.Log.Add("roll", "roll started", rollID, link)
   local id = link and tonumber(link:match("|Hitem:(%d+)"))
   if id and Lists.On(id) and not Core.Have(id) then
     alert(link .. "roll", "|cffff4040Roll on this!|r " .. link .. " is BiS - " .. where(id))
@@ -224,6 +228,7 @@ function Core.LoadSeed(quiet)
   Lists.Invalidate()
   Sources.Invalidate()
   if not quiet then Core.Refresh() end
+  ns.Log.Add("lists", "loaded built-in", class, "lists:", #BisTrackerDB.lists[1].items, "+", #BisTrackerDB.lists[2].items)
   print("loaded the built-in lists: " .. Lists.Colored(1) .. " and " .. Lists.Colored(2)
     .. " (" .. (seed.source or "guide") .. ").")
   return true
@@ -248,13 +253,40 @@ local function initDB()
   db.seeded = db.seeded or false
   Lists.data = db.lists
   Lists.Invalidate()
+  ns.Log.Attach(db)
+  local version, build, _, iface = GetBuildInfo()
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  ns.Log.Add("init", "client", version, "build", build, "interface", iface, "| addon", meta and meta(ADDON, "Version"))
+end
+
+-- One block of "what state is everything in" lines in the log.
+function Core.Snapshot()
+  local L = ns.Log.Add
+  local db = BisTrackerDB
+  L("snapshot", "lists:", Lists.Name(1), #db.lists[1].items, "|", Lists.Name(2), #db.lists[2].items)
+  L("snapshot", "ForeverDungeonJournal:", Sources.JournalAvailable(), "| tooltips via", ns.Tooltip.mode)
+  local nd, ni = 0, 0
+  for _, items in pairs(db.drops or {}) do nd = nd + 1; for _ in pairs(items) do ni = ni + 1 end end
+  L("snapshot", "learned drops:", ni, "items in", nd, "dungeons")
+  local inst = Sources.CurrentInstance()
+  L("snapshot", "instance:", inst or "(none)", "| journal match:", inst and Sources.FindDungeon(inst) or "-",
+    "| in combat:", InCombatLockdown and InCombatLockdown() or false)
+  L("snapshot", "alerts", db.alerts, "panel", db.panel, "verbose", db.verbose)
+  local marks = {}
+  for name, m in pairs(ns.Log.marks) do marks[#marks + 1] = name .. " x" .. m.n end
+  table.sort(marks)
+  L("snapshot", "hooks run this session:", #marks > 0 and table.concat(marks, ", ") or "none")
+  for _, b in ipairs(db.blocked or {}) do L("snapshot", "blocked:", b) end
 end
 
 f:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     if ... == ADDON then initDB() end
     -- The journal addon can load after us; rebuild the drop index when it does.
-    if ... == "ForeverDungeonJournal" then Sources.Invalidate(); Core.Refresh() end
+    if ... == "ForeverDungeonJournal" then
+      ns.Log.Add("init", "ForeverDungeonJournal loaded after us; rebuilding drop index")
+      Sources.Invalidate(); Core.Refresh()
+    end
   elseif event == "PLAYER_LOGIN" then
     -- First run with both lists empty: start from the guide lists for this class.
     local db = BisTrackerDB
@@ -271,6 +303,8 @@ f:SetScript("OnEvent", function(_, event, ...)
     ns.Highlight.Install()
     ns.UI.Build()
     ns.Dungeon.Build()
+    ns.Log.Add("init", "lists:", Lists.Name(1), #BisTrackerDB.lists[1].items, "|", Lists.Name(2),
+      #BisTrackerDB.lists[2].items, "| ForeverDungeonJournal:", Sources.JournalAvailable())
     local n = #BisTrackerDB.lists[1].items + #BisTrackerDB.lists[2].items
     if n == 0 then
       print("no BiS lists yet. Type |cffffd100/bis|r and click Import to paste them in.")
@@ -285,10 +319,15 @@ f:SetScript("OnEvent", function(_, event, ...)
       local entry = date("%Y-%m-%d %H:%M:%S") .. " " .. event .. " " .. tostring(func)
         .. (InCombatLockdown and InCombatLockdown() and " (in combat)" or "")
         .. (Sources.CurrentInstance() and (" in " .. Sources.CurrentInstance()) or "")
+        .. " | our hooks in the last 2s: " .. ns.Log.RecentMarks(2)
       table.insert(db.blocked, 1, entry)
       for i = #db.blocked, 11, -1 do db.blocked[i] = nil end
+      ns.Log.Add("blocked", entry)
       print("|cffff4040the game blocked an action:|r " .. tostring(func)
-        .. ". Please report this line (|cffffd100/bis blocked|r shows it again).")
+        .. ". Type |cffffd100/bis log|r and copy the log to report it.")
+    else
+      -- Someone else's block: logged too, since taint can be blamed on the wrong addon.
+      ns.Log.Add("blocked", event, "addon", addon, "func", func, "| our hooks in the last 2s:", ns.Log.RecentMarks(2))
     end
   elseif event == "LOOT_OPENED" then
     onLootOpened()
@@ -332,6 +371,8 @@ local HELP = {
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
+  "/bis log - troubleshooting log (copyable); /bis verbose echoes it to chat; /bis snapshot adds a state dump",
+  "/bis blocked - the last blocked actions the game blamed on this addon",
   "/bis reset confirm - replace both lists with the built-in guide lists for your class",
 }
 
@@ -390,6 +431,14 @@ SlashCmdList.BISTRACKER = function(msg)
       return
     end
     Core.LoadSeed()
+  elseif cmd == "log" then
+    ns.Log.Show()
+  elseif cmd == "verbose" then
+    BisTrackerDB.verbose = not BisTrackerDB.verbose
+    print("log lines in chat " .. (BisTrackerDB.verbose and "on" or "off"))
+  elseif cmd == "snapshot" then
+    Core.Snapshot()
+    print("snapshot added to the log (/bis log).")
   elseif cmd == "blocked" then
     local b = BisTrackerDB.blocked
     if not b or #b == 0 then print("no blocked actions recorded."); return end

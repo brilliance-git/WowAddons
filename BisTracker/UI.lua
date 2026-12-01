@@ -293,6 +293,7 @@ local function buildImport()
   save:SetScript("OnClick", function()
     local ids, missed, slots, tiers = Lists.Parse(f.box:GetText(), Sources.ResolveName)
     ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers)
+    ns.Log.Add("import", "list", f.li, "saved", #ids, "items, unmatched", #missed, missed)
     ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
     if #missed > 0 then
       ns.Core.print("|cffff8040couldn't match " .. #missed .. " line(s)|r (use the item ID or a link for these):")
@@ -310,9 +311,9 @@ local function buildImport()
 
   -- Shift-clicking an item while the box has focus pastes its link.
   if ChatEdit_InsertLink then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
+    hooksecurefunc("ChatEdit_InsertLink", ns.Log.Guard("chatInsertLink", function(link)
       if f:IsShown() and f.box:HasFocus() and type(link) == "string" then f.box:Insert(link .. "\n") end
-    end)
+    end))
   end
   f:Hide()
   return f
