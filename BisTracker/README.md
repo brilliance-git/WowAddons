@@ -23,7 +23,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 ## Setting up your lists
 
-**Warriors start with lists already loaded:** Fury (list 1) and Prot (list 2), from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Great, Good, Option) in the guide's order. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
+**Warriors start with lists already loaded:** Fury (list 1) and Prot (list 2), from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Great, Good, Option) in the guide's order. Fury is set up for dual wield, so the guide's two-handers aren't on it. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
 
 To use other lists, or another class: `/bis` opens the window. Click **Import list 1** (or 2), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
 

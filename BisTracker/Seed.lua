@@ -3,7 +3,8 @@
 --   [Slot: ]itemID  Name ; Tier
 -- Order within a slot is the guide's order. Items that sit in more than one
 -- of a guide's tables (Persuader in main and off hand) are listed once, in
--- the first table they appear in.
+-- the first table they appear in. Fury is dual-wield only: the guide's
+-- two-hander table is left out.
 
 local ADDON, ns = ...
 ns.Seed = ns.Seed or {}
@@ -85,12 +86,6 @@ Main Hand: 19104  Stormstrike Hammer ; Good
 Main Hand: 19103  Frostbite ; Good
 Main Hand: 6622  Sword of Zeal ; Good
 Main Hand: 13361  Skullforge Reaver ; Good
-# Two-handed
-647  Destiny ; BiS
-12592  Blackblade of Shahram ; BiS
-19323  The Unstoppable Force ; Great
-13505  Runeblade of Baron Rivendare ; Great
-18520  Barbarous Blade ; Good
 # Off hand (Persuader, Stormstrike Hammer and Frostbite are listed under main hand)
 Off Hand: 871  Flurry Axe ; BiS
 Off Hand: 12939  Dal'Rend's Tribal Guardian ; Good
