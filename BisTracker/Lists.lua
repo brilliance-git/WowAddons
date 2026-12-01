@@ -261,18 +261,18 @@ function Lists.HighlightColor(itemID)
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
--- The item's tier on one list, short: the guide's tier ("Great"), else
--- "BiS" / "alt 2" / "pick 2" (rings and trinkets). nil when not on that list.
+-- The item's ranking on one list, short: "BiS" for the top pick (and for
+-- items the guide marks plain "BiS", e.g. two co-BiS bracers), otherwise its
+-- position among that list's items for the slot: "2", "3", "4"...
+-- nil when not on that list.
 function Lists.ShortRank(r)
   if not (r and r.rank) then return nil end
-  if r.tier then return r.tier end
-  if r.of <= 1 or r.rank == 1 then return "BiS" end
-  if r.slot == "FINGER" or r.slot == "TRINKET" then return "pick " .. r.rank end
-  return "alt " .. (r.rank - 1)
+  if r.rank == 1 or r.tier == "BiS" then return "BiS" end
+  return tostring(r.rank)
 end
 
--- Tag with the item's tier on each list, in list order and each list's
--- color, split by a pipe: "[BiS | Great]", "[Good | -]", "[- | Option]".
+-- Tag with the item's ranking on each list, in list order and each list's
+-- color, split by a pipe: "[BiS | 3]", "[2 | -]", "[- | 7]".
 -- ("||" is a literal pipe in WoW text; a single | starts an escape code.)
 function Lists.Tag(itemID)
   local w = Lists.Where(itemID)

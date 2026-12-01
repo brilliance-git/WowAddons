@@ -75,7 +75,7 @@ function Dungeon.Refresh()
   if not frame then return end
   if current then bosses, displayName = Sources.Dungeon(current) end
   if not frame:IsShown() then return end
-  local lines = { { text = "|cff888888tier on|r " .. Lists.Legend() } }
+  local lines = { { text = "|cff888888rank on|r " .. Lists.Legend() } }
   local skipped, need = 0, 0
   for _, b in ipairs(bosses) do
     if #b.items > 0 then

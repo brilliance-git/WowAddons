@@ -108,7 +108,7 @@ local function fillSide(b, li, id, rank, of, slot)
   local on = Lists.On(id)
   local both = on and on[1] and on[2]
   local have = ns.Core.Have(id)
-  local short = tier or (of > 1 and ((slot == "FINGER" or slot == "TRINKET") and tostring(rank) or (rank == 1 and "BiS" or "alt")))
+  local short = Lists.ShortRank({ rank = rank, of = of, tier = tier })
   local prefix = short and ("|cff888888" .. short .. "|r ") or ""
   b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
     .. (both and (" |cff" .. Lists.BOTH .. "both|r") or ""))
@@ -193,7 +193,7 @@ local function showDungeons()
   local lines = {}
   local all = Sources.AllDungeons()
   wipe(UI.sections)
-  lines[#lines + 1] = { text = "|cff888888Tags show the tier on each list:|r " .. Lists.Legend()
+  lines[#lines + 1] = { text = "|cff888888Tags show the rank on each list (BiS > 2 > 3...):|r " .. Lists.Legend()
     .. "  |cff888888- click a dungeon to collapse it|r" }
   lines[#lines + 1] = { text = "" }
   for _, d in ipairs(all) do

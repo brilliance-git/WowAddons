@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.1.1
+- Tags show each list's ranking instead of the tier word: `BiS`, then the item's position in that slot (`[BiS | 3]`). Items the guide marks plain BiS (co-BiS) stay `BiS`. The Compare tab uses the same ranking; tooltips still show the full tier, e.g. "Great (3 of 11)".
+
 ## 1.1.0
 - Tags show the item's tier on each list in that list's color, split by a pipe: `[BiS | Great]`, `[Good | -]` (Fury | Prot), instead of `[1+2]`. A legend sits at the top of the Dungeons tab and the dungeon panel.
 - Dungeons tab: click a dungeon to collapse it (remembered), plus a Collapse all / Expand all button.
