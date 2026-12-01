@@ -5,6 +5,7 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 | Addon | Version | What it does |
 |---|---|---|
 | [LFG Rivals](LFGRivals/README.md) | 0.6.4 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
+| [CarrotSwap](CarrotSwap/README.md) | 1.2 | Wears Carrot on a Stick while you're mounted and puts your old trinket back when you dismount. `/carrot` |
 
 ## Install
 

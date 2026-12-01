@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: CarrotSwap
+## Notes: Equips Carrot on a Stick when you mount and puts your old trinket back when you dismount.
+## Author: brilliance-git
+## Version: 1.2
+## IconTexture: Interface\AddOns\CarrotSwap\CarrotSwap
+## SavedVariablesPerCharacter: CarrotSwapDB
+## X-Website: https://github.com/brilliance-git/WowAddons
+
+CarrotSwap.lua
