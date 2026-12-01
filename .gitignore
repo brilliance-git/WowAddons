@@ -1,0 +1,11 @@
+# Build output
+dist/
+*.zip
+
+# Third-party addons kept next to the repo for reference (not ours)
+ForeverDungeonJournal/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/

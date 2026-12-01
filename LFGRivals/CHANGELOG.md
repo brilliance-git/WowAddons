@@ -1,0 +1,32 @@
+# LFG Rivals changelog
+
+## 0.6.4
+- Icon in the in-game AddOns list (gold magnifying glass, blue vs red).
+
+## 0.6.3
+- Removed all sounds; alerts are a chat line and a pulsing minimap button.
+
+## 0.6.2
+- Greyed rows show why in the row itself, e.g. `too low (44-54)`.
+
+## 0.6.1
+- Mouse-wheel scrolling works on the lists.
+- Fixed the "blocked from an action only available to the Blizzard UI" popup: the note editor is now its own window instead of a Blizzard popup.
+
+## 0.6.0
+- Zone column, green when someone is in or next to the picked dungeon.
+- Friends, guild, favorites, avoid, private notes and a "met" tag; right-click menu.
+- Needs my role: open slots for your role pulse; filter groups without one.
+- Join button: sends your message and auto-accepts that leader's invite for 5 minutes.
+- Sortable Name/Level/Rival/Zone headers; filtered rows greyed instead of hidden.
+
+## 0.5.0
+- Uses ForeverDungeonJournal for dungeon level ranges, loot and locations.
+- Clear button empties the lists and closes the group suggestion.
+
+## 0.4.0
+- Alerts, level filter, dungeon-loot Rival scoring, Build group, whisper templates, contacted marks, group icon tooltips, resizable window.
+- Dropdown picks queue a refresh instead of searching (fixes "Interface action failed").
+
+## 0.3 and earlier
+- Players and Groups tabs, level column, auto-refresh on key press, troubleshooting log, minimap button, chat LFG parsing, the Rival score.

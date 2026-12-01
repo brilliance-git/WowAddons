@@ -6,6 +6,7 @@
 ## IconTexture: Interface\AddOns\LFGRivals\LFGRivals
 ## SavedVariables: LFGRivalsDB
 ## OptionalDeps: ForeverDungeonJournal
+## X-Website: https://github.com/brilliance-git/WowAddons
 
 Data.lua
 Log.lua

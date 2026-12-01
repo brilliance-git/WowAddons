@@ -1,0 +1,10 @@
+# Normalize text to LF in the repo; WoW reads either line ending.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+
+# Never touch binary assets
+*.tga binary
+*.blp binary
+*.png binary
+*.ogg binary
+*.mp3 binary
