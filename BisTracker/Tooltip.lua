@@ -26,7 +26,9 @@ local function itemLines(tt, id)
     local r = w[li]
     local slotName = Lists.SLOT_NAME[r.slot] or r.slot
     if r.rank then
-      tt:AddLine("  " .. Lists.Colored(li) .. ": |cffffffff" .. slotName .. "|r - " .. Lists.RankText(r))
+      local better = Lists.Outgrown(li, id)
+      tt:AddLine("  " .. Lists.Colored(li) .. ": |cffffffff" .. slotName .. "|r - " .. Lists.RankText(r)
+        .. (better and (GREY .. " - you have better:|r " .. core.ColoredName(better)) or ""))
     else
       local others = r.others or {}
       if #others == 0 then

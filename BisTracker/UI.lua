@@ -107,9 +107,12 @@ local function fillSide(b, li, id, rank, of, slot, noRank)
   b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
   b.icon:Show()
   local have = ns.Core.Have(id)
+  local outgrown = Lists.Outgrown(li, id)
   local short = Lists.ShortRank({ rank = rank, of = of, tier = tier })
   local prefix = (short and not noRank) and ("|cff888888" .. short .. "|r ") or ""
-  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or ""))
+  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
+    .. (outgrown and " |cff888888(have better)|r" or ""))
+  b:SetAlpha(outgrown and 0.45 or 1)
   b.sub:SetText(Sources.Describe(id) or "source unknown")
   b.icon:SetDesaturated(have and true or false)
 end
@@ -227,10 +230,32 @@ local function showDungeons()
   lines[#lines + 1] = { text = "|cff888888Rank on|r " .. Lists.Legend()
     .. "  |cff888888(BiS, then 2, 3...)  -  click a name to collapse|r" }
   lines[#lines + 1] = { text = "" }
+
+  -- Top dungeons: where your remaining upgrades are, BiS weighted highest.
+  local function counts(d)
+    local per = {}
+    for li = 1, Lists.COUNT do per[#per + 1] = Lists.Colored(li, tostring(d.perList[li])) end
+    return "|cffffffff" .. d.need .. " upgrade" .. (d.need == 1 and "" or "s") .. "|r"
+      .. (d.bis > 0 and (", |cffffd100" .. d.bis .. " BiS|r") or "")
+      .. "  |cff888888[|r" .. table.concat(per, " |cff888888|||r ") .. "|cff888888]|r"
+  end
+  if #all > 0 then
+    UI.sections[#UI.sections + 1] = "__top"
+    lines[#lines + 1] = sectionHeader("__top", "|cffffd100Top dungeons for you|r  |cff888888(upgrades you still need, BiS counts most)|r")
+    if not BisTrackerDB.collapsed.__top then
+      for i = 1, math.min(5, #all) do
+        local d = all[i]
+        lines[#lines + 1] = { text = "    |cffffffff" .. i .. ".|r " .. d.name
+          .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "") .. "  -  " .. counts(d) }
+      end
+    end
+    lines[#lines + 1] = { text = "" }
+  end
+
   for _, d in ipairs(all) do
     UI.sections[#UI.sections + 1] = d.name
     lines[#lines + 1] = sectionHeader(d.name, "|cffffd100" .. d.name .. "|r" .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
-      .. "  -  " .. (d.need > 0 and ("|cffffffff" .. d.need .. " needed|r") or "|cff40ff40all collected|r"))
+      .. "  -  " .. counts(d))
     for _, b in ipairs(BisTrackerDB.collapsed[d.name] and {} or d.bosses) do
       lines[#lines + 1] = { text = "    |cffffffff" .. b.name .. "|r" }
       for _, id in ipairs(b.items) do
@@ -246,7 +271,7 @@ local function showDungeons()
   local seen, groups = {}, {}
   for li = 1, Lists.COUNT do
     for _, id in ipairs(Lists.data[li].items) do
-      if not Sources.For(id) and not seen[id] then
+      if not Sources.For(id) and not seen[id] and Lists.Relevant(id) then
         seen[id] = true
         local cat = Sources.Guide(id) or "Unknown"
         groups[cat] = groups[cat] or {}
@@ -265,7 +290,7 @@ local function showDungeons()
       local key = "__cat_" .. cat
       UI.sections[#UI.sections + 1] = key
       local need = 0
-      for _, id in ipairs(ids) do if not ns.Core.Have(id) then need = need + 1 end end
+      for _, id in ipairs(ids) do if Lists.NeededAny(id) then need = need + 1 end end
       lines[#lines + 1] = sectionHeader(key, "|cffffd100" .. CAT_NAME[cat] .. "|r  -  "
         .. (need > 0 and ("|cffffffff" .. need .. " needed|r") or "|cff40ff40all collected|r"))
       for _, id in ipairs(BisTrackerDB.collapsed[key] and {} or ids) do

@@ -21,6 +21,22 @@ local norm = function(s) return Sources.Norm(s) end
 -- Are we inside a dungeon?
 function Dungeon.Active() return current ~= nil end
 
+-- Leave out items you've outgrown on every list (see Lists.Outgrown).
+local function relevant(list)
+  local out = {}
+  for _, b in ipairs(list or {}) do
+    local items = {}
+    for _, id in ipairs(b.items) do if Lists.Relevant(id) then items[#items + 1] = id end end
+    out[#out + 1] = { name = b.name, items = items }
+  end
+  return out
+end
+
+local function load(inst)
+  local raw, dn, known = Sources.Dungeon(inst)
+  return relevant(raw), dn, known
+end
+
 -- Items on your lists a boss drops (only inside the current dungeon).
 function Dungeon.BossItems(name)
   if not current or not name then return nil end
@@ -73,7 +89,7 @@ end
 
 function Dungeon.Refresh()
   if not frame then return end
-  if current then bosses, displayName = Sources.Dungeon(current) end
+  if current then bosses, displayName = load(current) end
   if not frame:IsShown() then return end
   local lines = { { text = "|cff888888rank on|r " .. Lists.Legend() } }
   local skipped, need = 0, 0
@@ -83,7 +99,7 @@ function Dungeon.Refresh()
       lines[#lines + 1] = { text = dead and ("|cff777777" .. b.name .. " (dead)|r") or ("|cffffd100" .. b.name .. "|r") }
       for _, id in ipairs(b.items) do
         local have = ns.Core.Have(id)
-        if not have then need = need + 1 end
+        if Lists.NeededAny(id) then need = need + 1 end
         lines[#lines + 1] = {
           itemID = id,
           text = "   " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id)
@@ -157,7 +173,7 @@ local function summary()
     if #b.items > 0 then
       local names = {}
       for _, id in ipairs(b.items) do
-        if not ns.Core.Have(id) then names[#names + 1] = select(2, ns.Core.Item(id)) or ns.Core.ColoredName(id); n = n + 1 end
+        if Lists.NeededAny(id) then names[#names + 1] = select(2, ns.Core.Item(id)) or ns.Core.ColoredName(id); n = n + 1 end
       end
       if #names > 0 then parts[#parts + 1] = "|cffffd100" .. b.name .. "|r: " .. table.concat(names, " ") end
     end
@@ -177,7 +193,7 @@ function Dungeon.OnZone()
     return
   end
   local known
-  bosses, displayName, known = Sources.Dungeon(inst)
+  bosses, displayName, known = load(inst)
   local n, parts = summary()
   local withItems = 0
   for _, b in ipairs(bosses) do if #b.items > 0 then withItems = withItems + 1 end end

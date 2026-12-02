@@ -9,6 +9,7 @@ local DEFAULTS = {
   lists = nil,          -- { { name, items = { itemID, ... } }, { ... } }, see Lists.lua
   drops = {},           -- [dungeon] = { [itemID] = boss name or "" }, see Sources.lua
   alerts = true,        -- chat line + on-screen text when a list item drops
+  filter = true,        -- hide items you've outgrown (own something ranked higher)
   panel = true,         -- show the dungeon panel inside dungeons
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
@@ -63,9 +64,11 @@ Lists.equipLocOf = function(id)
   return nil
 end
 Lists.labelOf = function(id) return Sources.Label(id) end
+Lists.haveFn = Core.Have
 
 local dirty = false
 function Core.Refresh()
+  Lists.InvalidateOwned()   -- bags/gear may have changed what you've outgrown
   if dirty then return end
   dirty = true
   C_Timer.After(0.2, function()
@@ -170,7 +173,7 @@ local function onLootOpened()
     if ok and link then
       Sources.Record(link, source)
       local id = tonumber(link:match("|Hitem:(%d+)"))
-      if id and Lists.On(id) and not Core.Have(id) then
+      if id and Lists.NeededAny(id) then
         alert(link .. "loot", "BiS drop! " .. link .. " - " .. where(id))
       end
     end
@@ -183,7 +186,7 @@ local function onLootChat(text)
   if type(text) ~= "string" then return end
   for link in text:gmatch("|c%x+|Hitem:.-|h.-|h|r") do
     local id = tonumber(link:match("|Hitem:(%d+)"))
-    if id and Lists.On(id) then
+    if id and Lists.On(id) and (Lists.NeededAny(id) or text:find("^You ")) then
       local mine = text:find("^You ") ~= nil
       if mine then
         alert(link .. "me", "|cff40ff40Got it!|r " .. link .. " - " .. where(id))
@@ -201,7 +204,7 @@ local function onRoll(rollID)
   local link = GetLootRollItemLink(rollID)
   ns.Log.Add("roll", "roll started", rollID, link)
   local id = link and tonumber(link:match("|Hitem:(%d+)"))
-  if id and Lists.On(id) and not Core.Have(id) then
+  if id and Lists.NeededAny(id) then
     alert(link .. "roll", "|cffff4040Roll on this!|r " .. link .. " is BiS - " .. where(id))
   end
   if ns.Highlight then C_Timer.After(0.1, ns.Highlight.Rolls) end
@@ -263,6 +266,7 @@ local function initDB()
     db.listOrder = 2
   end
   Lists.data = db.lists
+  Lists.filterEnabled = db.filter ~= false
   Lists.Invalidate()
   ns.Log.Attach(db)
   if db.swappedLists then ns.Log.Add("init", "swapped lists: Prot is now list 1, Fury list 2"); db.swappedLists = nil end
@@ -394,6 +398,7 @@ local HELP = {
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
+  "/bis filter - hide/show items you've outgrown (you own something ranked higher for that slot)",
   "/bis log - troubleshooting log (copyable); /bis verbose echoes it to chat; /bis snapshot adds a state dump",
   "/bis blocked - the last blocked actions the game blamed on this addon",
   "/bis reset confirm - replace both lists with the built-in guide lists for your class",
@@ -441,13 +446,20 @@ SlashCmdList.BISTRACKER = function(msg)
         or "no loot data yet: install ForeverDungeonJournal, or run dungeons so drops get learned.")
       return
     end
+    print("top dungeons for what you still need:")
     for i = 1, math.min(8, #all) do
       local d = all[i]
       local bosses = {}
       for _, b in ipairs(d.bosses) do bosses[#bosses + 1] = b.name end
-      print(string.format("%s%s: %d needed (%s)", d.name, d.level and (" (" .. d.level .. ")") or "",
-        d.need, table.concat(bosses, ", ")))
+      print(string.format("%d. %s%s: %d upgrade%s, %d BiS (%s)", i, d.name, d.level and (" (" .. d.level .. ")") or "",
+        d.need, d.need == 1 and "" or "s", d.bis, table.concat(bosses, ", ")))
     end
+  elseif cmd == "filter" then
+    BisTrackerDB.filter = not (BisTrackerDB.filter ~= false)
+    Lists.filterEnabled = BisTrackerDB.filter
+    Core.Refresh()
+    print(BisTrackerDB.filter and "hiding items you've outgrown (you own something ranked higher)."
+      or "showing every list item, even ones you've outgrown.")
   elseif cmd == "reset" then
     if rest:lower() ~= "confirm" then
       print("this replaces BOTH lists with the built-in guide lists. Type |cffffd100/bis reset confirm|r to do it.")

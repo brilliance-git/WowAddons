@@ -168,7 +168,15 @@ end
 Lists.data = nil
 
 local index   -- [itemID] = { [listIndex] = position in the list }
-function Lists.Invalidate() index = nil end
+local outgrownCache = {}   -- ["li:id"] = better owned item id, or false
+function Lists.Invalidate() index = nil; wipe(outgrownCache) end
+-- Call when bags/gear change: who owns what affects Outgrown().
+function Lists.InvalidateOwned() wipe(outgrownCache) end
+
+-- Set by the addon: function(itemID) -> true if you own it (equipped, bags, bank).
+Lists.haveFn = function() return false end
+-- Set by the addon from the /bis filter setting.
+Lists.filterEnabled = true
 
 local function buildIndex()
   index = {}
@@ -249,15 +257,88 @@ function Lists.RankText(r)
   return r.rank == 1 and ("BiS" .. pos) or ("alt #" .. (r.rank - 1) .. pos)
 end
 
+---------------------------------------------------------------------------
+-- What you still need
+---------------------------------------------------------------------------
+
+local WORN_TWO = { FINGER = true, TRINKET = true }
+
+-- Have you outgrown this item on list li? True when you don't own it but own
+-- something ranked higher for the same slot on that list (two higher for
+-- rings and trinkets, since you wear two). Items the guide marks plain "BiS"
+-- count as equal, so owning either co-BiS pick covers the other.
+-- Returns the better item you own, or false. Always false with the filter off.
+function Lists.Outgrown(li, itemID)
+  if not Lists.filterEnabled then return false end
+  local key = li .. ":" .. itemID
+  local c = outgrownCache[key]
+  if c ~= nil then return c end
+  local result = false
+  local w = Lists.Where(itemID)
+  local r = w and w[li]
+  if r and r.rank and not Lists.haveFn(itemID) then
+    local tiers = Lists.data[li].tiers or {}
+    local worn = WORN_TWO[r.slot] and 2 or 1
+    local count = 0
+    for i, x in ipairs(Lists.InSlot(li, r.slot)) do
+      if x ~= itemID and Lists.haveFn(x) and (i < r.rank or (tiers[x] == "BiS" and r.tier == "BiS")) then
+        count = count + 1
+        if count == 1 then result = x end
+      end
+    end
+    if count < worn then result = false end
+  end
+  outgrownCache[key] = result
+  return result
+end
+
+-- Still worth getting for list li: on it, not owned, not outgrown.
+function Lists.Needed(li, itemID)
+  local w = Lists.Where(itemID)
+  return (w and w[li] and w[li].rank and not Lists.haveFn(itemID) and not Lists.Outgrown(li, itemID)) and true or false
+end
+
+-- Still worth getting for at least one list.
+function Lists.NeededAny(itemID)
+  for li = 1, Lists.COUNT do
+    if Lists.Needed(li, itemID) then return true end
+  end
+  return false
+end
+
+-- Should the item show at all: you own it, or still need it for some list.
+-- (False only for items you've outgrown on every list they're on.)
+function Lists.Relevant(itemID)
+  if not Lists.On(itemID) then return false end
+  return Lists.haveFn(itemID) or Lists.NeededAny(itemID)
+end
+
+-- How much an item matters for planning: 3 if it's a BiS pick you still need
+-- on some list, 2 if it's a #2 pick, 1 otherwise, 0 if not needed at all.
+function Lists.Weight(itemID)
+  local w, best = Lists.Where(itemID), 0
+  if not w then return 0 end
+  for li = 1, Lists.COUNT do
+    if Lists.Needed(li, itemID) then
+      local s = Lists.ShortRank(w[li])
+      local v = (s == "BiS" and 3) or (s == "2" and 2) or 1
+      if v > best then best = v end
+    end
+  end
+  return best
+end
+
 -- Color for an item's highlight: gold on both lists, else that list's color.
+-- Lists you've outgrown the item on don't count.
 function Lists.HighlightColor(itemID)
   local on = Lists.On(itemID)
   if not on then return nil end
-  local hex
-  if on[1] and on[2] then hex = Lists.BOTH
-  else
-    for li = 1, Lists.COUNT do if on[li] then hex = Lists.COLORS[li] end end
+  local live = {}
+  for li = 1, Lists.COUNT do
+    if on[li] and not Lists.Outgrown(li, itemID) then live[#live + 1] = li end
   end
+  if #live == 0 then return nil end
+  local hex = #live > 1 and Lists.BOTH or Lists.COLORS[live[1]]
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
@@ -286,7 +367,11 @@ function Lists.Tag(itemID)
   local parts = {}
   for li = 1, Lists.COUNT do
     local s = Lists.ShortRank(w[li])
-    parts[#parts + 1] = s and Lists.Colored(li, s) or "|cff666666-|r"
+    if s and Lists.Outgrown(li, itemID) then
+      parts[#parts + 1] = "|cff666666" .. s .. "|r"   -- you have better for this list
+    else
+      parts[#parts + 1] = s and Lists.Colored(li, s) or "|cff666666-|r"
+    end
   end
   return "|cff888888[|r" .. table.concat(parts, " |cff888888|||r ") .. "|cff888888]|r"
 end

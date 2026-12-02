@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.3.0
+- Outgrown items drop out: once you own an item ranked higher for a slot on a list, everything ranked below it on that list is hidden (two higher for rings and trinkets; co-BiS picks count as equal). Applies to the Dungeons tab, the dungeon panel, boss tooltips, drop/roll alerts and bag/loot highlights. Compare and BiS dim them with "(have better)", tags grey that list's rank, and item tooltips name the better item you own. `/bis filter` turns it off.
+- **Top dungeons** section at the top of the Dungeons tab: the 5 dungeons with the most upgrades you still need, BiS weighted highest (BiS 3, #2 pick 2, others 1), with upgrade and BiS counts per list. Dungeons are sorted the same way, and `/bis where` lists the top 8.
+- Dungeons with nothing left for you are hidden.
+
 ## 1.2.0
 - Prot is list 1 (blue) and Fury list 2 (orange), so everything reads Prot | Fury. Lists saved the old way round are swapped once, automatically.
 - New **BiS** tab (opens by default): only the BiS pick(s) for each slot, both lists side by side.

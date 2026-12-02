@@ -247,31 +247,50 @@ function Sources.Dungeon(instanceName)
   return bosses, jname or instanceName, jname ~= nil
 end
 
--- Every dungeon that drops something on your lists, most items first:
--- { { name, count, bosses = { { name, items } } }, ... }
-function Sources.AllDungeons()
+-- Every dungeon that still has something for you, best first:
+-- { { name, level, need, bis, score, perList = { n1, n2 }, bosses = { { name, items } } }, ... }
+--   need:  items you still need (not owned, not outgrown)
+--   bis:   how many of those are a BiS pick on some list
+--   score: needed items weighted BiS 3, #2 pick 2, others 1 (Lists.Weight)
+-- Item lists leave out what you've outgrown (Lists.Relevant); with
+-- includeDone, dungeons with nothing left to get are kept too.
+function Sources.AllDungeons(includeDone)
   local names, out = {}, {}
   local f = fdj()
   if f then for n in pairs(f.DB) do names[n] = true end end
   for n in pairs((BisTrackerDB and BisTrackerDB.drops) or {}) do
     if not (f and Sources.FindDungeon(n)) then names[n] = true end
   end
+  local Lists = ns.Lists
   for n in pairs(names) do
     local bosses = Sources.Dungeon(n)
-    local count, need, list = 0, 0, {}
+    local d = { name = n, need = 0, bis = 0, score = 0, perList = {}, bosses = {} }
+    for li = 1, Lists.COUNT do d.perList[li] = 0 end
     for _, b in ipairs(bosses) do
-      if #b.items > 0 then
-        list[#list + 1] = b
-        count = count + #b.items
-        for _, id in ipairs(b.items) do if not ns.Core.Have(id) then need = need + 1 end end
+      local items = {}
+      for _, id in ipairs(b.items) do
+        if Lists.Relevant(id) then
+          items[#items + 1] = id
+          local wgt = Lists.Weight(id)
+          if wgt > 0 then
+            d.need = d.need + 1
+            d.score = d.score + wgt
+            if wgt == 3 then d.bis = d.bis + 1 end
+            for li = 1, Lists.COUNT do
+              if Lists.Needed(li, id) then d.perList[li] = d.perList[li] + 1 end
+            end
+          end
+        end
       end
+      if #items > 0 then d.bosses[#d.bosses + 1] = { name = b.name, items = items } end
     end
-    if count > 0 then
-      local level = f and f.DB[n] and f.DB[n].level
-      out[#out + 1] = { name = n, count = count, need = need, bosses = list, level = level }
+    if #d.bosses > 0 and (d.need > 0 or includeDone) then
+      d.level = f and f.DB[n] and f.DB[n].level
+      out[#out + 1] = d
     end
   end
   table.sort(out, function(a, b)
+    if a.score ~= b.score then return a.score > b.score end
     if a.need ~= b.need then return a.need > b.need end
     return a.name < b.name
   end)
