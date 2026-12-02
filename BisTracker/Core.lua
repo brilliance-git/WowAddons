@@ -451,8 +451,8 @@ SlashCmdList.BISTRACKER = function(msg)
       local d = all[i]
       local bosses = {}
       for _, b in ipairs(d.bosses) do bosses[#bosses + 1] = b.name end
-      print(string.format("%d. %s%s: %d upgrade%s, %d BiS (%s)", i, d.name, d.level and (" (" .. d.level .. ")") or "",
-        d.need, d.need == 1 and "" or "s", d.bis, table.concat(bosses, ", ")))
+      print(string.format("%d. %s%s: %d BiS, %d #2, %d total (%s)", i, d.name, d.level and (" (" .. d.level .. ")") or "",
+        d.bis, d.second, d.need, table.concat(bosses, ", ")))
     end
   elseif cmd == "filter" then
     BisTrackerDB.filter = not (BisTrackerDB.filter ~= false)

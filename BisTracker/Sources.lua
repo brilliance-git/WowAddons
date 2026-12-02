@@ -248,10 +248,12 @@ function Sources.Dungeon(instanceName)
 end
 
 -- Every dungeon that still has something for you, best first:
--- { { name, level, need, bis, score, perList = { n1, n2 }, bosses = { { name, items } } }, ... }
---   need:  items you still need (not owned, not outgrown)
---   bis:   how many of those are a BiS pick on some list
---   score: needed items weighted BiS 3, #2 pick 2, others 1 (Lists.Weight)
+-- { { name, level, need, bis, second, perList = { n1, n2 }, bosses = { { name, items } } }, ... }
+--   need:   items you still need (not owned, not outgrown)
+--   bis:    how many of those are a BiS pick on some list
+--   second: how many are a #2 pick (and not BiS) on some list
+-- Sorted by BiS drops, then #2 drops, then total: a dungeon with one BiS
+-- you need beats one with five lesser upgrades.
 -- Item lists leave out what you've outgrown (Lists.Relevant); with
 -- includeDone, dungeons with nothing left to get are kept too.
 function Sources.AllDungeons(includeDone)
@@ -264,7 +266,7 @@ function Sources.AllDungeons(includeDone)
   local Lists = ns.Lists
   for n in pairs(names) do
     local bosses = Sources.Dungeon(n)
-    local d = { name = n, need = 0, bis = 0, score = 0, perList = {}, bosses = {} }
+    local d = { name = n, need = 0, bis = 0, second = 0, perList = {}, bosses = {} }
     for li = 1, Lists.COUNT do d.perList[li] = 0 end
     for _, b in ipairs(bosses) do
       local items = {}
@@ -274,8 +276,7 @@ function Sources.AllDungeons(includeDone)
           local wgt = Lists.Weight(id)
           if wgt > 0 then
             d.need = d.need + 1
-            d.score = d.score + wgt
-            if wgt == 3 then d.bis = d.bis + 1 end
+            if wgt == 3 then d.bis = d.bis + 1 elseif wgt == 2 then d.second = d.second + 1 end
             for li = 1, Lists.COUNT do
               if Lists.Needed(li, id) then d.perList[li] = d.perList[li] + 1 end
             end
@@ -290,7 +291,8 @@ function Sources.AllDungeons(includeDone)
     end
   end
   table.sort(out, function(a, b)
-    if a.score ~= b.score then return a.score > b.score end
+    if a.bis ~= b.bis then return a.bis > b.bis end
+    if a.second ~= b.second then return a.second > b.second end
     if a.need ~= b.need then return a.need > b.need end
     return a.name < b.name
   end)

@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.3.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.3.1 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -60,7 +60,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **BiS tab** (opens first): just the BiS pick(s) for each slot, Prot on the left and Fury on the right, with icon, whether you have it, and where it comes from. The column headers and the footer count how many BiS items you have per list.
 - **Compare tab:** every item on both lists, slot by slot, side by side, with its rank, whether you have it, and where it drops. Shift-click links an item, Ctrl-click moves it up within its slot, right-click removes it (on both tabs).
 - **Tags** like `[BiS | 3]` show the item's ranking on each list, Prot first then Fury, each in its list's color (blue Prot, orange Fury): `BiS` for the top pick (and co-BiS items), otherwise its position in that slot (2, 3, 4...). `-` means that list doesn't have it.
-- **Dungeons tab** (also `/bis where`): starts with **Top dungeons for you**, the 5 dungeons with the most upgrades you still need, weighted so BiS counts most (BiS 3, a #2 pick 2, anything else 1), with counts per list. Below that, every dungeon that still has something for you in the same order, with the bosses and items, epics first. Click a dungeon's name to collapse it (remembered), or use **Collapse all**. Items no dungeon boss drops are grouped below by source (crafted, quest rewards, reputation, vendor/currency, PvP, world drops...), with where each comes from.
+- **Dungeons tab** (also `/bis where`): starts with **Top dungeons for you**, the 5 dungeons ranked by how many BiS drops you still need there, then #2 picks, then total upgrades, shown as "3 BiS, 2 #2, 7 total [Prot | Fury]" (the bracket is upgrades per list). Below that, every dungeon that still has something for you in the same order, with the bosses and items, epics first. Click a dungeon's name to collapse it (remembered), or use **Collapse all**. Items no dungeon boss drops are grouped below by source (crafted, quest rewards, reputation, vendor/currency, PvP, world drops...), with where each comes from.
 - **Dungeon panel:** when you zone into a dungeon with list items you don't have yet, a small panel opens listing just the bosses that matter and their items (`[1]`, `[2]` or `[1+2]` = which list), and chat gets a one-line-per-boss summary. Bosses grey out as they die (from the encounter ending, your target dying, or looting the corpse). Bosses with nothing for you are counted, not listed. Drag it to move it, `/bis dungeon` hides/shows it.
 - **Boss tooltips:** inside a dungeon, mousing over a boss lists the BiS items it drops.
 

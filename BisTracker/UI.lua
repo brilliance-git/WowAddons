@@ -235,13 +235,12 @@ local function showDungeons()
   local function counts(d)
     local per = {}
     for li = 1, Lists.COUNT do per[#per + 1] = Lists.Colored(li, tostring(d.perList[li])) end
-    return "|cffffffff" .. d.need .. " upgrade" .. (d.need == 1 and "" or "s") .. "|r"
-      .. (d.bis > 0 and (", |cffffd100" .. d.bis .. " BiS|r") or "")
-      .. "  |cff888888[|r" .. table.concat(per, " |cff888888|||r ") .. "|cff888888]|r"
+    return "|cffffd100" .. d.bis .. " BiS|r, |cffffffff" .. d.second .. " #2|r, |cffaaaaaa"
+      .. d.need .. " total|r  |cff888888[|r" .. table.concat(per, " |cff888888|||r ") .. "|cff888888]|r"
   end
   if #all > 0 then
     UI.sections[#UI.sections + 1] = "__top"
-    lines[#lines + 1] = sectionHeader("__top", "|cffffd100Top dungeons for you|r  |cff888888(upgrades you still need, BiS counts most)|r")
+    lines[#lines + 1] = sectionHeader("__top", "|cffffd100Top dungeons for you|r  |cff888888(most BiS drops you need, then #2 picks, then total)|r")
     if not BisTrackerDB.collapsed.__top then
       for i = 1, math.min(5, #all) do
         local d = all[i]

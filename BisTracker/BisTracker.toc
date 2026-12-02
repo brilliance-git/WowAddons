@@ -2,7 +2,7 @@
 ## Title: BiS Tracker
 ## Notes: Two BiS lists side by side: item tooltips say where an item sits on each, and dungeons show which bosses drop your BiS.
 ## Author: brilliance-git
-## Version: 1.3.0
+## Version: 1.3.1
 ## IconTexture: Interface\AddOns\BisTracker\BisTracker
 ## SavedVariablesPerCharacter: BisTrackerDB
 ## OptionalDeps: ForeverDungeonJournal
