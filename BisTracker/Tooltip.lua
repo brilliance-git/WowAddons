@@ -63,17 +63,20 @@ local function onItem(tt, id, resize)
   if resize then tt:Show() end
 end
 
-local function onUnit(tt, unit, resize)
+-- Bosses are moused over in the world, so we always ask about "mouseover":
+-- the unit token the tooltip itself reports is a secret value on this client
+-- and erroring on it is what 1.3.1 did.
+local function onUnit(tt, resize)
   if doneUnit[tt] then return end
   -- Boss lines only matter in a dungeon; skip everything else (nameplates,
   -- unit frames, combat) without touching the tooltip.
   if not ns.Dungeon.Active() then return end
-  unit = unit or "mouseover"
-  if not (UnitExists(unit) and not UnitIsPlayer(unit)) then return end
-  local items = ns.Dungeon.BossItems(UnitName(unit))
+  local name, _, player = ns.Core.UnitInfo("mouseover")
+  if not name or player then return end
+  local items = ns.Dungeon.BossItems(name)
   if not items or #items == 0 then return end
   doneUnit[tt] = true
-  ns.Log.Add("tooltip", "boss", UnitName(unit), "drops", #items, "list item(s)")
+  ns.Log.Add("tooltip", "boss", name, "drops", #items, "list item(s)")
   tt:AddLine(" ")
   tt:AddLine("|cffffd100Drops your BiS:|r")
   for _, id in ipairs(items) do
@@ -99,8 +102,7 @@ function Tooltip.Install()
     end))
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, G("tooltipUnit", function(tt)
       if tt ~= GameTooltip or not ns.Dungeon.Active() then return end
-      local _, unit = tt:GetUnit()
-      onUnit(tt, unit, false)
+      onUnit(tt, false)
     end))
   else
     Tooltip.mode = "OnTooltipSet* hooks"
@@ -112,8 +114,7 @@ function Tooltip.Install()
     end
     GameTooltip:HookScript("OnTooltipSetUnit", G("tooltipUnit", function(self)
       if not ns.Dungeon.Active() then return end
-      local _, unit = self:GetUnit()
-      onUnit(self, unit, true)
+      onUnit(self, true)
     end))
   end
   for _, name in ipairs({ "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }) do

@@ -22,6 +22,25 @@ local function print(msg)
 end
 Core.print = print
 
+-- This client hands addons "secret" values for some unit data (always for
+-- the unit token a tooltip reports, often for names and health in combat).
+-- Passing, testing or comparing one is an error, so treat them as unknown.
+function Core.Plain(v)
+  if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+  return v
+end
+
+-- name, isDead, isPlayer for a unit token we spell ourselves ("target",
+-- "mouseover"); nil when the unit isn't there or its data is secret.
+function Core.UnitInfo(unit)
+  local ok, name, dead, player = pcall(function()
+    if not Core.Plain(UnitExists(unit)) then return nil end
+    return Core.Plain(UnitName(unit)), Core.Plain(UnitIsDead(unit)), Core.Plain(UnitIsPlayer(unit))
+  end)
+  if not ok then return nil end
+  return name, dead, player
+end
+
 local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local getInfo    = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 
@@ -163,8 +182,8 @@ Core.WhereText = where
 local function onLootOpened()
   if not (GetNumLootItems and GetLootSlotLink) then return end
   -- The corpse you're looting is normally your (dead) target.
-  local source = ""
-  if UnitExists and UnitExists("target") and UnitIsDead("target") then source = UnitName("target") or "" end
+  local name, dead = Core.UnitInfo("target")
+  local source = (dead and name) or ""
   ns.Log.Add("loot", "window opened, items", GetNumLootItems(), "source", source ~= "" and source or "(unknown)",
     "in", Sources.CurrentInstance() or "(not in a dungeon)")
   if source ~= "" then ns.Dungeon.Killed(source) end   -- looting a boss means it's dead
@@ -373,14 +392,16 @@ f:SetScript("OnEvent", function(_, event, ...)
     ns.Dungeon.OnZone()
   elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and ... == "target") then
     -- Your target is a dead boss: count it as killed.
-    if ns.Dungeon.Active() and UnitExists("target") and UnitIsDead("target") then
-      ns.Dungeon.Killed(UnitName("target"))
+    if ns.Dungeon.Active() then
+      local name, dead = Core.UnitInfo("target")
+      if name and dead then ns.Dungeon.Killed(name) end
     end
   elseif event == "ENCOUNTER_END" then
     local _, name, _, _, success = ...
+    name, success = Core.Plain(name), Core.Plain(success)
     if success == 1 and name then ns.Dungeon.Killed(name) end
   elseif event == "BOSS_KILL" then
-    local _, name = ...
+    local name = Core.Plain(select(2, ...))
     if name then ns.Dungeon.Killed(name) end
   end
 end)

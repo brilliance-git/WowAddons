@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.3.2
+- Fixed "error in tooltipUnit ... Secret values are only allowed during untainted execution" when mousing over units. This client hides some unit data from addons (always the unit a tooltip reports, often names and health in combat); boss tooltips now ask about your mouseover directly, and boss-kill detection skips any hidden values instead of erroring.
+
 ## 1.3.1
 - Dungeons (Top dungeons, the full list and `/bis where`) are ranked by how many BiS drops you still need, then #2 picks, then total upgrades, instead of a weighted total. Each shows "3 BiS, 2 #2, 7 total [Prot | Fury]".
 
