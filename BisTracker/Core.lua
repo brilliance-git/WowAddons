@@ -61,6 +61,14 @@ function Core.Item(id)
   return name, link, quality, icon
 end
 
+-- " (have)" after an item you own, or a note when your Valor piece upgrades
+-- into it through the Tier 0.5 quest chain; "" otherwise.
+function Core.HaveSuffix(id)
+  if Core.Have(id) then return " |cff40ff40(have)|r" end
+  if Lists.ValorFor(id) then return " |cff40c0ff(upgrade your Valor: T0.5 quests)|r" end
+  return ""
+end
+
 -- Item name in its quality color.
 function Core.ColoredName(id)
   local name, link, quality = Core.Item(id)

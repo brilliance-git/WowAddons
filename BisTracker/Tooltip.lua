@@ -20,7 +20,9 @@ local function itemLines(tt, id)
   if not w then return end
   local core = ns.Core
   tt:AddLine(" ")
-  local head = "|cffffd100BiS|r" .. (core.Have(id) and "  |cff40ff40(you have it)|r" or "")
+  local valor = Lists.ValorFor(id)
+  local head = "|cffffd100BiS|r" .. (core.Have(id) and "  |cff40ff40(you have it)|r"
+    or valor and ("  |cff40c0ff(upgrade your " .. core.ColoredName(valor) .. " |cff40c0ffthrough the T0.5 quests)|r") or "")
   tt:AddLine(head)
   for li = 1, Lists.COUNT do
     local r = w[li]
@@ -28,7 +30,8 @@ local function itemLines(tt, id)
     if r.rank then
       local better = Lists.Outgrown(li, id)
       tt:AddLine("  " .. Lists.Colored(li) .. ": |cffffffff" .. slotName .. "|r - " .. Lists.RankText(r)
-        .. (better and (GREY .. " - you have better:|r " .. core.ColoredName(better)) or ""))
+        .. (better and (GREY .. (core.Have(better) and " - you have better:|r " or " - your Valor upgrades to better:|r ")
+          .. core.ColoredName(better)) or ""))
     else
       local others = r.others or {}
       if #others == 0 then
@@ -80,7 +83,7 @@ local function onUnit(tt, resize)
   tt:AddLine(" ")
   tt:AddLine("|cffffd100Drops your BiS:|r")
   for _, id in ipairs(items) do
-    local have = ns.Core.Have(id) and " |cff40ff40(have)|r" or ""
+    local have = ns.Core.HaveSuffix(id)
     tt:AddLine("  " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. have)
   end
   if resize then tt:Show() end

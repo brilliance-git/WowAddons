@@ -178,6 +178,34 @@ Lists.haveFn = function() return false end
 -- Set by the addon from the /bis filter setting.
 Lists.filterEnabled = true
 
+-- Tier 0 (Valor) upgrades into Tier 0.5 (Heroism) through the 0.5 quest
+-- chain, so owning a Valor piece puts that slot's Heroism pieces within reach
+-- without a drop. Valor item ID -> slot group.
+Lists.VALOR = {
+  [16731] = "HEAD", [16733] = "SHOULDER", [16730] = "CHEST", [16735] = "WRIST",
+  [16737] = "HANDS", [16736] = "WAIST", [16732] = "LEGS", [16734] = "FEET",
+}
+-- Heroism pieces on the guide lists (every variant: tank and damage).
+Lists.HEROISM = {
+  [226869] = true, [226860] = true, [226867] = true, [226862] = true, [226872] = true,
+  [226865] = true, [226870] = true, [226861] = true, [226866] = true, [226868] = true,
+  [226859] = true, [226871] = true, [226857] = true,
+}
+
+-- A Heroism piece you don't own but can reach by upgrading a Valor piece you
+-- do own: returns that Valor item's ID, else nil.
+function Lists.ValorFor(itemID)
+  if not Lists.HEROISM[itemID] or Lists.haveFn(itemID) then return nil end
+  local slot = Lists.SlotOf(itemID)
+  for vid, vslot in pairs(Lists.VALOR) do
+    if vslot == slot and Lists.haveFn(vid) then return vid end
+  end
+  return nil
+end
+
+-- Owned, or as good as: a Heroism piece your Valor piece upgrades into.
+local function secured(id) return Lists.haveFn(id) or Lists.ValorFor(id) ~= nil end
+
 local function buildIndex()
   index = {}
   for li, l in ipairs(Lists.data or {}) do
@@ -267,7 +295,10 @@ local WORN_TWO = { FINGER = true, TRINKET = true }
 -- something ranked higher for the same slot on that list (two higher for
 -- rings and trinkets, since you wear two). Items the guide marks plain "BiS"
 -- count as equal, so owning either co-BiS pick covers the other.
--- Returns the better item you own, or false. Always false with the filter off.
+-- A Heroism piece you can reach from your Valor piece counts as owned here
+-- (Lists.ValorFor), so drops ranked below it drop out too.
+-- Returns the better item you own (or will upgrade into), or false.
+-- Always false with the filter off.
 function Lists.Outgrown(li, itemID)
   if not Lists.filterEnabled then return false end
   local key = li .. ":" .. itemID
@@ -281,7 +312,7 @@ function Lists.Outgrown(li, itemID)
     local worn = WORN_TWO[r.slot] and 2 or 1
     local count = 0
     for i, x in ipairs(Lists.InSlot(li, r.slot)) do
-      if x ~= itemID and Lists.haveFn(x) and (i < r.rank or (tiers[x] == "BiS" and r.tier == "BiS")) then
+      if x ~= itemID and secured(x) and (i < r.rank or (tiers[x] == "BiS" and r.tier == "BiS")) then
         count = count + 1
         if count == 1 then result = x end
       end

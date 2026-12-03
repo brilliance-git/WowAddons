@@ -110,8 +110,9 @@ local function fillSide(b, li, id, rank, of, slot, noRank)
   local outgrown = Lists.Outgrown(li, id)
   local short = Lists.ShortRank({ rank = rank, of = of, tier = tier })
   local prefix = (short and not noRank) and ("|cff888888" .. short .. "|r ") or ""
-  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
-    .. (outgrown and " |cff888888(have better)|r" or ""))
+  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. ns.Core.HaveSuffix(id)
+    .. (outgrown and (ns.Core.Have(outgrown) and " |cff888888(have better)|r"
+      or " |cff888888(your Valor upgrade is better)|r") or ""))
   b:SetAlpha(outgrown and 0.45 or 1)
   b.sub:SetText(Sources.Describe(id) or "source unknown")
   b.icon:SetDesaturated(have and true or false)
@@ -260,7 +261,7 @@ local function showDungeons()
       for _, id in ipairs(b.items) do
         local have = ns.Core.Have(id)
         lines[#lines + 1] = { itemID = id, dim = have,
-          text = "        " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "") }
+          text = "        " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. ns.Core.HaveSuffix(id) }
       end
     end
     lines[#lines + 1] = { text = "" }
@@ -296,7 +297,7 @@ local function showDungeons()
         local have = ns.Core.Have(id)
         local _, text = Sources.Guide(id)
         lines[#lines + 1] = { itemID = id, dim = have,
-          text = "    " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. (have and " |cff40ff40(have)|r" or "")
+          text = "    " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id) .. ns.Core.HaveSuffix(id)
             .. (text and ("  |cff888888" .. text .. "|r") or "") }
       end
       lines[#lines + 1] = { text = "" }

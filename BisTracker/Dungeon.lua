@@ -103,7 +103,7 @@ function Dungeon.Refresh()
         lines[#lines + 1] = {
           itemID = id,
           text = "   " .. Lists.Tag(id) .. " " .. ns.Core.ColoredName(id)
-            .. (have and " |cff40ff40(have)|r" or ""),
+            .. ns.Core.HaveSuffix(id),
           dim = have or dead,
         }
       end

@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.4.0
+- Valor counts toward Heroism: owning a Tier 0 Valor piece means that slot's Tier 0.5 Heroism pieces are a quest chain away, not a drop. Those Heroism pieces are marked "(upgrade your Valor: T0.5 quests)", and drops ranked below them on a list are treated as outgrown (hidden from the Dungeons tab, dungeon panel and Top dungeons; dimmed in BiS and Compare). Only one Heroism variant per slot stays listed: the higher-ranked one.
+
 ## 1.3.2
 - Fixed "error in tooltipUnit ... Secret values are only allowed during untainted execution" when mousing over units. This client hides some unit data from addons (always the unit a tooltip reports, often names and health in combat); boss tooltips now ask about your mouseover directly, and boss-kill detection skips any hidden values instead of erroring.
 
