@@ -307,8 +307,9 @@ end
 
 -- Groups tab: each listed group with its makeup. Rival = the most any current
 -- member competes with you for gear (unknown classes ignored). Lowest first.
--- "Needs my role": groups with an open slot for your role float up (and pulse
--- in the UI); with the filter on, the rest are greyed at the end (or hidden).
+-- Groups with 0-1 tanks sort above those with 2+.
+-- "Needs my role": groups with an open slot for your role float up (one slot
+-- pulses in the UI); with the filter on, the rest are greyed at the end (or hidden).
 function Core.MyRole()
   local _, spec = Core.Me()
   return spec and spec.role or "DAMAGER"
@@ -328,6 +329,8 @@ function Core.BuildGroups()
       local si = m.name and ns.Social.Info(m.name)
       if si and si.avoid then avoided = m.name end
     end
+    local tanks = 0
+    for _, m in ipairs(g.members) do if m.role == "TANK" then tanks = tanks + 1 end end
     local social = ns.Social.Info(g.leader)
     if social and social.avoid then avoided = g.leader end
     local needsMe = g.remaining and (g.remaining[myRole] or 0) > 0 or false
@@ -340,13 +343,16 @@ function Core.BuildGroups()
     local drop = filtered and (not db.greyFiltered or (avoided and db.hideAvoided))
     if not drop then
       out[#out + 1] = { group = g, score = worst, profile = profile, contacted = Core.Contacted(g.leader),
-                        social = social, needsMe = needsMe, filtered = filtered,
+                        social = social, needsMe = needsMe, filtered = filtered, tanks = tanks,
                         trusted = social and social.trusted }
     end
   end
   table.sort(out, function(a, b)
     local fa, fb = a.filtered and 1 or 0, b.filtered and 1 or 0
     if fa ~= fb then return fa < fb end
+    -- Groups with 0-1 tanks come first; 2+ tanks sink below them.
+    local ka, kb = a.tanks <= 1 and 0 or 1, b.tanks <= 1 and 0 or 1
+    if ka ~= kb then return ka < kb end
     if db.needsMyRole and a.needsMe ~= b.needsMe then return a.needsMe end
     local ta, tb = a.trusted and 0 or 1, b.trusted and 0 or 1
     if ta ~= tb then return ta < tb end

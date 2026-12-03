@@ -232,6 +232,7 @@ UI.RangeText = rangeText
 
 -- Activities sorted by level, each labelled with its range; plus "All" and
 -- "Dungeons for my level" (every activity whose range includes you).
+-- Dungeons you've outleveled (grey) are left out, unless one is still picked.
 local function activityItems()
   local items = {
     { id = 0, name = "All" },
@@ -240,7 +241,10 @@ local function activityItems()
   local acts = {}
   for _, a in ipairs(ns.Sources.GetActivities(LFGRivalsDB.categoryID)) do
     local lo, hi = ns.Journal.Range(a.id, a.name)
-    acts[#acts + 1] = { id = a.id, name = a.name .. rangeText(lo, hi), lo = lo or 999 }
+    local me = UnitLevel and UnitLevel("player") or 0
+    if not (hi and me > hi) or a.id == LFGRivalsDB.activityID then
+      acts[#acts + 1] = { id = a.id, name = a.name .. rangeText(lo, hi), lo = lo or 999 }
+    end
   end
   table.sort(acts, function(x, y)
     if x.lo ~= y.lo then return x.lo < y.lo end
@@ -618,6 +622,7 @@ local function setGroupRow(r, d)
   if g.max <= MAX_ICONS then
     r.count:Hide()
     local open = openSlots(g, #members)
+    local pulsed = false   -- only one open slot for your role pulses
     for k = 1, MAX_ICONS do
       local b = r.icons[k]
       b:ClearAllPoints()
@@ -634,8 +639,10 @@ local function setGroupRow(r, d)
       elseif k <= g.max then
         local wants = open[k - #members]
         setRoleIcon(b.tex, wants or "DAMAGER")   -- empty slot: faded, shows the role wanted
-        -- Your role: full color and pulsing (see the frame's OnUpdate).
-        b.pulse = wants == myRole and not d.filtered
+        -- Your role: the first such slot is full color and pulsing (see the
+        -- frame's OnUpdate); any others stay faded like the rest.
+        b.pulse = wants == myRole and not d.filtered and not pulsed
+        if b.pulse then pulsed = true end
         b.tex:SetDesaturated(not b.pulse)
         b.tex:SetAlpha(b.pulse and 1 or (wants and 0.35 or 0.15))
         b.bar:Hide()

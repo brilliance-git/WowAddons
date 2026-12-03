@@ -1,5 +1,10 @@
 # LFG Rivals changelog
 
+## 0.6.5
+- Groups with 0-1 tanks sort to the top of the Groups tab; groups with 2+ tanks go below them.
+- Only one open slot for your role pulses per group, not every one.
+- The dungeon list leaves out dungeons you've outleveled (grey).
+
 ## 0.6.4
 - Icon in the in-game AddOns list (gold magnifying glass, blue vs red).
 
