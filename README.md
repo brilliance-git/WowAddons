@@ -26,6 +26,14 @@ Or copy an addon's folder into `Interface\AddOns` by hand.
 
 `/reload` picks up changed files; **new** files (like an icon `.tga`) need a full game restart.
 
+## Patches to other people's addons
+
+`patches/<Addon>/` holds tweaks to third-party addons as `git apply` patches, because an addon update overwrites them. These folders have no `.toc`, so `deploy.ps1` skips them.
+
+| Addon | Patch | What it does |
+|---|---|---|
+| Undermine Real Reminder (Shax) v2.3 | [slim-toast](patches/UndermineRealReminder/README.md) | Replaces the big "LOOT THE COIN!" banner with a one-line toast that dims after 6s. |
+
 ## Layout
 
 ```
