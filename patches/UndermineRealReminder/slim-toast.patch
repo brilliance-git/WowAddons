@@ -1,0 +1,370 @@
+diff --git a/UndermineRealReminder.lua b/UndermineRealReminder.lua
+index fbc2e83..f0e34ef 100644
+--- a/UndermineRealReminder.lua
++++ b/UndermineRealReminder.lua
+@@ -1229,7 +1229,7 @@ end
+ -- UI Frame Creation (v2.0 Modern Floating HUD Toast & Medallion)
+ -- =========================================================================
+ local alertFrame = CreateFrame("Frame", "UndermineRealReminderAlertFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+-alertFrame:SetSize(412, 70)
++alertFrame:SetSize(300, 30) -- Slim one-line toast (width auto-fits text, see ResizeSlimToast)
+ alertFrame:SetFrameStrata("DIALOG")
+ alertFrame:SetClampedToScreen(true)
+ alertFrame:SetMovable(true)
+@@ -1244,14 +1244,14 @@ if alertFrame.SetBackdrop then
+         edgeSize = 1,
+         insets = { left = 1, right = 1, top = 1, bottom = 1 },
+     })
+-    alertFrame:SetBackdropColor(0.043, 0.059, 0.090, 0.94) -- Deep glass #0B0F17
+-    alertFrame:SetBackdropBorderColor(0.145, 0.180, 0.251, 0.90) -- Subtle slate #252E40
++    alertFrame:SetBackdropColor(0.047, 0.055, 0.078, 0.82)
++    alertFrame:SetBackdropBorderColor(0.290, 0.255, 0.188, 0.90) -- Muted bronze #4A4130
+ end
+ 
+ local bg = alertFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
+ bg:SetPoint("TOPLEFT", 1, -1)
+ bg:SetPoint("BOTTOMRIGHT", -1, 1)
+-bg:SetColorTexture(0.043, 0.059, 0.090, 0.94)
++bg:SetColorTexture(0.047, 0.055, 0.078, 0.82)
+ alertFrame.bg = bg
+ 
+ -- Soft directional glow from left medallion
+@@ -1260,6 +1260,7 @@ bgGlow:SetPoint("TOPLEFT", alertFrame, "TOPLEFT", 1, -1)
+ bgGlow:SetPoint("BOTTOMLEFT", alertFrame, "BOTTOMLEFT", 1, 1)
+ bgGlow:SetWidth(230)
+ SafeSetHorizontalGradient(bgGlow, 0.941, 0.725, 0.043, 0.18, 0.043, 0.059, 0.090, 0.0)
++bgGlow:Hide() -- Slim toast: no glow
+ alertFrame.bgGlow = bgGlow
+ 
+ -- Subtle faction crest watermark on the right side (Alliance / Horde themes)
+@@ -1276,6 +1277,7 @@ topLine:SetHeight(1)
+ topLine:SetPoint("TOPLEFT", alertFrame, "TOPLEFT", 1, -1)
+ topLine:SetPoint("TOPRIGHT", alertFrame, "TOPRIGHT", -1, -1)
+ topLine:SetColorTexture(1.0, 1.0, 1.0, 0.06)
++topLine:Hide() -- Slim toast: no hairline
+ alertFrame.topLine = topLine
+ 
+ -- Bottom integrated Currency Progress Bar (3px)
+@@ -1293,41 +1295,44 @@ progressBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+ progressBar:SetStatusBarColor(0.941, 0.725, 0.043, 1.0)
+ progressBar:SetMinMaxValues(0, COIN_MAX_CAP)
+ progressBar:SetValue(0)
++barTrack:Hide()     -- Slim toast: count is shown as text instead
++progressBar:Hide()
+ alertFrame.accentBar = progressBar
+ 
+ -- =========================================================================
+ -- Left: Protruding Circular Coin Medallion
+ -- =========================================================================
+ local iconFrame = CreateFrame("Frame", nil, alertFrame)
+-iconFrame:SetSize(62, 62)
+-iconFrame:SetPoint("LEFT", alertFrame, "LEFT", -16, 0)
++iconFrame:SetSize(22, 22)
++iconFrame:SetPoint("LEFT", alertFrame, "LEFT", 6, 0)
+ iconFrame:SetFrameLevel(alertFrame:GetFrameLevel() + 4)
+ 
+--- Soft pulsing aura behind medallion
++-- Aura kept for compatibility but never shown in the slim toast
+ local medallionAura = iconFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
+-medallionAura:SetSize(82, 82)
++medallionAura:SetSize(22, 22)
+ medallionAura:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+ medallionAura:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+ medallionAura:SetBlendMode("ADD")
+ medallionAura:SetVertexColor(0.941, 0.725, 0.043, 0.22)
++medallionAura:Hide()
+ 
+--- Outer colored ring (circular mask)
++-- Thin colored ring (circular mask)
+ local medallionRing = iconFrame:CreateTexture(nil, "BORDER", nil, 1)
+-medallionRing:SetSize(60, 60)
++medallionRing:SetSize(22, 22)
+ medallionRing:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+ medallionRing:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+ medallionRing:SetVertexColor(0.941, 0.725, 0.043, 1.0)
+ 
+ -- Dark inner backing ring
+ local medallionBack = iconFrame:CreateTexture(nil, "BORDER", nil, 2)
+-medallionBack:SetSize(55, 55)
++medallionBack:SetSize(20, 20)
+ medallionBack:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+ medallionBack:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+ medallionBack:SetVertexColor(0.043, 0.059, 0.090, 1.0)
+ 
+ -- Circular cropped Coin Icon
+ local iconTexture = iconFrame:CreateTexture(nil, "ARTWORK", nil, 1)
+-iconTexture:SetSize(51, 51)
++iconTexture:SetSize(19, 19)
+ iconTexture:SetPoint("CENTER", iconFrame, "CENTER", 0, 0)
+ iconTexture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+ iconTexture:SetTexture(FALLBACK_ICON)
+@@ -1382,21 +1387,41 @@ badgeText:SetPoint("CENTER", 0, 0)
+ ApplyFont(badgeText, FONT_BOLD, 8.5, "", "GameFontHighlightSmall")
+ badgeText:SetTextColor(0.941, 0.725, 0.043, 1.0)
+ badgeText:SetText("BOSS LOOT")
++badgeFrame:Hide() -- Slim toast: no badge
+ alertFrame.badgeText = badgeText
+ 
++-- Slim toast: titleText is the single message line
+ local titleText = alertFrame:CreateFontString(nil, "OVERLAY")
+-titleText:SetPoint("LEFT", badgeFrame, "RIGHT", 8, 0)
+-titleText:SetPoint("RIGHT", alertFrame, "RIGHT", -92, 0)
++titleText:SetPoint("LEFT", iconFrame, "RIGHT", 8, 0)
+ titleText:SetJustifyH("LEFT")
+-ApplyFont(titleText, FONT_BOLD, 12.5, "", "GameFontNormal")
+-titleText:SetTextColor(0.949, 0.961, 0.980, 1.0)
+-titleText:SetText("Tarnished Undermine Real")
++titleText:SetWordWrap(false)
++ApplyFont(titleText, FONT_REGULAR, 12, "", "GameFontHighlight")
++titleText:SetTextColor(0.910, 0.890, 0.839, 1.0) -- Warm off-white #E8E3D6
++titleText:SetText("Undermine Real")
+ 
+ local bagPillText = alertFrame:CreateFontString(nil, "OVERLAY")
+-bagPillText:SetPoint("TOPRIGHT", alertFrame, "TOPRIGHT", -34, -12)
+-ApplyFont(bagPillText, FONT_BOLD, 10, "", "GameFontHighlightSmall")
+-bagPillText:SetTextColor(0.580, 0.639, 0.722, 1.0)
+-bagPillText:SetText("0 / 165")
++bagPillText:SetPoint("LEFT", titleText, "RIGHT", 10, 0)
++ApplyFont(bagPillText, FONT_REGULAR, 10.5, "", "GameFontHighlightSmall")
++bagPillText:SetTextColor(0.647, 0.616, 0.549, 1.0) -- Muted #A59D8C
++bagPillText:SetText("0/165")
++
++local SLIM_GOLD_HEX = "|cffe8c46a"
++local SLIM_MUTED = { 0.647, 0.616, 0.549 }
++
++-- Fit the toast width to its text
++local function ResizeSlimToast()
++    local w = 6 + 22 + 8 + (titleText:GetStringWidth() or 0) + 10 + (bagPillText:GetStringWidth() or 0) + 12
++    alertFrame:SetWidth(math.max(160, math.floor(w + 0.5)))
++end
++
++-- Set the one-line message, its color and the count color
++local function SetSlimLine(text, r, g, b, countText, cr, cg, cb)
++    titleText:SetTextColor(r or 0.910, g or 0.890, b or 0.839, 1.0)
++    titleText:SetText(text)
++    if countText then bagPillText:SetText(countText) end
++    bagPillText:SetTextColor(cr or SLIM_MUTED[1], cg or SLIM_MUTED[2], cb or SLIM_MUTED[3], 1.0)
++    ResizeSlimToast()
++end
+ 
+ local descText = alertFrame:CreateFontString(nil, "OVERLAY")
+ descText:SetPoint("TOPLEFT", badgeFrame, "BOTTOMLEFT", 0, -6)
+@@ -1413,6 +1438,8 @@ statusText:SetJustifyH("LEFT")
+ ApplyFont(statusText, FONT_REGULAR, 10, "", "GameFontNormalSmall")
+ statusText:SetTextColor(0.580, 0.639, 0.722, 1.0)
+ statusText:SetText("Remember to loot the boss corpse!")
++descText:Hide()   -- Slim toast: kept only so existing calls stay harmless
++statusText:Hide()
+ 
+ -- =========================================================================
+ -- Right: Minimal Ghost Close Button
+@@ -1436,6 +1463,7 @@ end)
+ closeBtn:SetScript("OnClick", function()
+     addon:DismissAlert("Reminder dismissed.")
+ end)
++closeBtn:Hide() -- Slim toast: right-click dismisses instead
+ 
+ -- Smooth Pop-In Animation
+ local popInAnim = alertFrame:CreateAnimationGroup()
+@@ -1456,17 +1484,42 @@ function addon.RefreshAlertTheme()
+     local tb = theme.toastBg or theme.bgMain
+     local tbr = theme.toastBorder or theme.border
+     if alertFrame.SetBackdropColor then
+-        alertFrame:SetBackdropColor(unpack(tb))
++        alertFrame:SetBackdropColor(tb[1], tb[2], tb[3], 0.82)
+         alertFrame:SetBackdropBorderColor(unpack(tbr))
+     end
+-    bg:SetColorTexture(unpack(tb))
++    bg:SetColorTexture(tb[1], tb[2], tb[3], 0.82)
+     medallionBack:SetVertexColor(tb[1], tb[2], tb[3], 1.0)
+-    if theme.crestTex then
+-        factionCrest:SetTexture(theme.crestTex)
+-        factionCrest:Show()
+-    else
+-        factionCrest:Hide()
+-    end
++    factionCrest:Hide() -- Slim toast: no crest watermark
++end
++
++-- Slim toast: after a few seconds, dim to a low opacity instead of hiding,
++-- so the reminder (and its coin polling) stays active until you loot.
++local SLIM_DIM_DELAY = 6.0
++local SLIM_DIM_ALPHA = 0.35
++local slimDimmed = false
++local slimDimToken = 0
++
++local function ScheduleSlimDim()
++    slimDimmed = false
++    slimDimToken = slimDimToken + 1
++    local myToken = slimDimToken
++    if not (C_Timer and C_Timer.After) then return end
++    C_Timer.After(SLIM_DIM_DELAY, function()
++        if myToken ~= slimDimToken or not alertActive or isSuccessTransition or not alertFrame:IsShown() then return end
++        slimDimmed = true
++        if UIFrameFadeOut then
++            UIFrameFadeOut(alertFrame, 0.6, alertFrame:GetAlpha(), SLIM_DIM_ALPHA)
++        else
++            alertFrame:SetAlpha(SLIM_DIM_ALPHA)
++        end
++    end)
++end
++
++local function CancelSlimDim()
++    slimDimmed = false
++    slimDimToken = slimDimToken + 1
++    if UIFrameFadeRemoveFrame then UIFrameFadeRemoveFrame(alertFrame) end
++    alertFrame:SetAlpha(1.0)
+ end
+ 
+ -- Dragging & Mouse handlers
+@@ -1498,9 +1551,16 @@ end)
+ 
+ -- Tooltip on hover (English)
+ alertFrame:SetScript("OnEnter", function(self)
++    if slimDimmed then
++        if UIFrameFadeRemoveFrame then UIFrameFadeRemoveFrame(self) end
++        self:SetAlpha(1.0)
++    end
+     GameTooltip:SetOwner(self, "ANCHOR_TOP")
+     GameTooltip:ClearLines()
+     GameTooltip:AddLine("|cfff5c542Undermine Real Reminder|r")
++    if currentBossName and alertActive then
++        GameTooltip:AddLine("Loot the corpse of |cffffd86b" .. tostring(currentBossName) .. "|r.", 0.9, 0.9, 0.9)
++    end
+     GameTooltip:AddLine(" ")
+     GameTooltip:AddLine("|cffffffffDrag (Shift+Left Click) to move window.|r", 0.9, 0.9, 0.9)
+     GameTooltip:AddLine("|cffffffffRight Click to dismiss this notification.|r", 0.9, 0.9, 0.9)
+@@ -1508,8 +1568,11 @@ alertFrame:SetScript("OnEnter", function(self)
+     GameTooltip:Show()
+ end)
+ 
+-alertFrame:SetScript("OnLeave", function()
++alertFrame:SetScript("OnLeave", function(self)
+     GameTooltip:Hide()
++    if slimDimmed and alertActive and not isSuccessTransition then
++        self:SetAlpha(SLIM_DIM_ALPHA)
++    end
+ end)
+ 
+ -- Smooth breathing animation on bottom accent bar & fail-safe bag coin polling
+@@ -1517,11 +1580,7 @@ local pulseElapsed = 0
+ local checkCoinElapsed = 0
+ alertFrame:SetScript("OnUpdate", function(self, dt)
+     if not alertActive or isSuccessTransition then return end
+-    pulseElapsed = pulseElapsed + dt
+-    local wave = (math.sin(pulseElapsed * 4.0) + 1) / 2
+-    progressBar:SetStatusBarColor(0.90 + 0.10 * wave, 0.65 + 0.18 * wave, 0.15 * wave, 1.0)
+-    medallionRing:SetVertexColor(0.85 + 0.15 * wave, 0.62 + 0.20 * wave, 0.04 + 0.15 * wave, 1.0)
+-    medallionAura:SetVertexColor(0.941, 0.725, 0.043, 0.12 + 0.22 * wave)
++    -- Slim toast: no breathing pulse
+ 
+     -- Fail-safe periodic coin increase check while alert banner is active
+     checkCoinElapsed = checkCoinElapsed + dt
+@@ -1591,29 +1650,24 @@ function addon:TriggerAlert(bossName, npcID, isFromLootWindow, silentSound)
+ 
+     local bagNow = GetCoinCount()
+     progressBar:SetValue(bagNow)
+-    if bagPillText then
+-        bagPillText:SetText(string.format("%d / 165", bagNow))
+-        if bagNow >= COIN_MAX_CAP then
+-            bagPillText:SetTextColor(0.937, 0.267, 0.267, 1.0)
+-        elseif bagNow >= COIN_CAP_WARN_THRESHOLD then
+-            bagPillText:SetTextColor(0.961, 0.620, 0.043, 1.0)
+-        else
+-            bagPillText:SetTextColor(0.580, 0.639, 0.722, 1.0)
+-        end
++    local cr, cg, cb
++    if bagNow >= COIN_MAX_CAP then
++        cr, cg, cb = 0.937, 0.267, 0.267
++    elseif bagNow >= COIN_CAP_WARN_THRESHOLD then
++        cr, cg, cb = 0.961, 0.620, 0.043
+     end
+ 
+-    titleText:SetTextColor(0.949, 0.961, 0.980, 1.0)
+-    titleText:SetText("Tarnished Undermine Real")
+-    descText:SetTextColor(0.941, 0.725, 0.043, 1.0)
+-    descText:SetText(addon.L.ALERT_TITLE_LOOT)
+-
++    local line
+     if isFromLootWindow then
+-        statusText:SetText(addon.L.ALERT_DESC_LOOT_WIN)
++        line = "Undermine Real is in the " .. SLIM_GOLD_HEX .. "loot window|r"
+     else
+-        statusText:SetText(string.format(addon.L.ALERT_DESC_CORPSE, cleanBossName))
++        line = "Undermine Real on " .. SLIM_GOLD_HEX .. cleanBossName .. "|r"
+     end
++    SetSlimLine(line, nil, nil, nil, string.format("%d/%d", bagNow, COIN_MAX_CAP), cr, cg, cb)
+ 
+     alertFrame:Show()
++    CancelSlimDim()
++    ScheduleSlimDim()
+     if popInAnim then
+         popInAnim:Stop()
+         popInAnim:Play()
+@@ -1689,15 +1743,9 @@ addon.TestCapWarning = function()
+     if alertFrame then
+         SetToastTheme(0.961, 0.620, 0.043, "NEAR CAP")
+         progressBar:SetValue(150)
+-        if bagPillText then
+-            bagPillText:SetText("150 / 165")
+-            bagPillText:SetTextColor(0.961, 0.620, 0.043, 1.0)
+-        end
+-        titleText:SetTextColor(0.949, 0.961, 0.980, 1.0)
+-        titleText:SetText("Tarnished Undermine Real")
+-        descText:SetTextColor(0.961, 0.620, 0.043, 1.0)
+-        descText:SetText(addon.L.ALERT_TITLE_NEAR_CAP)
+-        statusText:SetText(addon.L.ALERT_CAP_APPROACH)
++        SetSlimLine("Near cap - spend at Pix Xizzix in STV", 0.961, 0.620, 0.043,
++            "150/" .. COIN_MAX_CAP, 0.961, 0.620, 0.043)
++        CancelSlimDim()
+         alertFrame:Show()
+         if popInAnim then
+             popInAnim:Stop()
+@@ -1833,31 +1881,20 @@ function addon:LootSuccess(detectedBossName, detectedBossID)
+     local isNearCap = (currentCount >= COIN_CAP_WARN_THRESHOLD)
+ 
+     progressBar:SetValue(currentCount)
+-    if bagPillText then
+-        bagPillText:SetText(string.format("%d / 165", currentCount))
+-    end
+-
+-    titleText:SetTextColor(0.949, 0.961, 0.980, 1.0)
+-    titleText:SetText("Tarnished Undermine Real")
++    CancelSlimDim()
++    local countText = string.format("%d/%d", currentCount, COIN_MAX_CAP)
+ 
+     if isCapped then
+         SetToastTheme(0.937, 0.267, 0.267, "CAP REACHED")
+-        if bagPillText then bagPillText:SetTextColor(0.937, 0.267, 0.267, 1.0) end
+-        descText:SetTextColor(0.937, 0.267, 0.267, 1.0)
+-        descText:SetText(addon.L.ALERT_TITLE_CAPPED)
+-        statusText:SetText(addon.L.ALERT_CAP_SPEND)
++        SetSlimLine("Cap reached - spend at Pix Xizzix in STV", 0.937, 0.267, 0.267,
++            countText, 0.937, 0.267, 0.267)
+     elseif isNearCap then
+         SetToastTheme(0.961, 0.620, 0.043, "NEAR CAP")
+-        if bagPillText then bagPillText:SetTextColor(0.961, 0.620, 0.043, 1.0) end
+-        descText:SetTextColor(0.961, 0.620, 0.043, 1.0)
+-        descText:SetText(addon.L.ALERT_TITLE_NEAR_CAP)
+-        statusText:SetText(addon.L.ALERT_CAP_APPROACH)
++        SetSlimLine("Looted - near cap, spend in STV soon", 0.961, 0.620, 0.043,
++            countText, 0.961, 0.620, 0.043)
+     else
+         SetToastTheme(0.133, 0.773, 0.369, "COLLECTED")
+-        if bagPillText then bagPillText:SetTextColor(0.133, 0.773, 0.369, 1.0) end
+-        descText:SetTextColor(0.133, 0.773, 0.369, 1.0)
+-        descText:SetText(addon.L.ALERT_TITLE_LOOTED)
+-        statusText:SetText("Coin added to your bags - progress updated.")
++        SetSlimLine("Undermine Real looted", 0.133, 0.773, 0.369, countText)
+     end
+ 
+     -- Smoothly hide after delay (longer for cap warnings so player can read)
+@@ -1890,7 +1927,7 @@ function addon:DismissAlert(reasonMessage, silent)
+     currentBossName = nil
+     currentBossNPCID = nil
+     transitionToken = transitionToken + 1
+-    alertFrame:Hide()
++    CancelSlimDim()
+     alertFrame:Hide()
+ 
+     if reasonMessage and not silent then
