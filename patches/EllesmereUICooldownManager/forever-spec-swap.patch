@@ -1,0 +1,513 @@
+diff --git a/EUI_CDM_ForeverSpecSwap.lua b/EUI_CDM_ForeverSpecSwap.lua
+new file mode 100644
+index 0000000..dc13dfd
+--- /dev/null
++++ b/EUI_CDM_ForeverSpecSwap.lua
+@@ -0,0 +1,487 @@
++-------------------------------------------------------------------------------
++--  EUI_CDM_ForeverSpecSwap.lua  (personal patch, see WowAddons/patches/EllesmereUICooldownManager)
++--
++--  WoW Forever reports one spec per class, so EllesmereUI's Cooldown Manager
++--  never sees a Prot <-> Fury swap as a spec change (its spec key stays the
++--  same) and keeps the previous spec's bar assignments. This file notices
++--  the swap itself and runs the same "Repopulate from Blizzard CDM" the
++--  options button runs, once Blizzard's viewer has settled on the new spec.
++--  Before that it switches Blizzard's Cooldown Manager to the layout it
++--  remembers for the new spec group (learned when you pick a layout).
++--
++--  A swap is detected by either:
++--    * the active spec group / talent config ID changing, or
++--    * Blizzard's Essential+Utility viewer content changing by at least
++--      MIN_DIFF cooldowns (one talent point changes 1-2; a spec swap many).
++--
++--  It also keeps a log (CDMSpecSwapFixDB.log, written on /reload or logout)
++--  of the events and state around swaps, to tune the detection.
++--
++--  /cdmswap          status
++--  /cdmswap now      repopulate right now
++--  /cdmswap auto     toggle automatic repopulate
++--  /cdmswap log      toggle logging
++--  /cdmswap show     print the last 20 log lines
++--  /cdmswap clear    clear the log
++--  /cdmswap diff N   set the viewer-change threshold (default 4)
++--  /cdmswap bind     remember the active Blizzard CDM layout for this spec
++--  /cdmswap unbind   forget it
++--  /cdmswap layouts  list Blizzard CDM layouts and which spec uses which
++-------------------------------------------------------------------------------
++if EUI_CLIENT_BLOCKED then return end
++local ADDON, ns = ...
++-- WoW Forever only: retail has real specs and Ellesmere handles swaps itself.
++if not (EllesmereUI and EllesmereUI.IS_FOREVER) then return end
++local PREFIX = "|cff0cd29fCDMSpecSwap|r: "
++local LOG_CAP = 600
++local VIEWERS = { "EssentialCooldownViewer", "UtilityCooldownViewer" }
++local ALL_VIEWERS = { "EssentialCooldownViewer", "UtilityCooldownViewer",
++    "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
++
++local db, charKey
++local lastSig, lastSnap          -- state at the last settled point
++local checkToken = 0
++local swapBusyUntil = 0          -- no layout learning while a swap settles
++local pendingAfterCombat = false
++local selfCalling = false
++
++local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
++
++local function CDM() return ns end
++
++-------------------------------------------------------------------------------
++--  State readers (all pcall-guarded: Forever lacks some retail APIs)
++-------------------------------------------------------------------------------
++local function SafeCall(fn, ...)
++    if type(fn) ~= "function" then return nil end
++    local ok, a, b = pcall(fn, ...)
++    if ok then return a, b end
++    return nil
++end
++
++local function SpecGroup()
++    local S = C_SpecializationInfo
++    return SafeCall(S and S.GetActiveSpecGroup)
++        or SafeCall(_G.GetActiveSpecGroup)
++        or SafeCall(_G.GetActiveTalentGroup)
++end
++
++local function ConfigID()
++    return SafeCall(C_ClassTalents and C_ClassTalents.GetActiveConfigID)
++end
++
++local function SpecID()
++    local S = C_SpecializationInfo
++    local idx = SafeCall(S and S.GetSpecialization)
++    if not idx or idx == 0 then return nil end
++    return SafeCall(S.GetSpecializationInfo, idx)
++end
++
++-- "group:config" -- the swap signature. nil parts become "-".
++local function Signature()
++    return tostring(SpecGroup() or "-") .. ":" .. tostring(ConfigID() or "-")
++end
++
++-- Set of cooldownIDs Blizzard's viewers currently show, plus a sorted string.
++local function Snapshot(viewers)
++    local set, list = {}, {}
++    for _, name in ipairs(viewers or VIEWERS) do
++        local v = _G[name]
++        local pool = v and v.itemFramePool
++        if pool and pool.EnumerateActive then
++            for frame in pool:EnumerateActive() do
++                local cd = frame.cooldownID
++                if type(cd) == "number" and not set[cd] then
++                    set[cd] = true
++                    list[#list + 1] = cd
++                end
++            end
++        end
++    end
++    table.sort(list)
++    return set, table.concat(list, ","), #list
++end
++
++local function SetDiff(a, b)
++    local n = 0
++    if not a or not b then return 999 end
++    for k in pairs(a) do if not b[k] then n = n + 1 end end
++    for k in pairs(b) do if not a[k] then n = n + 1 end end
++    return n
++end
++
++-------------------------------------------------------------------------------
++--  Blizzard CDM layouts (CooldownViewerSettingsLayoutManager)
++-------------------------------------------------------------------------------
++local function LayoutMgr()
++    local s = _G.CooldownViewerSettings
++    if not (s and s.GetDataProvider) then return nil end
++    local ok, provider = pcall(s.GetDataProvider, s)
++    if not ok or not provider or not provider.GetLayoutManager then return nil end
++    local ok2, lm = pcall(provider.GetLayoutManager, provider)
++    if not ok2 or not lm then return nil end
++    return lm, provider
++end
++
++local function ActiveLayoutID()
++    local lm = LayoutMgr()
++    return lm and SafeCall(lm.GetActiveLayoutID, lm) or nil
++end
++
++local function LayoutName(id)
++    local lm = LayoutMgr()
++    if not lm or id == nil then return tostring(id) end
++    local layout = SafeCall(lm.GetLayout, lm, id)
++    return layout and SafeCall(lm.GetLayoutName, lm, layout) or tostring(id)
++end
++
++local function LayoutList()
++    local lm = LayoutMgr()
++    local out = {}
++    if not lm or not lm.EnumerateLayouts then return out end
++    local ok = pcall(function()
++        for id, layout in lm:EnumerateLayouts() do
++            out[#out + 1] = { id = id, name = SafeCall(lm.GetLayoutName, lm, layout) or "?" }
++        end
++    end)
++    table.sort(out, function(a, b) return tostring(a.id) < tostring(b.id) end)
++    return ok and out or {}
++end
++
++-- Switch Blizzard's CDM to layoutID and save. Returns true if it switched.
++local function ActivateLayout(layoutID)
++    local lm, provider = LayoutMgr()
++    if not lm or layoutID == nil then return false end
++    if SafeCall(lm.GetActiveLayoutID, lm) == layoutID then return false end
++    if not SafeCall(lm.GetLayout, lm, layoutID) then return false end
++    local ok, res
++    if provider and provider.SetActiveLayoutByID then
++        ok, res = pcall(provider.SetActiveLayoutByID, provider, layoutID)   -- notifies viewers once
++    else
++        ok, res = pcall(lm.SetActiveLayoutByID, lm, layoutID)
++    end
++    if ok then pcall(lm.SaveLayouts, lm) end
++    return ok and SafeCall(lm.GetActiveLayoutID, lm) == layoutID
++end
++
++local function GroupMap()
++    db.layoutByGroup[charKey] = db.layoutByGroup[charKey] or {}
++    return db.layoutByGroup[charKey]
++end
++
++local function ElleKey()
++    local ns = CDM()
++    return ns and ns.GetActiveSpecKey and SafeCall(ns.GetActiveSpecKey) or nil
++end
++
++-------------------------------------------------------------------------------
++--  Log
++-------------------------------------------------------------------------------
++local function Log(kind, extra)
++    if not db or not db.logging then return end
++    local _, snapStr, n = Snapshot(VIEWERS)
++    local _, buffStr, nb = Snapshot({ "BuffIconCooldownViewer", "BuffBarCooldownViewer" })
++    local e = {
++        t = string.format("%.2f", GetTime()),
++        when = date("%H:%M:%S"),
++        kind = kind,
++        sig = Signature(),
++        specID = SpecID(),
++        elleKey = ElleKey(),
++        layout = ActiveLayoutID(),
++        combat = InCombatLockdown() or nil,
++        nCD = n, nBuff = nb,
++        cds = snapStr, buffs = buffStr,
++    }
++    if extra then for k, v in pairs(extra) do e[k] = v end end
++    local log = db.log
++    log[#log + 1] = e
++    while #log > LOG_CAP do table.remove(log, 1) end
++end
++
++-------------------------------------------------------------------------------
++--  Repopulate
++-------------------------------------------------------------------------------
++local function DoRepopulate(reason)
++    local ns = CDM()
++    if not ns or not ns.RepopulateFromBlizzard then
++        Print("RepopulateFromBlizzard not found; nothing done.")
++        return
++    end
++    if InCombatLockdown() then
++        pendingAfterCombat = reason or true
++        Log("deferred-combat", { reason = reason })
++        return
++    end
++    selfCalling = true
++    local ok, err = pcall(ns.RepopulateFromBlizzard)
++    selfCalling = false
++    Log(ok and "repopulated" or "repopulate-error", { reason = reason, err = err and tostring(err) })
++    if ok then
++        if db.verbose then Print("CDM repopulated (" .. tostring(reason) .. ").") end
++    else
++        Print("repopulate failed: " .. tostring(err))
++    end
++    lastSig = Signature()
++    lastSnap = Snapshot(VIEWERS)
++    db.lastSig[charKey] = lastSig
++end
++
++-- Wait until Blizzard's viewer content stops changing (two equal reads in a
++-- row, 0.5s apart, up to ~8s), then repopulate.
++local function RepopulateWhenSettled(reason)
++    checkToken = checkToken + 1
++    local token = checkToken
++    local prevStr, tries = nil, 0
++    local function poll()
++        if token ~= checkToken then return end
++        tries = tries + 1
++        local _, str = Snapshot(VIEWERS)
++        if (str == prevStr and str ~= "") or tries >= 16 then
++            DoRepopulate(reason)
++        else
++            prevStr = str
++            C_Timer.After(0.5, poll)
++        end
++    end
++    C_Timer.After(1.0, poll)   -- Ellesmere's own talent rebuild runs at +0.5s
++end
++
++-------------------------------------------------------------------------------
++--  Swap detection
++-------------------------------------------------------------------------------
++local function Evaluate(event)
++    if not db or not db.auto then return end
++    local sig = Signature()
++    local snap = Snapshot(VIEWERS)
++    if not lastSig then lastSig, lastSnap = sig, snap return end
++    -- Viewer was empty (login, loading screen): adopt, don't call it a swap.
++    if not lastSnap or next(lastSnap) == nil then lastSnap = snap end
++    -- Viewer empty right now (mid-swap): wait for it to fill.
++    if next(snap) == nil then return end
++    local diff = SetDiff(lastSnap, snap)
++    if sig ~= lastSig then
++        Log("swap-detected", { by = "signature", from = lastSig, to = sig, diff = diff, event = event })
++        lastSig = sig
++        -- Switch Blizzard's CDM to the layout remembered for this spec group.
++        local group = SpecGroup()
++        local target = group and GroupMap()[group]
++        local reason = "signature " .. sig
++        if target ~= nil then
++            local switched = ActivateLayout(target)
++            Log(switched and "layout-switched" or "layout-kept",
++                { group = group, target = target, targetName = LayoutName(target) })
++            if switched then reason = "spec " .. group .. " -> layout '" .. LayoutName(target) .. "'" end
++        elseif group and db.verbose then
++            Print("no CDM layout remembered for spec group " .. group ..
++                ". Pick the right one in Blizzard's Cooldown Manager and I'll remember it (or /cdmswap bind).")
++        end
++        swapBusyUntil = GetTime() + 6
++        RepopulateWhenSettled(reason)
++    elseif diff >= (db.minDiff or 4) then
++        Log("swap-detected", { by = "viewer", diff = diff, event = event })
++        lastSnap = snap
++        RepopulateWhenSettled("viewer changed by " .. diff)
++    end
++end
++
++-- Remember the active Blizzard CDM layout for the current spec group. Called
++-- when the user changes layouts (Blizzard's OnDataChanged) and by /cdmswap bind.
++local function LearnCurrentLayout(source, force)
++    if not db or not charKey then return end
++    if not force and GetTime() < swapBusyUntil then return end
++    local group, id = SpecGroup(), ActiveLayoutID()
++    if not group or id == nil then
++        if force then Print("can't read the spec group or active CDM layout yet.") end
++        return
++    end
++    local map = GroupMap()
++    if map[group] == id then
++        if force then Print("spec group " .. group .. " already uses '" .. LayoutName(id) .. "'.") end
++        return
++    end
++    map[group] = id
++    Log("layout-learned", { group = group, target = id, targetName = LayoutName(id), source = source })
++    Print("spec group " .. group .. " (" .. (group == 1 and "primary" or "secondary") ..
++        ") now uses CDM layout '" .. LayoutName(id) .. "'.")
++    if not force then RepopulateWhenSettled("layout changed to '" .. LayoutName(id) .. "'") end
++end
++
++local learnToken = 0
++local function ScheduleLearn()
++    learnToken = learnToken + 1
++    local token = learnToken
++    C_Timer.After(0.5, function()
++        if token == learnToken then LearnCurrentLayout("picked") end
++    end)
++end
++
++local evalToken = 0
++local function ScheduleEvaluate(event)
++    evalToken = evalToken + 1
++    local token = evalToken
++    C_Timer.After(1.5, function()
++        if token == evalToken then Evaluate(event) end
++    end)
++end
++
++-------------------------------------------------------------------------------
++--  Events
++-------------------------------------------------------------------------------
++local f = CreateFrame("Frame")
++local WATCH = {
++    "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED",
++    "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED",
++    "TRAIT_CONFIG_UPDATED", "TRAIT_CONFIG_LIST_UPDATED",
++    "ACTIVE_COMBAT_CONFIG_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
++    "COOLDOWN_VIEWER_DATA_LOADED", "COOLDOWN_VIEWER_TABLE_HOTFIXED",
++    "EDIT_MODE_LAYOUTS_UPDATED",
++}
++for _, ev in ipairs(WATCH) do pcall(f.RegisterEvent, f, ev) end
++f:RegisterEvent("ADDON_LOADED")
++f:RegisterEvent("PLAYER_ENTERING_WORLD")
++f:RegisterEvent("PLAYER_REGEN_ENABLED")
++pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
++
++local lastSpellsChangedSnap
++
++f:SetScript("OnEvent", function(_, event, a1, a2, a3)
++    if event == "ADDON_LOADED" then
++        if a1 ~= ADDON then return end
++        CDMSpecSwapFixDB = CDMSpecSwapFixDB or {}
++        db = CDMSpecSwapFixDB
++        if db.auto == nil then db.auto = true end
++        if db.logging == nil then db.logging = true end
++        if db.verbose == nil then db.verbose = true end
++        db.minDiff = db.minDiff or 4
++        db.log = db.log or {}
++        db.lastSig = db.lastSig or {}
++        db.layoutByGroup = db.layoutByGroup or {}
++        charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
++        if EventRegistry and EventRegistry.RegisterCallback then
++            pcall(EventRegistry.RegisterCallback, EventRegistry,
++                "CooldownViewerSettings.OnDataChanged", ScheduleLearn, "EUI_CDM_ForeverSpecSwap")
++        end
++        local ns = CDM()
++        if ns and ns.RepopulateFromBlizzard then
++            hooksecurefunc(ns, "RepopulateFromBlizzard", function()
++                if not selfCalling then Log("manual-repopulate") end
++            end)
++        end
++        return
++    end
++
++    if event == "PLAYER_ENTERING_WORLD" then
++        Log("PLAYER_ENTERING_WORLD", { login = a1 or nil, reload = a2 or nil })
++        swapBusyUntil = GetTime() + 10   -- Blizzard picks its own layout during load
++        if a1 or a2 then
++            -- Logged/reloaded: put the right layout up, and repopulate if the
++            -- spec or layout differs from what was showing last session.
++            C_Timer.After(4, function()
++                local sig = Signature()
++                local saved = db.lastSig[charKey]
++                local group = SpecGroup()
++                local target = db.auto and group and GroupMap()[group]
++                local switched = target ~= nil and target ~= false and ActivateLayout(target)
++                lastSig, lastSnap = sig, Snapshot(VIEWERS)
++                Log("login-state", { saved = saved, target = target or nil, switched = switched or nil })
++                if db.auto and (switched or (saved and saved ~= sig and not sig:find("^%-:%-$"))) then
++                    RepopulateWhenSettled(switched and ("login, layout '" .. LayoutName(target) .. "'")
++                        or "login, spec differs from last session")
++                end
++                db.lastSig[charKey] = sig
++            end)
++        end
++        return
++    end
++
++    if event == "PLAYER_REGEN_ENABLED" then
++        if pendingAfterCombat then
++            local r = pendingAfterCombat
++            pendingAfterCombat = false
++            C_Timer.After(0.5, function() DoRepopulate(type(r) == "string" and r or "after combat") end)
++        end
++        return
++    end
++
++    if event == "UNIT_SPELLCAST_SUCCEEDED" then
++        if InCombatLockdown() then return end
++        local spellID = a3
++        local name = spellID and C_Spell and C_Spell.GetSpellName and SafeCall(C_Spell.GetSpellName, spellID)
++        Log("cast", { spellID = spellID, spell = name })
++        return
++    end
++
++    if event == "SPELLS_CHANGED" then
++        -- Fires a lot; log only when the viewer content changed.
++        local _, str = Snapshot(VIEWERS)
++        if str ~= lastSpellsChangedSnap then
++            lastSpellsChangedSnap = str
++            Log(event)
++        end
++        ScheduleEvaluate(event)
++        return
++    end
++
++    if event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_SPECIALIZATION_CHANGED"
++        or event == "ACTIVE_COMBAT_CONFIG_CHANGED" then
++        swapBusyUntil = GetTime() + 8   -- Blizzard's own layout switch is not a user pick
++    end
++    Log(event, { a1 = a1 ~= nil and tostring(a1) or nil, a2 = a2 ~= nil and tostring(a2) or nil })
++    ScheduleEvaluate(event)
++end)
++
++-------------------------------------------------------------------------------
++--  Slash
++-------------------------------------------------------------------------------
++SLASH_CDMSPECSWAP1 = "/cdmswap"
++SlashCmdList.CDMSPECSWAP = function(msg)
++    msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
++    local cmd, arg = msg:match("^(%S*)%s*(.-)$")
++    if cmd == "now" then
++        DoRepopulate("manual /cdmswap now")
++    elseif cmd == "auto" then
++        db.auto = not db.auto
++        Print("auto repopulate " .. (db.auto and "ON" or "OFF"))
++    elseif cmd == "log" then
++        db.logging = not db.logging
++        Print("logging " .. (db.logging and "ON" or "OFF"))
++    elseif cmd == "quiet" then
++        db.verbose = not db.verbose
++        Print("chat message on repopulate " .. (db.verbose and "ON" or "OFF"))
++    elseif cmd == "clear" then
++        wipe(db.log)
++        Print("log cleared")
++    elseif cmd == "diff" and tonumber(arg) then
++        db.minDiff = tonumber(arg)
++        Print("viewer-change threshold = " .. db.minDiff)
++    elseif cmd == "bind" then
++        LearnCurrentLayout("bind", true)
++    elseif cmd == "unbind" then
++        local g = SpecGroup()
++        if g then GroupMap()[g] = nil; Print("forgot the layout for spec group " .. g) end
++    elseif cmd == "layouts" then
++        local map, cur = GroupMap(), ActiveLayoutID()
++        for _, l in ipairs(LayoutList()) do
++            local tags = {}
++            for g, id in pairs(map) do if id == l.id then tags[#tags + 1] = "spec " .. g end end
++            Print(string.format("%s[%s] %s %s", l.id == cur and "> " or "  ", tostring(l.id), l.name,
++                #tags > 0 and ("(" .. table.concat(tags, ", ") .. ")") or ""))
++        end
++        Print("current spec group: " .. tostring(SpecGroup()))
++    elseif cmd == "show" then
++        local log = db.log
++        for i = math.max(1, #log - 19), #log do
++            local e = log[i]
++            Print(string.format("%s %s sig=%s cd=%s %s%s", e.when, e.kind, e.sig,
++                tostring(e.nCD), e.by and ("by=" .. e.by .. " ") or "",
++                e.spell and ("spell=" .. e.spell) or (e.reason or "")))
++        end
++    else
++        local _, _, n = Snapshot(VIEWERS)
++        Print(string.format("auto=%s log=%s (%d entries) sig=%s specID=%s elleKey=%s viewerCDs=%d threshold=%d",
++            tostring(db.auto), tostring(db.logging), #db.log, Signature(),
++            tostring(SpecID()), tostring(ElleKey()), n, db.minDiff))
++        Print("commands: layouts | bind | unbind | now | auto | log | quiet | show | clear | diff N")
++    end
++end
+diff --git a/EllesmereUICooldownManager.toc b/EllesmereUICooldownManager.toc
+index 3bbea55..e27a307 100644
+--- a/EllesmereUICooldownManager.toc
++++ b/EllesmereUICooldownManager.toc
+@@ -6,7 +6,7 @@
+ ## Author: Ellesmere
+ ## Version: 9.7.3
+ ## Dependencies: EllesmereUI
+-## SavedVariables: EllesmereUICooldownManagerDB
++## SavedVariables: EllesmereUICooldownManagerDB, CDMSpecSwapFixDB
+ ## IconTexture: Interface\AddOns\EllesmereUI\media\eg-logo.tga
+ 
+ # Main Lua
+@@ -55,5 +55,6 @@ EllesmereUICdmFakeActive.lua
+ EllesmereUICdmRPTSync.lua
+ EllesmereUICdmTalentConditions.lua
+ EllesmereUICdmStanceBar.lua
++EUI_CDM_ForeverSpecSwap.lua
+ 
+ # Options
