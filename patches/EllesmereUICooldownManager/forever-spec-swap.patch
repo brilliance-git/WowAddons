@@ -1,9 +1,9 @@
 diff --git a/EUI_CDM_ForeverSpecSwap.lua b/EUI_CDM_ForeverSpecSwap.lua
 new file mode 100644
-index 0000000..dc13dfd
+index 0000000..b98f24c
 --- /dev/null
 +++ b/EUI_CDM_ForeverSpecSwap.lua
-@@ -0,0 +1,487 @@
+@@ -0,0 +1,503 @@
 +-------------------------------------------------------------------------------
 +--  EUI_CDM_ForeverSpecSwap.lua  (personal patch, see WowAddons/patches/EllesmereUICooldownManager)
 +--
@@ -52,6 +52,9 @@ index 0000000..dc13dfd
 +local selfCalling = false
 +
 +local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
++-- Problems only; successful swaps stay silent unless /cdmswap quiet is toggled off.
++local function Warn(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "|cffff9933" .. msg .. "|r") end
++local warnedUnbound = {}         -- "no layout set" shown once per spec group per session
 +
 +local function CDM() return ns end
 +
@@ -211,7 +214,7 @@ index 0000000..dc13dfd
 +local function DoRepopulate(reason)
 +    local ns = CDM()
 +    if not ns or not ns.RepopulateFromBlizzard then
-+        Print("RepopulateFromBlizzard not found; nothing done.")
++        Warn("Ellesmere's RepopulateFromBlizzard is missing (addon updated?). Bars were not refreshed.")
 +        return
 +    end
 +    if InCombatLockdown() then
@@ -226,7 +229,7 @@ index 0000000..dc13dfd
 +    if ok then
 +        if db.verbose then Print("CDM repopulated (" .. tostring(reason) .. ").") end
 +    else
-+        Print("repopulate failed: " .. tostring(err))
++        Warn("repopulate failed: " .. tostring(err) .. ". Use Repopulate from Blizzard CDM by hand.")
 +    end
 +    lastSig = Signature()
 +    lastSnap = Snapshot(VIEWERS)
@@ -277,10 +280,16 @@ index 0000000..dc13dfd
 +            local switched = ActivateLayout(target)
 +            Log(switched and "layout-switched" or "layout-kept",
 +                { group = group, target = target, targetName = LayoutName(target) })
-+            if switched then reason = "spec " .. group .. " -> layout '" .. LayoutName(target) .. "'" end
-+        elseif group and db.verbose then
-+            Print("no CDM layout remembered for spec group " .. group ..
-+                ". Pick the right one in Blizzard's Cooldown Manager and I'll remember it (or /cdmswap bind).")
++            if switched then
++                reason = "spec " .. group .. " -> layout '" .. LayoutName(target) .. "'"
++            elseif ActiveLayoutID() ~= target then
++                Warn("couldn't switch to CDM layout '" .. LayoutName(target) .. "' for spec " .. group ..
++                    ". Pick it in Blizzard's Cooldown Manager (it may have been deleted or renamed).")
++            end
++        elseif group and not warnedUnbound[group] then
++            warnedUnbound[group] = true
++            Warn("no CDM layout set for spec " .. group .. " (" .. (group == 1 and "primary" or "secondary") ..
++                "). Pick it in Blizzard's Cooldown Manager, or type /cdmswap bind.")
 +        end
 +        swapBusyUntil = GetTime() + 6
 +        RepopulateWhenSettled(reason)
@@ -308,8 +317,10 @@ index 0000000..dc13dfd
 +    end
 +    map[group] = id
 +    Log("layout-learned", { group = group, target = id, targetName = LayoutName(id), source = source })
-+    Print("spec group " .. group .. " (" .. (group == 1 and "primary" or "secondary") ..
-+        ") now uses CDM layout '" .. LayoutName(id) .. "'.")
++    if force or db.verbose then
++        Print("spec group " .. group .. " (" .. (group == 1 and "primary" or "secondary") ..
++            ") now uses CDM layout '" .. LayoutName(id) .. "'.")
++    end
 +    if not force then RepopulateWhenSettled("layout changed to '" .. LayoutName(id) .. "'") end
 +end
 +
@@ -358,7 +369,8 @@ index 0000000..dc13dfd
 +        db = CDMSpecSwapFixDB
 +        if db.auto == nil then db.auto = true end
 +        if db.logging == nil then db.logging = true end
-+        if db.verbose == nil then db.verbose = true end
++        -- Default: warnings only. The one-time flag also quiets setups saved by older builds.
++        if not db.quietDefault then db.verbose = false; db.quietDefault = true end
 +        db.minDiff = db.minDiff or 4
 +        db.log = db.log or {}
 +        db.lastSig = db.lastSig or {}
@@ -389,6 +401,10 @@ index 0000000..dc13dfd
 +                local group = SpecGroup()
 +                local target = db.auto and group and GroupMap()[group]
 +                local switched = target ~= nil and target ~= false and ActivateLayout(target)
++                if target and not switched and ActiveLayoutID() ~= target then
++                    Warn("couldn't switch to CDM layout '" .. LayoutName(target) .. "' for spec " .. group ..
++                        ". Pick it in Blizzard's Cooldown Manager (it may have been deleted or renamed).")
++                end
 +                lastSig, lastSnap = sig, Snapshot(VIEWERS)
 +                Log("login-state", { saved = saved, target = target or nil, switched = switched or nil })
 +                if db.auto and (switched or (saved and saved ~= sig and not sig:find("^%-:%-$"))) then
@@ -454,7 +470,7 @@ index 0000000..dc13dfd
 +        Print("logging " .. (db.logging and "ON" or "OFF"))
 +    elseif cmd == "quiet" then
 +        db.verbose = not db.verbose
-+        Print("chat message on repopulate " .. (db.verbose and "ON" or "OFF"))
++        Print("success messages " .. (db.verbose and "ON" or "OFF (warnings only)"))
 +    elseif cmd == "clear" then
 +        wipe(db.log)
 +        Print("log cleared")

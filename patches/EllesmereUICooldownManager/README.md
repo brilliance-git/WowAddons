@@ -17,6 +17,7 @@ WoW Forever gives each class one spec, so a warrior is spec `71` as Prot and as 
 - **Switches the layout:** it remembers one Blizzard CDM layout per talent group and picks it up when you choose a layout from Blizzard's Cooldown Manager dropdown (or type `/cdmswap bind`). On a swap it switches to that layout with the layout manager's `SetActiveLayoutByID`, then saves it with `SaveLayouts`.
 - **Repopulates:** it waits until Blizzard's viewers stop changing, then calls Ellesmere's own `ns.RepopulateFromBlizzard()`, the same code the options button runs. In combat it waits until combat ends.
 - **At login:** it makes sure the right layout is active and repopulates if anything changed since the last session.
+- **Chat:** silent when a swap works. It prints an orange warning only when something goes wrong: a layout it can't switch to, no layout set yet for a spec (once per session), or a failed repopulate. `/cdmswap quiet` turns success messages back on.
 - **Retail:** it does nothing. It only runs when `EllesmereUI.IS_FOREVER` is true.
 - **Log:** it records swap events to `CDMSpecSwapFixDB.log`. The log is written to `WTF\Account\<account>\SavedVariables\EllesmereUICooldownManager.lua` on `/reload` or logout. Turn it off with `/cdmswap log`.
 
@@ -38,6 +39,6 @@ git -c core.autocrlf=false apply <WowAddons>\patches\EllesmereUICooldownManager\
 
 Ignore the "trailing whitespace" warnings: they come from the Windows line endings, which match Ellesmere's own files.
 
-Then start WoW and swap spec. Chat should show `CDMSpecSwap: CDM repopulated (...)`. Your layout pairing survives updates because it's saved data, not addon code.
+Then start WoW and swap spec. The bars should change with no chat message; an orange `CDMSpecSwap:` line means something went wrong. Your layout pairing survives updates because it's saved data, not addon code.
 
 If `--check` fails, the update most likely changed the `.toc`. Copy `EUI_CDM_ForeverSpecSwap.lua` out of the patch, which adds it whole, then redo the two `.toc` edits by hand. If Ellesmere has since renamed `ns.RepopulateFromBlizzard` or no longer exposes `ns` to the addon's own files, update the calls in the new file to match. After that, regenerate the patch against the new version and commit it.
