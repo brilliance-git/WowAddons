@@ -5,6 +5,7 @@
 .EXAMPLE
   .\scripts\deploy.ps1                 # every addon in the repo
   .\scripts\deploy.ps1 LFGRivals       # just one
+  .\scripts\deploy.ps1 LFGRivals BisTracker   # several
   .\scripts\deploy.ps1 LFGRivals -Zip  # also write dist\LFGRivals.zip
 
 .NOTES
@@ -14,7 +15,10 @@
   own folder is touched; saved settings live in WTF\ and are never affected.
   New files (e.g. a .tga icon) need a full game restart, not just /reload.
 #>
+[CmdletBinding(PositionalBinding = $false)]
 param(
+  # Addon names, comma- or space-separated: deploy.ps1 LFGRivals BisTracker
+  [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
   [string[]]$Addon,
   [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
   [switch]$Zip
@@ -32,6 +36,8 @@ if ($Addon) {
   }
 }
 if (-not (Test-Path $AddOnsPath)) { throw "AddOns folder not found: $AddOnsPath (pass -AddOnsPath)" }
+# Absolute path: the stale-file cleanup below compares full paths, and a relative one would match nothing.
+$AddOnsPath = (Resolve-Path $AddOnsPath).ProviderPath
 
 foreach ($a in $all) {
   $dst = Join-Path $AddOnsPath $a.Name
