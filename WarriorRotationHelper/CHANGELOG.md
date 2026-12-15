@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.1.1
+- Listed under a **Custom** category in the in-game AddOns list.
+- Icon in the in-game AddOns list (gold sword in a rotation arrow, on red).
+
 ## 1.1
 - Glows the Overpower icon on the EllesmereUI Cooldown Manager while the Overpower window is open, in any stance (merged in from the separate OverpowerDodgeGlow addon). `/wrh glow` toggles it, `/wrh glow test` previews it.
 - The glow works without the Fury spec check and with the rotation icon turned off; it stays off if EllesmereUI isn't loaded.

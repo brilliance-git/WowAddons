@@ -2,7 +2,8 @@
 ## Title: Simple Invite
 ## Notes: Auto-invites anyone who whispers you the keyword (default "inv"). /si to toggle.
 ## Author: brilliance-git
-## Version: 1.0.0
+## Version: 1.0.1
+## Category: Custom
 ## IconTexture: Interface\Icons\INV_Letter_15
 ## SavedVariables: SimpleInviteDB
 ## X-Website: https://github.com/brilliance-git/WowAddons

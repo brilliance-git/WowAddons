@@ -1,5 +1,8 @@
 # CarrotSwap changelog
 
+## 1.2.1
+- Listed under a **Custom** category in the in-game AddOns list.
+
 ## 1.2
 - Mount state is also checked twice a second, so dismounts the events miss still swap the trinket back.
 - Icon in the in-game AddOns list.

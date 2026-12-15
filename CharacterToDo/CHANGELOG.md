@@ -1,5 +1,8 @@
 # Character To-Do changelog
 
+## 1.2.1
+- Listed under a **Custom** category in the in-game AddOns list.
+
 ## 1.2.0
 - Error log: handler errors are caught, de-duplicated with counts and saved to `CharacterToDoErrors` instead of popping the Lua error window. One chat warning per session. `/todo errors` shows a copyable log; `/todo errors clear` empties it. An `OnUpdate` that errors turns itself off.
 

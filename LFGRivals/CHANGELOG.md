@@ -1,5 +1,8 @@
 # LFG Rivals changelog
 
+## 0.6.6
+- Listed under a **Custom** category in the in-game AddOns list.
+
 ## 0.6.5
 - Groups with 0-1 tanks sort to the top of the Groups tab; groups with 2+ tanks go below them.
 - Only one open slot for your role pulses per group, not every one.
