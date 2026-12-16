@@ -510,6 +510,32 @@ local function NextAction()
     return nil
 end
 
+-- When nothing can be pressed right now: the spell you're waiting on, so the
+-- icon always shows something in combat. Picks the main spell (Bloodthirst /
+-- Whirlwind, or Execute in execute phase) that is ready soonest.
+-- Returns spellName, reason.
+local function NextWaiting()
+    local execute = TargetHealthPct() < EXECUTE_PCT
+    local candidates = execute and { S.Execute, S.Whirlwind, S.Bloodthirst }
+        or { S.Bloodthirst, S.Whirlwind }
+    local rage = Rage()
+    local best, bestWait
+    for _, name in ipairs(candidates) do
+        if Known(name) then
+            local wait = CooldownLeft(name)
+            if not best or wait < bestWait then best, bestWait = name, wait end
+        end
+    end
+    if not best then return nil end
+    if bestWait > READY_SLACK then
+        if bestWait == math.huge then return best, "cooldown" end
+        return best, string.format("%.1fs", bestWait)
+    end
+    local short = RageCost(best) - rage
+    if short > 0 then return best, "need " .. short .. " rage" end
+    return best, "waiting"
+end
+
 -- UI -------------------------------------------------------------------------
 
 local function Print(...) print("|cffc79c6eWarrior Rotation Helper:|r", ...) end
@@ -596,6 +622,7 @@ end)
 local function ShowMoveMode()
     icon:SetTexture(Texture(S.Bloodthirst))
     icon:SetDesaturated(false)
+    icon:SetVertexColor(1, 1, 1)
     label:SetText("")
     reason:SetText("")
     frame:Show()
@@ -657,20 +684,34 @@ local function Update()
         spell, why = nil, nil
     end
 
+    -- Nothing to press right now: show what you're waiting on, greyed out.
+    local waiting = false
+    if not spell and HasHostileTarget() then
+        local ok2, wSpell, wWhy = pcall(NextWaiting)
+        if not ok2 then
+            Log("ERROR", "waiting: %s", tostring(wSpell))
+        elseif wSpell then
+            spell, why, waiting = wSpell, wWhy, true
+        end
+    end
+
     if spell then
         icon:SetTexture(Texture(spell))
-        icon:SetDesaturated(false)
+        icon:SetDesaturated(waiting)
+        icon:SetVertexColor(waiting and 0.6 or 1, waiting and 0.6 or 1, waiting and 0.6 or 1)
         label:SetText(spell)
+        label:SetTextColor(waiting and 0.6 or 1, waiting and 0.6 or 0.82, waiting and 0.6 or 0)
         reason:SetText(why or "")
         frame:Show()
     else
         frame:Hide()
     end
-    if spell ~= lastShown then
-        Dbg("-> %s %s (rage %d, target %.0f%%, stance %d)", tostring(spell), why or "",
+    local key = tostring(spell) .. (waiting and " (waiting)" or "")
+    if key ~= lastShown then
+        Dbg("-> %s %s (rage %d, target %.0f%%, stance %d)", key, why or "",
             Rage(), TargetHealthPct(), Stance())
     end
-    lastShown = spell
+    lastShown = key
 end
 
 local ticker = CreateFrame("Frame")

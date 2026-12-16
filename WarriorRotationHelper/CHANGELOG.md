@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.3
+- The icon always shows something in combat with a target. When nothing can be pressed it shows the spell you are waiting on (Bloodthirst or Whirlwind, or Execute in execute phase), greyed out, with the time left or the rage you still need.
+
 ## 1.2
 - Fixed: the addon failed to load (no `/wrh`) because it registered `LEARNED_SPELL_IN_TAB`, which this client doesn't have. Every event is now registered safely; a missing one is only logged.
 - Spec check by known spells: Bloodthirst = Fury (on), Shield Slam = Prot (quiet). `GetTalentTabInfo` doesn't exist on this client, so talent points always read 0/0/0. `/wrh spec` now cycles the current spec group between automatic, always on and always off; `/wrh prot` is gone.
