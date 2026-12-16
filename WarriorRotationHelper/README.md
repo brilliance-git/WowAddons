@@ -31,9 +31,9 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Execute (under 20%) > Slam > Sunder to 5 (off by default) > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Execute (under 20%) > Slam > Sunder to 5 (off by default) > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
 
-- Thunder Clap and Demoralizing Shout count as up for 28s after you cast them on that target (debuffs are hidden in combat). Another warrior's casts during combat aren't seen. `/wrh debuffs` turns them off.
+- Thunder Clap and Demoralizing Shout count as up for 28s after you cast them on that target (debuffs are hidden in combat). Another warrior's casts during combat aren't seen. They are off by default (watch them on your CDM); `/wrh debuffs` turns them on.
 - The pre-pull Battle Shout and Reckless Swings only show out of combat with `/wrh ooc` on.
 - With rage hidden in combat, Spearing Strike is assumed to be under 85 rage, and Heroic Strike at 50 isn't suggested.
 - `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold while you're Arms.
@@ -64,7 +64,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
 - `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 50)
-- `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off
+- `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off (off by default)
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat
 - `/wrh minimap`: show / hide the minimap button

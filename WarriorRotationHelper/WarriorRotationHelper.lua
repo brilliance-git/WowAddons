@@ -16,7 +16,7 @@
 -- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
 --   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
 --   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
---   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+--   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
 --
 -- Death Wish and potions are left to you. The helper only reacts to an active
 -- Death Wish buff (for Recklessness timing).
@@ -40,7 +40,7 @@
 -- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
 -- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
 -- /wrh hs <n>     Heroic Strike rage threshold for this spec (Fury 60, Arms 50)
--- /wrh debuffs    Arms: toggle Thunder Clap / Demoralizing Shout upkeep
+-- /wrh debuffs    Arms: toggle Thunder Clap / Demoralizing Shout upkeep (off by default)
 -- /wrh ooc        toggle showing the icon out of combat
 -- /wrh minimap    show/hide the minimap button
 -- /wrh probe      log which game values are readable right now (use in combat)
@@ -616,7 +616,7 @@ end
 -- Arms (Battle Stance, no swapping):
 --   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
 --   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
---   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+--   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
 local function ArmsNextAction()
     local pct     = TargetHealthPct()
     local execute = IsExecutePhase()
@@ -1313,7 +1313,9 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
         db.armsHsRage = db.armsHsRage or 50
-        if db.armsDebuffs == nil then db.armsDebuffs = true end   -- Arms: Thunder Clap / Demo Shout
+        -- Arms: Thunder Clap / Demo Shout are off by default (1.6.1, watched on the CDM);
+        -- switch a saved "on" off once. /wrh debuffs turns them back on.
+        if not db.armsDebuffsDefaultOff then db.armsDebuffs = false; db.armsDebuffsDefaultOff = true end
         if db.rendWeave == nil then db.rendWeave = true end
         db.opDelay = db.opDelay or 3                -- hold Overpower this long once usable in Battle Stance
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
