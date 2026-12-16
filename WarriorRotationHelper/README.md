@@ -1,6 +1,6 @@
 # Warrior Rotation Helper
 
-Shows one icon with the next **Fury warrior** ability to press, and glows the **Overpower** icon on your EllesmereUI Cooldown Manager when Overpower is up, in any stance.
+Shows one icon with the next **Fury or Arms warrior** ability to press, and glows the **Overpower** icon on your EllesmereUI Cooldown Manager when Overpower is up, in any stance.
 
 ## Install
 
@@ -20,11 +20,23 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 **Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage, after Heroic Strike. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
 
-It only shows for Fury: you know Bloodthirst and not Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
+It only shows for Fury (you know Bloodthirst) or Arms (you know Mortal Strike), not when you know Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
 The icon shows in combat with a hostile target: bright when you can press the spell, greyed out, with no text, when it is the next one you are waiting on. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
 
 This client makes some values "secret" during combat (cooldowns, sometimes auras and health). The addon skips anything it can't read instead of erroring, and logs it once. `/wrh probe` in combat records which values are readable.
+
+
+## Arms
+
+When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
+
+Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Execute (under 20%) > Slam > Sunder to 5 (off by default) > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+
+- Thunder Clap and Demoralizing Shout count as up for 28s after you cast them on that target (debuffs are hidden in combat). Another warrior's casts during combat aren't seen. `/wrh debuffs` turns them off.
+- The pre-pull Battle Shout and Reckless Swings only show out of combat with `/wrh ooc` on.
+- With rage hidden in combat, Spearing Strike is assumed to be under 85 rage, and Heroic Strike at 50 isn't suggested.
+- `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold while you're Arms.
 
 ## Overpower glow
 
@@ -51,7 +63,8 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
-- `/wrh hs <n>`: Heroic Strike rage threshold (default 60)
+- `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 50)
+- `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat
 - `/wrh minimap`: show / hide the minimap button

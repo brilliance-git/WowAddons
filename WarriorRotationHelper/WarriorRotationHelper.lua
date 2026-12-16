@@ -13,6 +13,11 @@
 --   above 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute >
 --   Berserker Rage (when you can't Execute)
 --
+-- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
+--   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
+--   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
+--   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+--
 -- Death Wish and potions are left to you. The helper only reacts to an active
 -- Death Wish buff (for Recklessness timing).
 --
@@ -34,7 +39,8 @@
 -- /wrh rend       toggle the Rend weave
 -- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
 -- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
--- /wrh hs <n>     Heroic Strike rage threshold (default 60)
+-- /wrh hs <n>     Heroic Strike rage threshold for this spec (Fury 60, Arms 50)
+-- /wrh debuffs    Arms: toggle Thunder Clap / Demoralizing Shout upkeep
 -- /wrh ooc        toggle showing the icon out of combat
 -- /wrh minimap    show/hide the minimap button
 -- /wrh probe      log which game values are readable right now (use in combat)
@@ -75,10 +81,16 @@ local S = {
     BerserkerStance= "Berserker Stance",
     WindfuryTotem  = "Windfury Totem",
     ShieldSlam     = "Shield Slam",
+    MortalStrike   = "Mortal Strike",
+    SpearingStrike = "Spearing Strike",
+    Slam           = "Slam",
+    ThunderClap    = "Thunder Clap",
+    DemoShout      = "Demoralizing Shout",
 }
 
 local db
 local debug = false
+local specMode = "fury"   -- "fury" or "arms", set by the spec check
 
 -- Logging ----------------------------------------------------------------
 -- Entries are kept in WarriorRotationHelperDB.log (saved on logout/reload) at
@@ -248,7 +260,8 @@ end
 -- Do you have at least n rage? true / false, or nil when it can't be told.
 -- With rage hidden, uses the cheapest known spell costing n or more: if the
 -- game says it's affordable, you have at least its cost.
-local RAGE_PROBES = { S.Hamstring, S.Sunder, S.HeroicStrike, S.Whirlwind, S.Bloodthirst }
+local RAGE_PROBES = { S.Hamstring, S.Sunder, S.HeroicStrike, S.Whirlwind, S.Bloodthirst,
+                      S.MortalStrike, S.SpearingStrike, S.Slam, S.ThunderClap }
 local function RageAtLeast(n)
     local rage = Rage()
     if rage then return rage >= n end
@@ -333,7 +346,7 @@ local dodgeAt = 0   -- GetTime() of the last dodge we believe was yours
 local ATTACKS = {}
 for _, name in ipairs({ S.Bloodthirst, S.Whirlwind, S.HeroicStrike, S.Hamstring, S.Sunder,
                         S.Execute, S.Rend, S.Overpower, S.RecklessSwings, "Cleave",
-                        "Mortal Strike", "Slam", "Pummel" }) do
+                        S.MortalStrike, S.Slam, S.SpearingStrike, S.ThunderClap, "Pummel" }) do
     ATTACKS[name] = true
 end
 
@@ -567,7 +580,112 @@ local function SunderStacks()
     return math.max(counted, AuraStacks(FindAura("target", S.Sunder, "HARMFUL")))
 end
 
-local function NextAction()
+-- Thunder Clap / Demoralizing Shout on the target, like Rend: your own casts
+-- count as up for their duration on that target (debuffs are hidden in combat),
+-- and a readable aura (yours or anyone's) also counts.
+local DEBUFF_DURATION = { [S.ThunderClap] = 30, [S.DemoShout] = 30 }   -- top ranks at 60
+local debuffCast = {}   -- name -> { at = GetTime(), guid = target GUID }
+
+local function NoteDebuffCast(name)
+    debuffCast[name] = { at = GetTime(), guid = TargetGUID() }
+    Dbg("%s cast - counted as up for %ds", name, DEBUFF_DURATION[name] - 2)
+end
+
+local function DebuffMissing(name)
+    if not Known(name) then return false end
+    local c = debuffCast[name]
+    if c and GetTime() - c.at < DEBUFF_DURATION[name] - 2
+        and (c.guid == nil or c.guid == TargetGUID()) then
+        return false
+    end
+    local a = FindAura("target", name, "HARMFUL")
+    if a then return AuraLeft(a) < 2 end
+    return true
+end
+
+-- Battle Shout step, shared by both specs. Returns spell, reason or nil.
+local function ShoutStep(pct, execute)
+    local shoutLeft = ShoutLeft()
+    local nearExecute = pct and not execute and pct < EXECUTE_PCT + 10
+    local refreshAt = nearExecute and SHOUT_PRE_EXEC or SHOUT_REFRESH
+    if Known(S.BattleShout) and shoutLeft <= refreshAt and Ready(S.BattleShout) then
+        return S.BattleShout, shoutLeft > 0 and "refresh" or "missing"
+    end
+end
+
+-- Arms (Battle Stance, no swapping):
+--   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
+--   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
+--   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout
+local function ArmsNextAction()
+    local pct     = TargetHealthPct()
+    local execute = IsExecutePhase()
+    local inCombat = UnitAffectingCombat("player")
+
+    -- 1. Battle Shout (before and during combat)
+    local spell, why = ShoutStep(pct, execute)
+    if spell then return spell, why end
+
+    if not HasHostileTarget() then return nil end
+
+    -- 2. Reckless Swings just before engaging (shown out of combat with /wrh ooc)
+    if not inCombat then
+        if Ready(S.RecklessSwings) then return S.RecklessSwings, "pre-pull" end
+        return nil
+    end
+
+    -- Arms lives in Battle Stance (Overpower, Thunder Clap, Rend).
+    if Stance() ~= BATTLE and Known(S.BattleStance) then
+        return S.BattleStance, "Arms: Battle Stance"
+    end
+
+    -- 3. Maintain Rend
+    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
+
+    -- 4. Spearing Strike below 85 rage (with rage hidden, assume below)
+    if RageAtLeast(85) ~= true and Ready(S.SpearingStrike) then
+        return S.SpearingStrike, "under 85 rage"
+    end
+
+    -- 5. Mortal Strike
+    if Ready(S.MortalStrike) then return S.MortalStrike end
+
+    -- 6. Overpower whenever it's available
+    if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "dodge" end
+
+    -- 7. Execute below 20%
+    if execute and Ready(S.Execute) then return S.Execute end
+
+    -- 8. Slam
+    if Ready(S.Slam) then return S.Slam end
+
+    -- 9. Sunder Armor to 5 (off by default, /wrh sunder)
+    if db.sunder and Known(S.Sunder) then
+        local stacks = SunderStacks()
+        if stacks < 5 and Ready(S.Sunder) then return S.Sunder, stacks .. "/5" end
+    end
+
+    -- 10. Heroic Strike above the threshold (needs real rage numbers)
+    if RageAtLeast(db.armsHsRage) and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
+        return S.HeroicStrike, "rage " .. db.armsHsRage .. "+"
+    end
+
+    -- 11. Reckless Swings
+    if Ready(S.RecklessSwings) then return S.RecklessSwings end
+
+    -- 12. Maintain Thunder Clap & Demoralizing Shout (/wrh debuffs)
+    if db.armsDebuffs then
+        if DebuffMissing(S.ThunderClap) and Ready(S.ThunderClap) then
+            return S.ThunderClap, "maintain"
+        end
+        if DebuffMissing(S.DemoShout) and Ready(S.DemoShout) then
+            return S.DemoShout, "maintain"
+        end
+    end
+    return nil
+end
+
+local function FuryNextAction()
     local stance  = Stance()
     local pct     = TargetHealthPct()          -- nil in combat (hidden)
     local execute = IsExecutePhase()
@@ -577,12 +695,8 @@ local function NextAction()
     local over30  = RageAtLeast(30)
 
     -- 1. Battle Shout
-    local shoutLeft = ShoutLeft()
-    local nearExecute = pct and not execute and pct < EXECUTE_PCT + 10
-    local refreshAt = nearExecute and SHOUT_PRE_EXEC or SHOUT_REFRESH
-    if Known(S.BattleShout) and shoutLeft <= refreshAt and Ready(S.BattleShout) then
-        return S.BattleShout, shoutLeft > 0 and "refresh" or "missing"
-    end
+    local shoutSpell, shoutWhy = ShoutStep(pct, execute)
+    if shoutSpell then return shoutSpell, shoutWhy end
 
     if not HasHostileTarget() then return nil end
 
@@ -710,9 +824,19 @@ end
 -- icon always shows something in combat. Picks the main spell (Bloodthirst /
 -- Whirlwind, or Execute in execute phase) that is ready soonest.
 -- Returns spellName, reason.
+local function NextAction()
+    if specMode == "arms" then return ArmsNextAction() end
+    return FuryNextAction()
+end
+
 local function NextWaiting()
-    local candidates = IsExecutePhase() and { S.Execute, S.Whirlwind, S.Bloodthirst }
-        or { S.Bloodthirst, S.Whirlwind }
+    local candidates
+    if specMode == "arms" then
+        candidates = IsExecutePhase() and { S.Execute, S.MortalStrike } or { S.MortalStrike, S.SpearingStrike }
+    else
+        candidates = IsExecutePhase() and { S.Execute, S.Whirlwind, S.Bloodthirst }
+            or { S.Bloodthirst, S.Whirlwind }
+    end
     local best, bestWait
     for _, name in ipairs(candidates) do
         if Known(name) then
@@ -833,7 +957,7 @@ frame:SetScript("OnMouseWheel", function(_, delta)
 end)
 
 local function ShowMoveMode()
-    icon:SetTexture(Texture(S.Bloodthirst))
+    icon:SetTexture(Texture(specMode == "arms" and S.MortalStrike or S.Bloodthirst))
     icon:SetDesaturated(false)
     icon:SetVertexColor(1, 1, 1)
     border:SetColorTexture(0, 0, 0, 1)
@@ -870,11 +994,16 @@ local function CheckSpec()
         specOK, specText = false, "forced off (spec group " .. group .. ")"
     elseif Known(S.ShieldSlam) then
         specOK, specText = false, "Prot (spec group " .. group .. ")"
+    elseif Known(S.MortalStrike) then
+        specOK, specText = true, "Arms (spec group " .. group .. ")"
     elseif Known(S.Bloodthirst) then
         specOK, specText = true, "Fury (spec group " .. group .. ")"
     else
-        specOK, specText = false, "no Bloodthirst (spec group " .. group .. ")"
+        specOK, specText = false, "no Bloodthirst or Mortal Strike (spec group " .. group .. ")"
     end
+    -- Which priority list to use (a forced-on group picks by spells too).
+    specMode = (Known(S.MortalStrike) and not Known(S.Bloodthirst)) and "arms" or "fury"
+    if specMode == "arms" and override == "on" then specText = specText .. ", Arms" end
     if specText ~= wasText then
         Log("INFO", "spec check: %s", specText)
         if wasOK ~= specOK and db.enabled and wasText ~= "not checked yet" then
@@ -1183,6 +1312,8 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.verboseLog == nil then db.verboseLog = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
+        db.armsHsRage = db.armsHsRage or 50
+        if db.armsDebuffs == nil then db.armsDebuffs = true end   -- Arms: Thunder Clap / Demo Shout
         if db.rendWeave == nil then db.rendWeave = true end
         db.opDelay = db.opDelay or 3                -- hold Overpower this long once usable in Battle Stance
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
@@ -1247,6 +1378,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
             shoutExpires = GetTime() + SHOUT_DURATION
             C_Timer.After(0.2, NoteShoutAura)   -- use the real duration if readable
         end
+        if name and DEBUFF_DURATION[name] then NoteDebuffCast(name) end
         if name == S.Rend then
             rendCastAt, rendCastGUID = GetTime(), TargetGUID()
             Dbg("Rend cast - counted as up for %ds", REND_DURATION - 2)
@@ -1280,7 +1412,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         local nextMode = (cur == nil and "on") or (cur == "on" and "off") or nil
         db.specGroups[group] = nextMode
         Print("spec group " .. group .. ":", nextMode and ("always " .. nextMode)
-            or "auto (Bloodthirst = on, Shield Slam = off)")
+            or "auto (Bloodthirst / Mortal Strike = on, Shield Slam = off)")
         QueueSpecCheck()
     elseif cmd == "sunder" then
         db.sunder = not db.sunder
@@ -1300,8 +1432,16 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         Print("Hamstring spam:", db.hamstring == "always" and "always" or db.hamstring == "wf"
             and "only with Windfury Totem" or "off", "| min rage", db.hamstringRage)
     elseif cmd == "hs" and tonumber(arg) then
-        db.hsRage = tonumber(arg)
-        Print("Heroic Strike at", db.hsRage, "rage")
+        if specMode == "arms" then
+            db.armsHsRage = tonumber(arg)
+            Print("Arms: Heroic Strike at", db.armsHsRage, "rage")
+        else
+            db.hsRage = tonumber(arg)
+            Print("Fury: Heroic Strike at", db.hsRage, "rage")
+        end
+    elseif cmd == "debuffs" then
+        db.armsDebuffs = not db.armsDebuffs
+        Print("Arms: Thunder Clap / Demoralizing Shout", db.armsDebuffs and "on" or "off")
     elseif cmd == "scale" and tonumber(arg) then
         db.scale = tonumber(arg)
         ApplyLayout()
@@ -1360,7 +1500,9 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh rend       Rend weave:", db.rendWeave and "on" or "off")
         print("  /wrh opdelay <n>  hold Overpower once usable in Battle Stance:", db.opDelay, "s (0 = off)")
         print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
-        print("  /wrh hs <n>     Heroic Strike rage threshold:", db.hsRage)
+        print("  /wrh hs <n>     Heroic Strike rage threshold (this spec):",
+            specMode == "arms" and db.armsHsRage or db.hsRage)
+        print("  /wrh debuffs    Arms: Thunder Clap / Demoralizing Shout:", db.armsDebuffs and "on" or "off")
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
         print("  /wrh minimap    show/hide the minimap button")
         print("  /wrh probe      log which values the game lets the addon read (use in combat)")

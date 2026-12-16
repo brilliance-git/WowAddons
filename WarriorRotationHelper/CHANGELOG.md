@@ -1,5 +1,10 @@
 # Warrior Rotation Helper changelog
 
+## 1.6
+- Arms support: with Mortal Strike known (and not Bloodthirst) the icon follows the Arms list in Battle Stance: Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage) > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on) > Heroic Strike (50+) > Reckless Swings > Thunder Clap / Demoralizing Shout.
+- Thunder Clap and Demoralizing Shout are tracked from your own casts (28s per target). `/wrh debuffs` toggles them.
+- `/wrh hs` sets the threshold for the spec you are in (Fury 60, Arms 50).
+
 ## 1.5.3
 - Sunder Armor is skipped by default (a saved "on" is switched off once). `/wrh sunder` turns it back on.
 
