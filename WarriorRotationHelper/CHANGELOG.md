@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.5.1
+- Fixed: Battle Shout was suggested in combat while it was already up (yours or another warrior's). Buffs are hidden from addons in combat, so it looked missing. The shout's expiry is now remembered whenever it's readable (out of combat) and when you cast it (2 minutes).
+
 ## 1.5
 - Far fewer stance swaps. Your rage and the target's health are hidden from addons in combat, so rage read as 0: the rage dump never happened and every dodge went straight to "Battle Stance", and the Rend weave's low-rage check always passed. Rage is now judged from which spells the game says you can afford (Bloodthirst affordable = 30+ rage), and execute phase from whether Execute is usable.
 - Overpower swap only in a gap: Bloodthirst and Whirlwind both 1.5s+ away and 2.5s+ of the window left. The rage dump before it is Heroic Strike (or Execute), not Bloodthirst/Whirlwind.
