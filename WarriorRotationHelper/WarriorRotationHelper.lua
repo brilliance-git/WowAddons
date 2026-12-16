@@ -30,7 +30,7 @@
 -- /wrh toggle     rotation icon on/off
 -- /wrh spec       this spec group: auto -> always on -> always off
 -- /wrh glow       toggle the CDM Overpower glow (/wrh glow test to preview)
--- /wrh sunder     toggle Sunder Armor suggestions
+-- /wrh sunder     toggle Sunder Armor suggestions (off by default)
 -- /wrh rend       toggle the Rend weave
 -- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
 -- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
@@ -1175,7 +1175,10 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         WarriorRotationHelperDB = WarriorRotationHelperDB or {}
         db = WarriorRotationHelperDB
         if db.enabled == nil then db.enabled = (class == "WARRIOR") end
-        if db.sunder == nil then db.sunder = true end
+        -- Sunder Armor suggestions are off by default (1.5.3); switch an
+        -- older saved "on" off once. /wrh sunder turns them back on.
+        if not db.sunderDefaultOff then db.sunder = false; db.sunderDefaultOff = true end
+        if db.sunder == nil then db.sunder = false end
         if db.showOOC == nil then db.showOOC = false end
         if db.verboseLog == nil then db.verboseLog = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
