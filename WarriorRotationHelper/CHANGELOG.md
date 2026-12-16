@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.7
+- The icon shows the key that presses the suggested spell (top right, like an action button), read from your action bars and key bindings. Works with Blizzard bars and EllesmereUI Action Bars, including spells in macros. The small "then" icon shows its key too. A spell only on another stance's bar page shows the key it will have in that stance.
+- Arms: no name or reason under the icon, just the icon and its key.
+
 ## 1.6.1
 - Arms: Thunder Clap and Demoralizing Shout are skipped by default (a saved "on" is switched off once). `/wrh debuffs` turns them back on.
 

@@ -849,6 +849,104 @@ local function NextWaiting()
     return best, "need rage"
 end
 
+-- Keybinds -----------------------------------------------------------------------
+-- Which key presses a spell, from your action bars and key bindings. Works with
+-- Blizzard's bars and EllesmereUI Action Bars (same slots, same binding
+-- commands). Spells in macros count too. Rebuilt when bars, bindings or
+-- stance change; a spell on another stance's main-bar page shows the key it
+-- will have once you're in that stance.
+
+-- Action slot ranges -> binding command prefix (slot - first + 1 = button number).
+local SLOT_BINDINGS = {
+    { 25,  36,  "MULTIACTIONBAR3BUTTON" },   -- right bar
+    { 37,  48,  "MULTIACTIONBAR4BUTTON" },   -- right bar 2
+    { 49,  60,  "MULTIACTIONBAR2BUTTON" },   -- bottom right
+    { 61,  72,  "MULTIACTIONBAR1BUTTON" },   -- bottom left
+    { 145, 156, "MULTIACTIONBAR5BUTTON" },
+    { 157, 168, "MULTIACTIONBAR6BUTTON" },
+    { 169, 180, "MULTIACTIONBAR7BUTTON" },
+    { 13,  24,  "EUI_BAR9_BUTTON" },          -- EllesmereUI Bar 9 (action page 2)
+    { 109, 120, "EUI_BAR10_BUTTON" },         -- EllesmereUI Bar 10
+}
+
+local function ShortKey(key)
+    if not key or key == "" then return nil end
+    local t = key
+    t = t:gsub("CTRL%-", "C"):gsub("ALT%-", "A"):gsub("SHIFT%-", "S"):gsub("META%-", "M")
+    t = t:gsub("MOUSEWHEELUP", "MwU"):gsub("MOUSEWHEELDOWN", "MwD"):gsub("CAPSLOCK", "Caps")
+    t = t:gsub("NUMPADDECIMAL", "N."):gsub("NUMPADPLUS", "N+"):gsub("NUMPADMINUS", "N-")
+    t = t:gsub("NUMPADMULTIPLY", "N*"):gsub("NUMPADDIVIDE", "N/"):gsub("NUMPAD", "N")
+    t = t:gsub("MIDDLEMOUSE", "M3"):gsub("BUTTON", "M")
+    return t
+end
+
+-- First slot of the main bar's page right now (stance pages: Battle 73,
+-- Defensive 85, Berserker 97).
+local function MainPageStart()
+    local offset = Safe(GetBonusBarOffset) or 0
+    if offset > 0 then return (5 + offset) * 12 + 1 end
+    local page = Safe(GetActionBarPage) or 1
+    return (page - 1) * 12 + 1
+end
+
+-- Binding command for a slot, and whether it's usable right now (false =
+-- another stance's page).
+local function SlotCommand(slot, mainStart)
+    if slot >= mainStart and slot < mainStart + 12 then
+        return "ACTIONBUTTON" .. (slot - mainStart + 1), true
+    end
+    for _, r in ipairs(SLOT_BINDINGS) do
+        if slot >= r[1] and slot <= r[2] then return r[3] .. (slot - r[1] + 1), true end
+    end
+    if slot >= 73 and slot <= 108 then   -- another stance's main-bar page
+        return "ACTIONBUTTON" .. ((slot - 73) % 12 + 1), false
+    end
+    if slot >= 1 and slot <= 12 then return "ACTIONBUTTON" .. slot, false end
+    return nil
+end
+
+local keyCache, keysDirty = {}, true
+
+local function SlotSpellName(slot)
+    local kind, id = Safe(GetActionInfo, slot)
+    if kind == "spell" and id then return Safe(C_Spell.GetSpellName, id) end
+    if kind == "macro" and id then
+        local sid = Safe(GetMacroSpell, id)
+        if sid then return Safe(C_Spell.GetSpellName, sid) end
+    end
+    return nil
+end
+
+local function RebuildKeys()
+    keysDirty = false
+    wipe(keyCache)
+    local mainStart = MainPageStart()
+    local best = {}   -- spell name -> rank (1 = usable now, 2 = other stance)
+    for slot = 1, 180 do
+        if Safe(HasAction, slot) then
+            local name = SlotSpellName(slot)
+            local cmd, now = SlotCommand(slot, mainStart)
+            if name and cmd then
+                local key = ShortKey(Safe(GetBindingKey, cmd))
+                local rank = now and 1 or 2
+                if key and (not best[name] or rank < best[name]) then
+                    keyCache[name], best[name] = key, rank
+                end
+            end
+        end
+    end
+    Dbg("keybinds rebuilt (main page from slot %d)", mainStart)
+end
+
+local function KeyFor(spell)
+    if not spell then return nil end
+    if keysDirty then
+        local ok, err = pcall(RebuildKeys)
+        if not ok then Log("ERROR", "keybinds: %s", tostring(err)) end
+    end
+    return keyCache[spell]
+end
+
 -- UI -------------------------------------------------------------------------
 
 local function Print(...) print("|cffc79c6eWarrior Rotation Helper:|r", ...) end
@@ -887,6 +985,12 @@ label:SetPoint("TOP", frame, "BOTTOM", 0, -4)
 local reason = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 reason:SetPoint("TOP", label, "BOTTOM", 0, -1)
 
+-- Keybind of the suggested spell, top-right of the icon like on an action button.
+local hotkey = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+hotkey:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -3)
+hotkey:SetFont(STANDARD_TEXT_FONT, 16, "OUTLINE")
+hotkey:SetTextColor(1, 1, 1)
+
 -- "Then" icon: the spell that comes right after (Battle Stance -> Overpower
 -- -> Rend -> Berserker Stance), small, to the right of the main icon.
 local thenFrame = CreateFrame("Frame", nil, frame)
@@ -902,6 +1006,10 @@ thenBorder:SetColorTexture(0, 0, 0, 1)
 local thenArrow = thenFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 thenArrow:SetPoint("RIGHT", thenFrame, "LEFT", -2, 0)
 thenArrow:SetText(">")
+local thenHotkey = thenFrame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+thenHotkey:SetPoint("TOPRIGHT", thenFrame, "TOPRIGHT", -1, -2)
+thenHotkey:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+thenHotkey:SetTextColor(1, 1, 1)
 thenFrame:Hide()
 
 -- Overpower alert: big countdown above the icon and a pulsing orange border
@@ -965,6 +1073,7 @@ local function ShowMoveMode()
     opBanner:Hide()
     label:SetText("")
     reason:SetText("")
+    hotkey:SetText("")
     frame:Show()
 end
 
@@ -1045,14 +1154,19 @@ local function Update()
         icon:SetTexture(Texture(spell))
         icon:SetDesaturated(waiting)
         icon:SetVertexColor(waiting and 0.6 or 1, waiting and 0.6 or 1, waiting and 0.6 or 1)
-        -- Waiting: just the grey icon, no text. Ready: full colour with the name.
-        label:SetText(waiting and "" or spell)
+        -- Waiting: just the grey icon, no text. Ready: full colour with the
+        -- name (Fury only; Arms shows the icon and keybind alone).
+        local words = not waiting and specMode ~= "arms"
+        label:SetText(words and spell or "")
         label:SetTextColor(1, 0.82, 0)
-        reason:SetText(waiting and "" or (why or ""))
+        reason:SetText(words and (why or "") or "")
+        hotkey:SetText(KeyFor(spell) or "")
+        hotkey:SetAlpha(waiting and 0.6 or 1)
         frame:Show()
 
         if thenSpell and not waiting then
             thenIcon:SetTexture(Texture(thenSpell))
+            thenHotkey:SetText(KeyFor(thenSpell) or "")
             thenFrame:Show()
         else
             thenFrame:Hide()
@@ -1285,6 +1399,11 @@ local SPEC_EVENTS = { PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED =
                       PLAYER_SPECIALIZATION_CHANGED = true,
                       LEARNED_SPELL_IN_SKILL_LINE = true }
 for e in pairs(SPEC_EVENTS) do SafeRegister(e) end
+-- Bar, binding, macro and stance changes: rebuild the keybind lookup.
+local KEY_EVENTS = { ACTIONBAR_SLOT_CHANGED = true, UPDATE_BINDINGS = true,
+                     UPDATE_BONUS_ACTIONBAR = true, ACTIONBAR_PAGE_CHANGED = true,
+                     UPDATE_SHAPESHIFT_FORM = true, UPDATE_MACROS = true }
+for e in pairs(KEY_EVENTS) do SafeRegister(e) end
 
 local specTimer
 local function QueueSpecCheck()
@@ -1353,7 +1472,10 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
                 end
             end)
         end
+    elseif KEY_EVENTS[event] then
+        keysDirty = true
     elseif SPEC_EVENTS[event] then
+        keysDirty = true
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
         dodgeAt = 0
@@ -1487,8 +1609,10 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         if debug then
             for _, name in pairs(S) do
                 local found = Known(name)
-                print("  ", name, found and "|cff00ff00known|r" or "|cffff5555not found|r")
-                Log("INFO", "spell %s: %s", name, found and "known" or "not found")
+                local key = found and KeyFor(name)
+                print("  ", name, found and "|cff00ff00known|r" or "|cffff5555not found|r",
+                    found and ("key: " .. (key or "not on a bound bar slot")) or "")
+                Log("INFO", "spell %s: %s, key %s", name, found and "known" or "not found", tostring(key))
             end
         end
     else

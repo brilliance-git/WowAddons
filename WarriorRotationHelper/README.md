@@ -22,6 +22,8 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 It only shows for Fury (you know Bloodthirst) or Arms (you know Mortal Strike), not when you know Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
+**Keybind:** the key that presses the suggested spell shows in the icon's top-right corner, read from your action bars (Blizzard or EllesmereUI) and key bindings, macros included. `/wrh debug` lists the key it found for each spell.
+
 The icon shows in combat with a hostile target: bright when you can press the spell, greyed out, with no text, when it is the next one you are waiting on. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
 
 This client makes some values "secret" during combat (cooldowns, sometimes auras and health). The addon skips anything it can't read instead of erroring, and logs it once. `/wrh probe` in combat records which values are readable.
@@ -37,6 +39,7 @@ Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (under 85 rag
 - The pre-pull Battle Shout and Reckless Swings only show out of combat with `/wrh ooc` on.
 - With rage hidden in combat, Spearing Strike is assumed to be under 85 rage, and Heroic Strike at 50 isn't suggested.
 - `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold while you're Arms.
+- No name or reason text under the icon for Arms: just the icon and its keybind.
 
 ## Overpower glow
 
