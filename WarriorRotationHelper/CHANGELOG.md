@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.5.2
+- Fixed: Sunder Armor kept being suggested at 5 stacks. Target debuffs are hidden from addons in combat, so stacks read 0. Your own Sunder casts are now counted per target (max 5, 30s, refreshed by each cast); a readable aura still wins when it shows more.
+
 ## 1.5.1
 - Fixed: Battle Shout was suggested in combat while it was already up (yours or another warrior's). Buffs are hidden from addons in combat, so it looked missing. The shout's expiry is now remembered whenever it's readable (out of combat) and when you cast it (2 minutes).
 
