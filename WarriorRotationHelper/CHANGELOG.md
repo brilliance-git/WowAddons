@@ -1,6 +1,11 @@
 # Warrior Rotation Helper changelog
 
 ## 1.3
+- Overpower is unmissable: a pulsing orange border and an "OVERPOWER 3.2" countdown above the icon while the window is open.
+- A small "then" icon shows the next step: Battle Stance > Overpower > Rend > Berserker Stance, or Battle Stance after a rage dump.
+- Rend weave: with Rend missing, Bloodthirst and Whirlwind 2.5s+ away and 35 or less rage, swap to Battle Stance for Rend and back. `/wrh rend` toggles it.
+- Hamstring spam fills free global cooldowns at 30+ rage (was: only with Windfury Totem). `/wrh hamstring always|wf|off|<rage>`.
+- Heroic Strike (60+ rage) now comes before Hamstring, since it doesn't use the global cooldown.
 - The icon always shows something in combat with a target. When nothing can be pressed it shows the spell you are waiting on (Bloodthirst or Whirlwind, or Execute in execute phase), greyed out, with the time left or the rage you still need.
 
 ## 1.2
