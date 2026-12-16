@@ -1,5 +1,8 @@
 # CarrotSwap changelog
 
+## 1.2.2
+- Fixed the "attempt to call a nil value" error that repeated every half second while mounted, and the carrot never going on. The Forever client has `GetItemCount` (and possibly `EquipItemByName`) only under `C_Item`, so the addon now uses those, falling back to the old globals.
+
 ## 1.2.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
