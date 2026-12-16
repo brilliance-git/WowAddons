@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.4.1
+- While waiting, the icon is just greyed out with no text under it; the name and reason appear once it turns full colour (ready to press).
+
 ## 1.4
 - In Battle Stance, Overpower is held for 3s once it becomes usable (`/wrh opdelay <n>`, 0 = off). Meanwhile the icon suggests Rend (if missing) or Execute (execute phase), or shows Overpower greyed with the countdown. The hold never runs into the last second of the window.
 - Fixed: Rend weave kept being suggested after Rend was applied. The game hides target debuffs in combat, so Rend looked missing; your own Rend casts now count as up for 19s on that target.

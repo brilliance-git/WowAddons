@@ -22,7 +22,7 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 It only shows for Fury: you know Bloodthirst and not Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
-The icon shows in combat with a hostile target: bright when you can press the spell, greyed out (with the time left or rage needed) when it is the next one you are waiting on. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
+The icon shows in combat with a hostile target: bright when you can press the spell, greyed out, with no text, when it is the next one you are waiting on. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
 
 This client makes some values "secret" during combat (cooldowns, sometimes auras and health). The addon skips anything it can't read instead of erroring, and logs it once. `/wrh probe` in combat records which values are readable.
 

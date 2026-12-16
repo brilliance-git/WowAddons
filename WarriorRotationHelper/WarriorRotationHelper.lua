@@ -807,9 +807,10 @@ local function Update()
         icon:SetTexture(Texture(spell))
         icon:SetDesaturated(waiting)
         icon:SetVertexColor(waiting and 0.6 or 1, waiting and 0.6 or 1, waiting and 0.6 or 1)
-        label:SetText(spell)
-        label:SetTextColor(waiting and 0.6 or 1, waiting and 0.6 or 0.82, waiting and 0.6 or 0)
-        reason:SetText(why or "")
+        -- Waiting: just the grey icon, no text. Ready: full colour with the name.
+        label:SetText(waiting and "" or spell)
+        label:SetTextColor(1, 0.82, 0)
+        reason:SetText(waiting and "" or (why or ""))
         frame:Show()
 
         if thenSpell and not waiting then
