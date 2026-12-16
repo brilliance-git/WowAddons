@@ -1,5 +1,12 @@
 # Warrior Rotation Helper changelog
 
+## 1.2
+- Fixed: the addon failed to load (no `/wrh`) because it registered `LEARNED_SPELL_IN_TAB`, which this client doesn't have. Every event is now registered safely; a missing one is only logged.
+- Spec check by known spells: Bloodthirst = Fury (on), Shield Slam = Prot (quiet). `GetTalentTabInfo` doesn't exist on this client, so talent points always read 0/0/0. `/wrh spec` now cycles the current spec group between automatic, always on and always off; `/wrh prot` is gone.
+- Secret combat values (cooldowns, icon states, sometimes auras and health) are checked before use and skipped, instead of erroring hundreds of times. `/wrh probe` logs which values are readable.
+- Minimap button: on/off, move/lock, open the log, draggable. `/wrh minimap` hides it.
+- Move mode (`/wrh move`, `/wrh reset`): drag, scroll to resize, right-click to lock. Every session starts locked and combat locks it.
+
 ## 1.1.1
 - Listed under a **Custom** category in the in-game AddOns list.
 - Icon in the in-game AddOns list (gold sword in a rotation arrow, on red).

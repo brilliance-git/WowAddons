@@ -13,24 +13,27 @@
 -- Death Wish and potions are left to you. The helper only reacts to an active
 -- Death Wish buff (for Recklessness timing).
 --
--- The combat log is blocked for addons on this client, so dodges are seen
--- through UNIT_COMBAT on your target. The same Overpower window also glows the
--- Overpower icon on the EllesmereUI Cooldown Manager (if EllesmereUI is loaded).
+-- This client (WoW Forever 1.60) blocks the combat log for addons and makes
+-- some values "secret" in combat (cooldowns, sometimes auras/health). Secret
+-- values can't be compared or tested, so every read goes through Clean()/Safe()
+-- and an unreadable value is treated as unknown instead of erroring.
+-- Dodges are seen through UNIT_COMBAT on your target. The same Overpower
+-- window also glows the Overpower icon on the EllesmereUI Cooldown Manager.
 --
 -- /wrh            show the options
+-- /wrh move       move mode: drag the icon, mouse wheel to resize, right-click to lock
+-- /wrh lock       lock / unlock the icon
+-- /wrh reset      reset the icon's position and size
+-- /wrh toggle     rotation icon on/off
+-- /wrh spec       this spec group: auto -> always on -> always off
 -- /wrh glow       toggle the CDM Overpower glow (/wrh glow test to preview)
--- /wrh lock       lock / unlock the icon (drag it while unlocked)
 -- /wrh sunder     toggle Sunder Armor suggestions
 -- /wrh hs <n>     Heroic Strike rage threshold (default 60)
--- /wrh scale <n>  icon scale (e.g. 1.2)
 -- /wrh ooc        toggle showing the icon out of combat
--- /wrh toggle     turn the addon on/off
--- /wrh spec       turn the Fury spec check off/on
--- /wrh prot <n>   Protection points that count as Prot Fury (default 5)
+-- /wrh minimap    show/hide the minimap button
+-- /wrh probe      log which game values are readable right now (use in combat)
 -- /wrh log        open the log window (log verbose / log clear)
 -- /wrh debug      list which spells were found, print decisions to chat
-
-local ADDON = "WarriorRotationHelper"
 
 -- Tunables ---------------------------------------------------------------
 local OP_WINDOW      = 5     -- seconds Overpower stays up after a dodge
@@ -62,6 +65,7 @@ local S = {
     BattleStance   = "Battle Stance",
     BerserkerStance= "Berserker Stance",
     WindfuryTotem  = "Windfury Totem",
+    ShieldSlam     = "Shield Slam",
 }
 
 local db
@@ -110,18 +114,31 @@ end
 -- Helpers ----------------------------------------------------------------
 
 local function IsSecret(v)
-    return issecretvalue and issecretvalue(v) or false
+    if not issecretvalue then return false end
+    local ok, s = pcall(issecretvalue, v)
+    return ok and s == true
+end
+
+-- A value we may compare/test, or nil when it is secret.
+local function Clean(v)
+    if IsSecret(v) then return nil end
+    return v
 end
 
 -- Run fn safely; any error or secret value becomes nil. Errors are logged.
 local function Safe(fn, ...)
+    if type(fn) ~= "function" then return nil end
     local ok, a, b = pcall(fn, ...)
     if not ok then
         Log("WARN", "API call failed: %s", tostring(a))
         return nil
     end
-    if IsSecret(a) or IsSecret(b) then return nil end
-    return a, b
+    return Clean(a), Clean(b)
+end
+
+-- Note a value we couldn't read (once per kind per session, in the log).
+local function Unreadable(what)
+    Log("WARN", "unreadable (secret) value: %s", what)
 end
 
 -- Debug message: printed to chat while /wrh debug is on, logged while verbose logging is on.
@@ -135,18 +152,19 @@ end
 local infoCache = {}
 local function SpellInfo(name)
     local info = infoCache[name]
-    if info == nil then
-        info = Safe(C_Spell.GetSpellInfo, name) or false
+    if not info then
+        info = Safe(C_Spell.GetSpellInfo, name)
         if info then infoCache[name] = info end   -- don't cache misses (spell may be learned later)
     end
-    return info or nil
+    return info
 end
 
 local function Known(name)
     local info = SpellInfo(name)
     if not info then return false end
-    if IsPlayerSpell and info.spellID then
-        local known = Safe(IsPlayerSpell, info.spellID)
+    local id = Clean(info.spellID)
+    if IsPlayerSpell and id then
+        local known = Safe(IsPlayerSpell, id)
         if known ~= nil then return known end
     end
     return true
@@ -154,29 +172,44 @@ end
 
 local function Texture(name)
     local info = SpellInfo(name)
-    return info and info.iconID or 134400
+    return info and Clean(info.iconID) or 134400
 end
 
 local function Rage()
-    return Safe(UnitPower, "player", Enum and Enum.PowerType and Enum.PowerType.Rage or 1) or 0
+    local r = Safe(UnitPower, "player", Enum and Enum.PowerType and Enum.PowerType.Rage or 1)
+    if r == nil then Unreadable("rage"); return 0 end
+    return r
 end
 
 local function Stance()
-    return GetShapeshiftForm() or 0
+    return Clean(GetShapeshiftForm()) or 0
 end
 
+-- Seconds left on a real cooldown (the GCD doesn't count). When the game
+-- hides the numbers, falls back to the isActive flag if that is readable.
 local function CooldownLeft(name)
     local cd = Safe(C_Spell.GetSpellCooldown, name)
-    if not cd or not cd.startTime or cd.startTime == 0 then return 0 end
-    if (cd.duration or 0) <= 1.5 then return 0 end   -- only the global cooldown
-    return math.max(0, cd.startTime + cd.duration - GetTime())
+    if type(cd) ~= "table" then return 0 end
+    local start, dur = Clean(cd.startTime), Clean(cd.duration)
+    if start and dur then
+        if start == 0 or dur <= 1.5 then return 0 end
+        return math.max(0, start + dur - GetTime())
+    end
+    local active, gcd = Clean(cd.isActive), Clean(cd.isOnGCD)
+    if active ~= nil then
+        if active and not gcd then return math.huge end   -- on cooldown, length unknown
+        return 0
+    end
+    Unreadable("cooldown " .. name)
+    return 0
 end
 
 local function RageCost(name)
     local costs = Safe(C_Spell.GetSpellPowerCost, name)
     if type(costs) == "table" then
         for _, c in ipairs(costs) do
-            if c.cost and not IsSecret(c.cost) then return c.cost end
+            local cost = Clean(c.cost)
+            if cost then return cost end
         end
     end
     return 0
@@ -192,15 +225,13 @@ end
 -- Aura lookup that works whether or not GetAuraDataBySpellName exists.
 local function FindAura(unit, name, filter)
     if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
-        local a = Safe(C_UnitAuras.GetAuraDataBySpellName, unit, name, filter)
-        if a then return a end
-        return nil
+        return Safe(C_UnitAuras.GetAuraDataBySpellName, unit, name, filter)
     end
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for i = 1, 40 do
             local a = Safe(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
             if not a then break end
-            if a.name == name then return a end
+            if Clean(a.name) == name then return a end
         end
     end
     return nil
@@ -208,22 +239,25 @@ end
 
 local function AuraLeft(a)
     if not a then return 0 end
-    local exp = a.expirationTime
-    if not exp or IsSecret(exp) or exp == 0 then return math.huge end
+    local exp = Clean(a.expirationTime)
+    if not exp or exp == 0 then return math.huge end
     return math.max(0, exp - GetTime())
 end
 
 local function AuraStacks(a)
     if not a then return 0 end
-    local n = a.applications
-    if not n or IsSecret(n) then return 0 end
-    return n
+    return Clean(a.applications) or 0
 end
 
 local function TargetHealthPct()
     local hp, max = Safe(UnitHealth, "target"), Safe(UnitHealthMax, "target")
-    if not hp or not max or max == 0 then return 100 end
-    return hp / max * 100
+    if hp and max and max > 0 then return hp / max * 100 end
+    if UnitHealthPercent then
+        local pct = Safe(UnitHealthPercent, "target", true)
+        if pct then return pct <= 1 and pct * 100 or pct end
+    end
+    if UnitExists("target") then Unreadable("target health") end
+    return 100
 end
 
 local function HasHostileTarget()
@@ -232,8 +266,9 @@ end
 
 local function HeroicStrikeQueued()
     local info = SpellInfo(S.HeroicStrike)
-    if not info then return false end
-    return Safe(IsCurrentSpell, info.spellID) == true
+    local id = info and Clean(info.spellID)
+    if not id then return false end
+    return Safe(IsCurrentSpell, id) == true
 end
 
 -- Overpower window tracking ------------------------------------------------
@@ -244,8 +279,7 @@ local dodgeAt = 0   -- GetTime() of the last dodge we believe was yours
 local function OverpowerWindowLeft()
     -- In Battle Stance the game knows exactly.
     if Stance() == BATTLE then
-        local usable = Safe(C_Spell.IsSpellUsable, S.Overpower)
-        if usable == true then
+        if Safe(C_Spell.IsSpellUsable, S.Overpower) == true then
             return math.max(0.1, OP_WINDOW - (GetTime() - dodgeAt))
         end
         return 0
@@ -264,17 +298,20 @@ local glowing = false
 local glowTestUntil = 0   -- /wrh glow test keeps the glow on until then
 
 local function IsOverpowerID(sid)
-    if type(sid) ~= "number" or IsSecret(sid) or sid <= 0 then return false end
+    sid = Clean(sid)
+    if type(sid) ~= "number" or sid <= 0 then return false end
     return Safe(C_Spell.GetSpellName, sid) == S.Overpower
 end
 
 local function TextureIsOverpower(tex, opTex)
-    if not (tex and tex.GetTexture) then return false end
+    if not (opTex and tex and tex.GetTexture) then return false end
     local ok, match = pcall(function()
-        if tex:GetTexture() == opTex then return true end
-        return tex.GetTextureFileID and tex:GetTextureFileID() == opTex
+        local t = Clean(tex:GetTexture())
+        if t ~= nil and t == opTex then return true end
+        local id = tex.GetTextureFileID and Clean(tex:GetTextureFileID())
+        return id ~= nil and id == opTex
     end)
-    return ok and match == true
+    return ok and Clean(match) == true
 end
 
 -- Does this frame look like an Overpower cooldown icon?
@@ -291,10 +328,15 @@ local function IsOverpowerIcon(f, opTex)
         or TextureIsOverpower(f._tex, opTex)
 end
 
+local function FrameShown(f)
+    local ok, shown = pcall(f.IsShown, f)
+    return ok and Clean(shown) == true
+end
+
 local function SearchIcon(frame, depth, opTex)
     if not frame or depth > 3 then return nil end
     for _, child in ipairs({ frame:GetChildren() }) do
-        if child:IsShown() and IsOverpowerIcon(child, opTex) then return child end
+        if FrameShown(child) and IsOverpowerIcon(child, opTex) then return child end
         local hit = SearchIcon(child, depth + 1, opTex)
         if hit then return hit end
     end
@@ -302,9 +344,8 @@ end
 
 -- CDM bars are named ECME_CDMBar_<key>; icons may also still sit in Blizzard's viewers.
 local function FindGlowIcon()
-    local info = SpellInfo(S.Overpower)
-    if not info then return nil end
-    if glowIcon and glowIcon:IsShown() and IsOverpowerIcon(glowIcon, info.iconID) then return glowIcon end
+    local opTex = Texture(S.Overpower)
+    if glowIcon and FrameShown(glowIcon) and IsOverpowerIcon(glowIcon, opTex) then return glowIcon end
     glowIcon = nil
     local roots = { EssentialCooldownViewer, UtilityCooldownViewer }
     for name, obj in pairs(_G) do
@@ -313,7 +354,7 @@ local function FindGlowIcon()
         end
     end
     for _, root in pairs(roots) do
-        local hit = SearchIcon(root, 1, info.iconID)
+        local hit = SearchIcon(root, 1, opTex)
         if hit then glowIcon = hit; return hit end
     end
 end
@@ -330,16 +371,17 @@ end
 -- Returns true when the glow is showing.
 local function StartCDMGlow()
     if not GlowAvailable() then return false end
-    local icon = FindGlowIcon()
-    if not icon then return false end
+    local target = FindGlowIcon()
+    if not target then return false end
     glowOverlay = glowOverlay or CreateFrame("Frame")
-    glowOverlay:SetParent(icon)
+    glowOverlay:SetParent(target)
     glowOverlay:ClearAllPoints()
-    glowOverlay:SetAllPoints(icon)
-    glowOverlay:SetFrameLevel(icon:GetFrameLevel() + 20)
+    glowOverlay:SetAllPoints(target)
+    glowOverlay:SetFrameLevel(target:GetFrameLevel() + 20)
     glowOverlay:Show()
     glowOverlay:SetAlpha(1)
-    EllesmereUI.Glows.StartGlow(glowOverlay, GLOW_STYLE, icon:GetWidth(), nil, nil, nil, nil, icon:GetHeight())
+    local w, h = Clean(target:GetWidth()) or 36, Clean(target:GetHeight()) or 36
+    EllesmereUI.Glows.StartGlow(glowOverlay, GLOW_STYLE, w, nil, nil, nil, nil, h)
     glowing = true
     return true
 end
@@ -439,7 +481,7 @@ local function NextAction()
     if db.sunder and Known(S.Sunder) then
         local sunder = FindAura("target", S.Sunder, "HARMFUL")
         if AuraStacks(sunder) < 5 and Ready(S.Sunder) then
-            return S.Sunder, (AuraStacks(sunder)) .. "/5"
+            return S.Sunder, AuraStacks(sunder) .. "/5"
         end
     end
 
@@ -470,16 +512,24 @@ end
 
 -- UI -------------------------------------------------------------------------
 
-local frame = CreateFrame("Frame", "WarriorRotationHelperFrame", UIParent, "BackdropTemplate")
+local function Print(...) print("|cffc79c6eWarrior Rotation Helper:|r", ...) end
+
+local frame = CreateFrame("Frame", "WarriorRotationHelperFrame", UIParent)
 frame:SetSize(52, 52)
 frame:SetMovable(true)
 frame:SetClampedToScreen(true)
+frame:SetFrameStrata("HIGH")
 frame:RegisterForDrag("LeftButton")
-frame:SetScript("OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
+frame:SetScript("OnDragStart", function(self)
+    if db.locked then return end
+    self:StartMoving()
+    Log("INFO", "icon drag started")
+end)
 frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
     db.point = { p, rp, x, y }
+    Log("INFO", "icon moved to %s %s %.0f %.0f", tostring(p), tostring(rp), x or 0, y or 0)
 end)
 frame:Hide()
 
@@ -498,6 +548,14 @@ label:SetPoint("TOP", frame, "BOTTOM", 0, -4)
 local reason = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 reason:SetPoint("TOP", label, "BOTTOM", 0, -1)
 
+-- Move mode (unlocked): green box, drag to move, mouse wheel to resize,
+-- right-click to lock. Shown whatever the spec/combat state so it can be placed.
+local moveBox = frame:CreateTexture(nil, "OVERLAY")
+moveBox:SetPoint("TOPLEFT", -4, 4)
+moveBox:SetPoint("BOTTOMRIGHT", 4, -4)
+moveBox:SetColorTexture(0.1, 0.9, 0.1, 0.35)
+moveBox:Hide()
+
 local function ApplyLayout()
     frame:ClearAllPoints()
     local pt = db.point
@@ -505,63 +563,79 @@ local function ApplyLayout()
     else frame:SetPoint("CENTER", UIParent, "CENTER", 0, -160) end
     frame:SetScale(db.scale or 1)
     frame:EnableMouse(not db.locked)
+    frame:EnableMouseWheel(not db.locked)
+    moveBox:SetShown(not db.locked)
+end
+
+local function LockIcon(lock)
+    db.locked = lock
+    ApplyLayout()
+    Log("INFO", "icon %s", lock and "locked" or "move mode")
+    if lock then
+        Print("icon locked")
+    else
+        Print("move mode - drag the green icon, mouse wheel to resize, right-click it when done")
+    end
+end
+
+local function ResetIconPosition()
+    db.point, db.scale = nil, 1
+    ApplyLayout()
+    Print("icon position and size reset")
+end
+
+frame:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" and not db.locked then LockIcon(true) end
+end)
+frame:SetScript("OnMouseWheel", function(_, delta)
+    if db.locked then return end
+    db.scale = math.min(3, math.max(0.5, (db.scale or 1) + delta * 0.1))
+    frame:SetScale(db.scale)
+end)
+
+local function ShowMoveMode()
+    icon:SetTexture(Texture(S.Bloodthirst))
+    icon:SetDesaturated(false)
+    label:SetText("")
+    reason:SetText("")
+    frame:Show()
 end
 
 -- Spec check ---------------------------------------------------------------------
--- Fury = you know Bloodthirst (the 31-point Fury talent), or the Fury tree has
--- the most points (still levelling). Re-checked whenever talents or spells change.
+-- This client has no talent-tab API, and a class has one "spec" with two
+-- talent groups (dual spec). So: Fury = you know Bloodthirst; Prot = you know
+-- Shield Slam. Each talent group can be forced on/off with /wrh spec.
 
-local FURY_TAB, PROT_TAB = 2, 3
 local specOK, specText = false, "not checked yet"
 
--- Points in a talent tab; handles both the old (name, icon, points, ...) and
--- the newer (id, name, description, icon, points, ...) return formats.
-local function TabPoints(i)
-    local r = { pcall(GetTalentTabInfo, i) }
-    if not r[1] then
-        Log("WARN", "GetTalentTabInfo(%d) failed: %s", i, tostring(r[2]))
-        return 0, "?"
-    end
-    if type(r[2]) == "string" then
-        return tonumber(r[4]) or 0, r[2]
-    end
-    return tonumber(r[6]) or 0, tostring(r[3])
+local function SpecGroup()
+    local SI = C_SpecializationInfo
+    return Safe(SI and SI.GetActiveSpecGroup) or Safe(GetActiveSpecGroup)
+        or Safe(GetActiveTalentGroup) or 1
 end
 
 local function CheckSpec()
-    local wasOK = specOK
+    local wasOK, wasText = specOK, specText
     local _, class = UnitClass("player")
+    local group = SpecGroup()
+    local override = db.specGroups[group]
     if class ~= "WARRIOR" then
         specOK, specText = false, "not a warrior"
-    elseif db.ignoreSpec then
-        specOK, specText = true, "spec check off"
+    elseif override == "on" then
+        specOK, specText = true, "forced on (spec group " .. group .. ")"
+    elseif override == "off" then
+        specOK, specText = false, "forced off (spec group " .. group .. ")"
+    elseif Known(S.ShieldSlam) then
+        specOK, specText = false, "Prot (spec group " .. group .. ")"
+    elseif Known(S.Bloodthirst) then
+        specOK, specText = true, "Fury (spec group " .. group .. ")"
     else
-        local points, best, bestPts = {}, nil, -1
-        local n = (GetNumTalentTabs and GetNumTalentTabs()) or 3
-        for i = 1, n do
-            points[i] = TabPoints(i)
-            if points[i] > bestPts then best, bestPts = i, points[i] end
-        end
-        local summary = table.concat(points, "/")
-        if (points[PROT_TAB] or 0) >= db.protLimit then
-            -- Prot Fury (or any tank build): stay out of the way, quietly.
-            specOK, specText = false, "Prot Fury (" .. summary .. ")"
-        elseif Known(S.Bloodthirst) then
-            specOK, specText = true, "Fury (" .. summary .. ")"
-        elseif bestPts > 0 and best == FURY_TAB then
-            specOK, specText = true, "Fury, no Bloodthirst yet (" .. summary .. ")"
-        else
-            specOK, specText = false, "not Fury (" .. summary .. ")"
-        end
+        specOK, specText = false, "no Bloodthirst (spec group " .. group .. ")"
     end
-    Log("INFO", "spec check: %s", specText)
-    local isProt = specText:find("^Prot Fury") ~= nil
-    if wasOK ~= specOK and db.enabled and not isProt then
-        if specOK then
-            print("|cffc79c6eWarrior Rotation Helper:|r active -", specText)
-        else
-            print("|cffc79c6eWarrior Rotation Helper:|r |cffff5555paused|r -", specText,
-                "(/wrh spec to override)")
+    if specText ~= wasText then
+        Log("INFO", "spec check: %s", specText)
+        if wasOK ~= specOK and db.enabled and wasText ~= "not checked yet" then
+            Print(specOK and "active -" or "paused -", specText)
         end
     end
 end
@@ -571,20 +645,11 @@ end
 local elapsedSince = 0
 local lastShown
 local function Update()
-    if not db.enabled then frame:Hide(); return end
-
-    if not specOK then
-        if db.locked or specText:find("^Prot Fury") then frame:Hide(); return end
-        icon:SetTexture(Texture(S.Bloodthirst))
-        icon:SetDesaturated(true)
-        label:SetText("Wrong spec")
-        reason:SetText(specText)
-        frame:Show()
-        return
-    end
+    if not db.locked then ShowMoveMode(); return end
+    if not db.enabled or not specOK then frame:Hide(); return end
 
     local inCombat = UnitAffectingCombat("player")
-    if not inCombat and not db.showOOC and db.locked then frame:Hide(); return end
+    if not inCombat and not db.showOOC then frame:Hide(); return end
 
     local ok, spell, why = pcall(NextAction)
     if not ok then
@@ -597,12 +662,6 @@ local function Update()
         icon:SetDesaturated(false)
         label:SetText(spell)
         reason:SetText(why or "")
-        frame:Show()
-    elseif not db.locked then
-        icon:SetTexture(Texture(S.Bloodthirst))
-        icon:SetDesaturated(true)
-        label:SetText("Drag me")
-        reason:SetText("/wrh lock")
         frame:Show()
     else
         frame:Hide()
@@ -625,81 +684,6 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
         ok, err = pcall(GlowTick)
         if not ok then Log("ERROR", "glow: %s", tostring(err)) end
     end
-end)
-
--- Events -----------------------------------------------------------------------
-
-local ev = CreateFrame("Frame")
-ev:RegisterEvent("PLAYER_LOGIN")
-ev:RegisterEvent("PLAYER_TARGET_CHANGED")
-ev:RegisterEvent("LEARNED_SPELL_IN_TAB")
-ev:RegisterUnitEvent("UNIT_COMBAT", "target")
-ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
--- Talent/spec events differ between client versions; register whichever exist.
-local SPEC_EVENTS = { CHARACTER_POINTS_CHANGED = true, PLAYER_TALENT_UPDATE = true,
-                      ACTIVE_TALENT_GROUP_CHANGED = true, SPELLS_CHANGED = true }
-for e in pairs(SPEC_EVENTS) do pcall(ev.RegisterEvent, ev, e) end
-
-local specTimer
-local function QueueSpecCheck()
-    -- Talent events come in bursts; check once they settle.
-    if specTimer then specTimer:Cancel() end
-    specTimer = C_Timer.NewTimer(0.5, function()
-        specTimer = nil
-        wipe(infoCache)
-        local ok, err = pcall(CheckSpec)
-        if not ok then Log("ERROR", "spec check: %s", tostring(err)) end
-    end)
-end
-
-local function OnEvent(event, unit, arg1, arg2, arg3)
-    if event == "PLAYER_LOGIN" then
-        local _, class = UnitClass("player")
-        WarriorRotationHelperDB = WarriorRotationHelperDB or {}
-        db = WarriorRotationHelperDB
-        if db.enabled == nil then db.enabled = (class == "WARRIOR") end
-        if db.locked == nil then db.locked = false end
-        if db.sunder == nil then db.sunder = true end
-        if db.showOOC == nil then db.showOOC = false end
-        if db.verboseLog == nil then db.verboseLog = false end
-        if db.glow == nil then db.glow = (class == "WARRIOR") end
-        db.hsRage = db.hsRage or 60
-        db.protLimit = db.protLimit or 5   -- this many Protection points = Prot Fury
-        db.scale = db.scale or 1
-        db.log = db.log or {}
-        for _, line in ipairs(pendingLog) do db.log[#db.log + 1] = line end
-        wipe(pendingLog)
-        local version, build = GetBuildInfo()
-        Log("INFO", "login: %s %s, client %s (%s)", UnitName("player") or "?", class or "?",
-            tostring(version), tostring(build))
-        ApplyLayout()
-        QueueSpecCheck()
-    elseif SPEC_EVENTS[event] or event == "LEARNED_SPELL_IN_TAB" then
-        QueueSpecCheck()
-    elseif event == "PLAYER_TARGET_CHANGED" then
-        dodgeAt = 0
-    elseif event == "UNIT_COMBAT" then
-        -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
-        -- dodge counts as yours when solo or right after one of your casts.
-        local ok, dodged = pcall(function() return arg1 == "DODGE" end)
-        if not (ok and dodged) then return end
-        local grouped = IsInGroup() or IsInRaid()
-        if grouped and GetTime() - lastCast > CAST_WINDOW then
-            Dbg("dodge ignored (grouped, no recent cast)")
-            return
-        end
-        dodgeAt = GetTime()
-        Dbg("dodge -> Overpower window")
-    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        lastCast = GetTime()
-        local name = arg3 and Safe(C_Spell.GetSpellName, arg3)
-        if name == S.Overpower then dodgeAt = 0 end
-    end
-end
-
-ev:SetScript("OnEvent", function(_, event, ...)
-    local ok, err = pcall(OnEvent, event, ...)
-    if not ok then Log("ERROR", "event %s: %s", event, tostring(err)) end
 end)
 
 -- Log window ----------------------------------------------------------------------
@@ -743,17 +727,242 @@ local function ShowLogWindow()
     logWin.box:HighlightText()
 end
 
--- Slash command -------------------------------------------------------------------
+-- Minimap button ------------------------------------------------------------------
+-- Left-click: rotation icon on/off. Shift+left-click: move mode / lock.
+-- Right-click: open the log. Drag: move it around the minimap.
 
-local function Print(...) print("|cffc79c6eWarrior Rotation Helper:|r", ...) end
+local mmButton
+local function PlaceMinimapButton()
+    local a = math.rad(db.minimap.angle or 200)
+    local r = (Minimap:GetWidth() / 2) + 6
+    mmButton:ClearAllPoints()
+    mmButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+end
+
+local function MinimapTooltip(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine("Warrior Rotation Helper")
+    GameTooltip:AddLine("Rotation icon: " .. (db.enabled and "|cff00ff00on|r" or "|cffff5555off|r"), 1, 1, 1)
+    GameTooltip:AddLine("Spec: " .. specText, 1, 1, 1)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Left-click: turn on/off", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Shift+left-click: " .. (db.locked and "move the icon" or "lock the icon"), 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Right-click: open log", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Drag: move this button", 0.8, 0.8, 0.8)
+    GameTooltip:Show()
+end
+
+local function CreateMinimapButton()
+    if mmButton then return end
+    mmButton = CreateFrame("Button", "WarriorRotationHelperMinimapButton", Minimap)
+    mmButton:SetSize(31, 31)
+    mmButton:SetFrameStrata("MEDIUM")
+    mmButton:SetFrameLevel(8)
+    mmButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    mmButton:RegisterForDrag("LeftButton")
+    mmButton:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+    local bg = mmButton:CreateTexture(nil, "BACKGROUND")
+    bg:SetSize(20, 20)
+    bg:SetPoint("CENTER")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+
+    local tex = mmButton:CreateTexture(nil, "ARTWORK")
+    tex:SetSize(20, 20)
+    tex:SetPoint("CENTER")
+    tex:SetTexture("Interface\\AddOns\\WarriorRotationHelper\\WarriorRotationHelper")
+
+    local ring = mmButton:CreateTexture(nil, "OVERLAY")
+    ring:SetSize(53, 53)
+    ring:SetPoint("TOPLEFT")
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    mmButton:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            ShowLogWindow()
+        elseif IsShiftKeyDown() then
+            LockIcon(not db.locked)
+        else
+            db.enabled = not db.enabled
+            Print("rotation icon", db.enabled and "on" or "off")
+        end
+        if GameTooltip:IsOwned(self) then MinimapTooltip(self) end
+    end)
+    mmButton:SetScript("OnEnter", MinimapTooltip)
+    mmButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    mmButton:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local scale = Minimap:GetEffectiveScale()
+            db.minimap.angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
+            PlaceMinimapButton()
+        end)
+    end)
+    mmButton:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+
+    PlaceMinimapButton()
+    mmButton:SetShown(not db.minimap.hide)
+end
+
+-- Probe ---------------------------------------------------------------------------
+-- Logs which values the game lets the addon read right now. Run it in combat
+-- (type /wrh probe while fighting) to see what this client hides.
+
+local function Describe(v)
+    if IsSecret(v) then return "SECRET" end
+    return tostring(v)
+end
+
+local function Probe()
+    local lines = {}
+    local function add(name, fn)
+        local ok, v = pcall(fn)
+        lines[#lines + 1] = name .. "=" .. (ok and Describe(v) or ("error: " .. tostring(v)))
+    end
+    add("combat", function() return UnitAffectingCombat("player") end)
+    add("rage", function() return UnitPower("player", 1) end)
+    add("stance", function() return GetShapeshiftForm() end)
+    add("targetHP", function() return UnitHealth("target") end)
+    add("targetHPmax", function() return UnitHealthMax("target") end)
+    add("BT.start", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).startTime end)
+    add("BT.duration", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).duration end)
+    add("BT.isActive", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).isActive end)
+    add("BT.usable", function() return C_Spell.IsSpellUsable(S.Bloodthirst) end)
+    add("OP.usable", function() return C_Spell.IsSpellUsable(S.Overpower) end)
+    add("shout", function() return FindAura("player", S.BattleShout, "HELPFUL") ~= nil end)
+    add("shout.exp", function()
+        local a = C_UnitAuras.GetAuraDataBySpellName("player", S.BattleShout, "HELPFUL")
+        return a and a.expirationTime
+    end)
+    add("sunder.stacks", function()
+        local a = C_UnitAuras.GetAuraDataBySpellName("target", S.Sunder, "HARMFUL")
+        return a and a.applications
+    end)
+    local text = table.concat(lines, ", ")
+    Log("INFO", "probe: %s", text)
+    Print("probe logged:", text)
+end
+
+-- Events -----------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+-- Events differ between client versions, and registering one the client
+-- doesn't have is an error that would stop the whole file loading. So every
+-- registration goes through here, and a missing event is only logged.
+local function SafeRegister(event, unit)
+    local ok
+    if unit then ok = pcall(ev.RegisterUnitEvent, ev, event, unit)
+    else ok = pcall(ev.RegisterEvent, ev, event) end
+    if not ok then Log("INFO", "event %s not available on this client", event) end
+    return ok
+end
+SafeRegister("PLAYER_LOGIN")
+SafeRegister("PLAYER_TARGET_CHANGED")
+SafeRegister("PLAYER_REGEN_DISABLED")
+SafeRegister("UNIT_COMBAT", "target")
+SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
+-- Talent/spec/spellbook changes all trigger a spec re-check.
+local SPEC_EVENTS = { PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
+                      SPELLS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
+                      PLAYER_SPECIALIZATION_CHANGED = true,
+                      LEARNED_SPELL_IN_SKILL_LINE = true }
+for e in pairs(SPEC_EVENTS) do SafeRegister(e) end
+
+local specTimer
+local function QueueSpecCheck()
+    -- Talent events come in bursts; check once they settle.
+    if specTimer then specTimer:Cancel() end
+    specTimer = C_Timer.NewTimer(0.5, function()
+        specTimer = nil
+        wipe(infoCache)
+        local ok, err = pcall(CheckSpec)
+        if not ok then Log("ERROR", "spec check: %s", tostring(err)) end
+    end)
+end
+
+local function OnEvent(event, unit, arg1, arg2, arg3)
+    if event == "PLAYER_LOGIN" then
+        local _, class = UnitClass("player")
+        WarriorRotationHelperDB = WarriorRotationHelperDB or {}
+        db = WarriorRotationHelperDB
+        if db.enabled == nil then db.enabled = (class == "WARRIOR") end
+        if db.sunder == nil then db.sunder = true end
+        if db.showOOC == nil then db.showOOC = false end
+        if db.verboseLog == nil then db.verboseLog = false end
+        if db.glow == nil then db.glow = (class == "WARRIOR") end
+        db.hsRage = db.hsRage or 60
+        db.scale = db.scale or 1
+        db.log = db.log or {}
+        db.minimap = db.minimap or { angle = 200, hide = false }
+        db.specGroups = db.specGroups or {}
+        db.protLimit = nil   -- talent points aren't readable on this client
+        -- Move mode never carries over: every session starts locked. A first
+        -- install starts in move mode so the icon can be placed once.
+        db.locked = db.placedOnce and true or false
+        db.placedOnce = true
+        for _, line in ipairs(pendingLog) do db.log[#db.log + 1] = line end
+        wipe(pendingLog)
+        local version, build = GetBuildInfo()
+        Log("INFO", "login: %s %s, client %s (%s), rotation icon %s", UnitName("player") or "?",
+            class or "?", tostring(version), tostring(build), db.enabled and "on" or "off")
+        ApplyLayout()
+        local ok, err = pcall(CreateMinimapButton)
+        if not ok then Log("ERROR", "minimap button: %s", tostring(err)) end
+        QueueSpecCheck()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Entering combat: leave move mode so the rotation shows.
+        if not db.locked then LockIcon(true) end
+    elseif SPEC_EVENTS[event] then
+        QueueSpecCheck()
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        dodgeAt = 0
+    elseif event == "UNIT_COMBAT" then
+        -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
+        -- dodge counts as yours when solo or right after one of your casts.
+        if Clean(arg1) ~= "DODGE" then return end
+        local grouped = IsInGroup() or IsInRaid()
+        if grouped and GetTime() - lastCast > CAST_WINDOW then
+            Dbg("dodge ignored (grouped, no recent cast)")
+            return
+        end
+        dodgeAt = GetTime()
+        Dbg("dodge -> Overpower window")
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        lastCast = GetTime()
+        local name = Clean(arg3) and Safe(C_Spell.GetSpellName, arg3)
+        if name == S.Overpower then dodgeAt = 0 end
+    end
+end
+
+ev:SetScript("OnEvent", function(_, event, ...)
+    local ok, err = pcall(OnEvent, event, ...)
+    if not ok then Log("ERROR", "event %s: %s", event, tostring(err)) end
+end)
+
+-- Slash command -------------------------------------------------------------------
 
 SLASH_WARRIORROTATIONHELPER1 = "/wrh"
 SlashCmdList.WARRIORROTATIONHELPER = function(msg)
+    if not db then print("Warrior Rotation Helper hasn't finished loading.") return end
     local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
-    if cmd == "lock" then
-        db.locked = not db.locked
-        ApplyLayout()
-        Print(db.locked and "locked" or "unlocked - drag the icon to move it")
+    if cmd == "move" or cmd == "unlock" then
+        LockIcon(false)
+    elseif cmd == "lock" then
+        LockIcon(not db.locked)
+    elseif cmd == "reset" then
+        ResetIconPosition()
+    elseif cmd == "toggle" then
+        db.enabled = not db.enabled
+        Print("rotation icon", db.enabled and "on" or "off")
+    elseif cmd == "spec" then
+        local group = SpecGroup()
+        local cur = db.specGroups[group]
+        local nextMode = (cur == nil and "on") or (cur == "on" and "off") or nil
+        db.specGroups[group] = nextMode
+        Print("spec group " .. group .. ":", nextMode and ("always " .. nextMode)
+            or "auto (Bloodthirst = on, Shield Slam = off)")
+        QueueSpecCheck()
     elseif cmd == "sunder" then
         db.sunder = not db.sunder
         Print("Sunder Armor suggestions", db.sunder and "on" or "off")
@@ -767,6 +976,10 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
     elseif cmd == "ooc" then
         db.showOOC = not db.showOOC
         Print("show out of combat", db.showOOC and "on" or "off")
+    elseif cmd == "minimap" then
+        db.minimap.hide = not db.minimap.hide
+        if mmButton then mmButton:SetShown(not db.minimap.hide) end
+        Print("minimap button", db.minimap.hide and "hidden" or "shown")
     elseif cmd == "glow" then
         if arg == "test" then
             if not GlowAvailable() then
@@ -781,17 +994,8 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
             db.glow = not db.glow
             Print("CDM Overpower glow", db.glow and "on" or "off")
         end
-    elseif cmd == "toggle" then
-        db.enabled = not db.enabled
-        Print(db.enabled and "on" or "off")
-    elseif cmd == "spec" then
-        db.ignoreSpec = not db.ignoreSpec
-        Print("spec check", db.ignoreSpec and "off (always active)" or "on")
-        QueueSpecCheck()
-    elseif cmd == "prot" and tonumber(arg) then
-        db.protLimit = tonumber(arg)
-        Print("paused (Prot Fury) when you have", db.protLimit, "or more Protection points")
-        QueueSpecCheck()
+    elseif cmd == "probe" then
+        Probe()
     elseif cmd == "log" then
         if arg == "clear" then
             wipe(db.log); wipe(errorCounts)
@@ -814,18 +1018,17 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         end
     else
         Print("commands:")
-        print("  /wrh lock       lock/unlock (drag to move while unlocked)")
+        print("  /wrh toggle     rotation icon on/off:", db.enabled and "on" or "off")
+        print("  /wrh move       move the icon (drag, wheel = size, right-click = done)")
+        print("  /wrh reset      put the icon back in the default spot and size")
+        print("  /wrh spec       this spec group: auto / always on / always off -", specText)
+        print("  /wrh glow       CDM Overpower glow:", db.glow and "on" or "off", "(/wrh glow test)")
         print("  /wrh sunder     Sunder suggestions:", db.sunder and "on" or "off")
         print("  /wrh hs <n>     Heroic Strike rage threshold:", db.hsRage)
-        print("  /wrh scale <n>  icon scale:", db.scale)
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
-        print("  /wrh glow       CDM Overpower glow:", db.glow and "on" or "off", "(/wrh glow test)")
-        print("  /wrh toggle     rotation icon on/off:", db.enabled and "on" or "off")
-        print("  /wrh spec       spec check:", db.ignoreSpec and "off" or "on", "-", specText)
-        print("  /wrh prot <n>   Prot Fury = this many Protection points or more:", db.protLimit)
-        print("  /wrh log        open the log (copyable)")
-        print("  /wrh log verbose  also log every suggestion change:", db.verboseLog and "on" or "off")
-        print("  /wrh log clear  empty the log")
+        print("  /wrh minimap    show/hide the minimap button")
+        print("  /wrh probe      log which values the game lets the addon read (use in combat)")
+        print("  /wrh log        open the log (log verbose / log clear)")
         print("  /wrh debug      list which spells were found, print decisions to chat")
     end
 end
