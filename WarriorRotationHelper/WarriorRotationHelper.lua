@@ -32,6 +32,7 @@
 -- /wrh glow       toggle the CDM Overpower glow (/wrh glow test to preview)
 -- /wrh sunder     toggle Sunder Armor suggestions
 -- /wrh rend       toggle the Rend weave
+-- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
 -- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
 -- /wrh hs <n>     Heroic Strike rage threshold (default 60)
 -- /wrh ooc        toggle showing the icon out of combat
@@ -292,6 +293,25 @@ local function OverpowerWindowLeft()
     return math.max(0, OP_WINDOW - (GetTime() - dodgeAt))
 end
 
+-- When Overpower became usable in Battle Stance (0 = not usable / not in
+-- Battle Stance). The rotation holds the Overpower suggestion for db.opDelay
+-- seconds after this. If the game hides usability, the open dodge window counts.
+local opUsableSince = 0
+
+local function TrackOverpowerUsable()
+    if Stance() ~= BATTLE then opUsableSince = 0; return end
+    local usable = Safe(C_Spell.IsSpellUsable, S.Overpower)
+    -- The game shows a proc we didn't see (a grouped white-swing dodge):
+    -- start the window from now.
+    if usable == true and GetTime() - dodgeAt > OP_WINDOW then dodgeAt = GetTime() end
+    if usable == false then
+        opUsableSince = 0
+    elseif opUsableSince == 0 and (usable == true or OverpowerWindowLeft() > 0) then
+        opUsableSince = GetTime()
+        Dbg("Overpower usable in Battle Stance - holding %.1fs", db.opDelay)
+    end
+end
+
 -- CDM Overpower glow ------------------------------------------------------------
 -- Glows the Overpower icon on the EllesmereUI Cooldown Manager while the
 -- Overpower window is open (same tracker as the rotation above). Independent
@@ -422,12 +442,26 @@ end
 -- The rotation ---------------------------------------------------------------
 -- Returns spellName, reason, thenSpell (what comes right after, shown small).
 
--- Rend missing (or about to fall off) on the target. An unreadable aura
--- counts as "up", so a hidden value never sends you on a pointless weave.
+-- Rend missing (or about to fall off) on the target. The game often hides the
+-- target's debuffs in combat (the lookup just returns nothing), so the addon
+-- also remembers your own Rend casts: a Rend you cast on this target within
+-- its duration counts as up, whatever the aura lookup says.
+local REND_DURATION = 21   -- top rank at 60; lower ranks are shorter
+local rendCastAt, rendCastGUID = 0, nil
+
+local function TargetGUID()
+    return Clean(UnitGUID("target"))
+end
+
 local function RendMissing()
     if not Known(S.Rend) then return false end
+    local sinceCast = GetTime() - rendCastAt
+    if sinceCast < REND_DURATION - 2 and (rendCastGUID == nil or rendCastGUID == TargetGUID()) then
+        return false
+    end
     local a = FindAura("target", S.Rend, "HARMFUL|PLAYER")
-    return not a or AuraLeft(a) < 2
+    if a then return AuraLeft(a) < 2 end
+    return true
 end
 
 local function NextAction()
@@ -453,6 +487,21 @@ local function NextAction()
     if stance == BATTLE and inCombat then
         local rendNext = not execute and db.rendWeave and RendMissing()
         if opLeft > 0 and Ready(S.Overpower) then
+            -- Hold Overpower for db.opDelay seconds after it becomes usable.
+            -- Use the time for Rend / Execute; otherwise show Overpower greyed
+            -- with the countdown (stay in Battle Stance, don't swap back).
+            local hold = opUsableSince > 0 and (db.opDelay - (GetTime() - opUsableSince)) or 0
+            -- Never hold past the end of the window: leave 1s to press it.
+            hold = math.min(hold, opLeft - 1)
+            if hold > 0 then
+                if execute and rage > SWAP_RAGE and Ready(S.Execute) then
+                    return S.Execute, "before Overpower", S.Overpower
+                end
+                if rendNext and Ready(S.Rend) then
+                    return S.Rend, "before Overpower", S.Overpower
+                end
+                return S.Overpower, string.format("in %.1fs", hold), nil, true
+            end
             return S.Overpower, "dodge", rendNext and S.Rend or S.BerserkerStance
         end
         if execute then
@@ -736,14 +785,15 @@ local function Update()
     local inCombat = UnitAffectingCombat("player")
     if not inCombat and not db.showOOC then frame:Hide(); return end
 
-    local ok, spell, why, thenSpell = pcall(NextAction)
+    TrackOverpowerUsable()
+    local ok, spell, why, thenSpell, held = pcall(NextAction)
     if not ok then
         Log("ERROR", "rotation: %s", tostring(spell))
-        spell, why, thenSpell = nil, nil, nil
+        spell, why, thenSpell, held = nil, nil, nil, nil
     end
 
     -- Nothing to press right now: show what you're waiting on, greyed out.
-    local waiting = false
+    local waiting = held == true
     if not spell and HasHostileTarget() then
         local ok2, wSpell, wWhy = pcall(NextWaiting)
         if not ok2 then
@@ -1012,6 +1062,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
         if db.rendWeave == nil then db.rendWeave = true end
+        db.opDelay = db.opDelay or 3                -- hold Overpower this long once usable in Battle Stance
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
         db.hamstringRage = db.hamstringRage or 30   -- keep this much for Bloodthirst/Whirlwind
         db.scale = db.scale or 1
@@ -1052,8 +1103,14 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         Dbg("dodge -> Overpower window")
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         lastCast = GetTime()
-        local name = Clean(arg3) and Safe(C_Spell.GetSpellName, arg3)
-        if name == S.Overpower then dodgeAt = 0 end
+        -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
+        local spellID = Clean(arg2)
+        local name = spellID and Safe(C_Spell.GetSpellName, spellID)
+        if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
+        if name == S.Rend then
+            rendCastAt, rendCastGUID = GetTime(), TargetGUID()
+            Dbg("Rend cast - counted as up for %ds", REND_DURATION - 2)
+        end
     end
 end
 
@@ -1088,6 +1145,9 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
     elseif cmd == "sunder" then
         db.sunder = not db.sunder
         Print("Sunder Armor suggestions", db.sunder and "on" or "off")
+    elseif cmd == "opdelay" and tonumber(arg) then
+        db.opDelay = math.max(0, tonumber(arg))
+        Print("Overpower held for", db.opDelay, "seconds once usable in Battle Stance")
     elseif cmd == "rend" then
         db.rendWeave = not db.rendWeave
         Print("Rend weave", db.rendWeave and "on" or "off")
@@ -1158,6 +1218,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh glow       CDM Overpower glow:", db.glow and "on" or "off", "(/wrh glow test)")
         print("  /wrh sunder     Sunder suggestions:", db.sunder and "on" or "off")
         print("  /wrh rend       Rend weave:", db.rendWeave and "on" or "off")
+        print("  /wrh opdelay <n>  hold Overpower once usable in Battle Stance:", db.opDelay, "s (0 = off)")
         print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
         print("  /wrh hs <n>     Heroic Strike rage threshold:", db.hsRage)
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
