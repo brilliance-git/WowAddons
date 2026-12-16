@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.5.3
+- Sunder Armor is skipped by default (a saved "on" is switched off once). `/wrh sunder` turns it back on.
+
 ## 1.5.2
 - Fixed: Sunder Armor kept being suggested at 5 stacks. Target debuffs are hidden from addons in combat, so stacks read 0. Your own Sunder casts are now counted per target (max 5, 30s, refreshed by each cast); a readable aura still wins when it shows more.
 

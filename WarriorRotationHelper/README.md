@@ -9,7 +9,7 @@ Run `.\scripts\deploy.ps1 WarriorRotationHelper` from the repo root (see the [re
 ## The rotation icon
 
 Single target:
-Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Heroic Strike (60+ rage) > Hamstring spam (30+ rage)
+Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 (off by default) > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Heroic Strike (60+ rage) > Hamstring spam (30+ rage)
 
 Execute (under 20%):
 Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute > Berserker Rage (when you can't Execute)
@@ -47,7 +47,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh reset`: put the icon back in the default spot and size
 - `/wrh spec`: this spec group: automatic, always on, or always off
 - `/wrh glow`: CDM Overpower glow on/off; `/wrh glow test` shows it once
-- `/wrh sunder`: Sunder Armor suggestions on/off
+- `/wrh sunder`: Sunder Armor suggestions on/off (off by default)
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
