@@ -9,16 +9,20 @@ Run `.\scripts\deploy.ps1 WarriorRotationHelper` from the repo root (see the [re
 ## The rotation icon
 
 Single target:
-Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Hamstring (with Windfury Totem) > Heroic Strike (60+ rage)
+Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Heroic Strike (60+ rage) > Hamstring spam (30+ rage)
 
 Execute (under 20%):
 Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute > Berserker Rage (when you can't Execute)
 
-Before an Overpower swap it suggests spending rage down to 25, since that's what a stance swap keeps. Death Wish and potions are left to you.
+**Overpower:** while the window is open the icon gets a pulsing orange border and an "OVERPOWER 3.2" countdown above it. A small icon to the right shows what comes next: Battle Stance > Overpower > Rend (if it's missing) > Berserker Stance. Before an Overpower swap it suggests spending rage down to 25, since that's what a stance swap keeps. Death Wish and potions are left to you.
+
+**Rend weave:** when Rend is missing, Bloodthirst and Whirlwind are both 2.5s+ away and you have little rage to lose (35 or less), it sends you to Battle Stance for Rend and back. `/wrh rend` turns it off.
+
+**Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage, after Heroic Strike. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
 
 It only shows for Fury: you know Bloodthirst and not Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
-The icon shows in combat with a hostile target. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
+The icon shows in combat with a hostile target: bright when you can press the spell, greyed out (with the time left or rage needed) when it is the next one you are waiting on. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
 
 This client makes some values "secret" during combat (cooldowns, sometimes auras and health). The addon skips anything it can't read instead of erroring, and logs it once. `/wrh probe` in combat records which values are readable.
 
@@ -44,6 +48,8 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh spec`: this spec group: automatic, always on, or always off
 - `/wrh glow`: CDM Overpower glow on/off; `/wrh glow test` shows it once
 - `/wrh sunder`: Sunder Armor suggestions on/off
+- `/wrh rend`: Rend weave on/off
+- `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
 - `/wrh hs <n>`: Heroic Strike rage threshold (default 60)
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat

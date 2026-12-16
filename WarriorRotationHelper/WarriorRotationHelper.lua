@@ -4,7 +4,10 @@
 -- Single target:
 --   Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 >
 --   Whirlwind > Overpower (-> Rend if missing) > Bloodthirst > Reckless Swings >
---   Berserker Rage > Hamstring (with Windfury Totem) > Heroic Strike (60+ rage)
+--   Berserker Rage > Rend weave (Rend missing, BT/WW 2.5s+ away, little rage) >
+--   Heroic Strike (60+ rage) > Hamstring spam (30+ rage; or Windfury only)
+-- While the Overpower window is open the icon gets a pulsing orange border and
+-- an "OVERPOWER 3.2" countdown, and a small icon shows what comes next.
 -- Execute (<20%):
 --   Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if
 --   above 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute >
@@ -28,6 +31,8 @@
 -- /wrh spec       this spec group: auto -> always on -> always off
 -- /wrh glow       toggle the CDM Overpower glow (/wrh glow test to preview)
 -- /wrh sunder     toggle Sunder Armor suggestions
+-- /wrh rend       toggle the Rend weave
+-- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
 -- /wrh hs <n>     Heroic Strike rage threshold (default 60)
 -- /wrh ooc        toggle showing the icon out of combat
 -- /wrh minimap    show/hide the minimap button
@@ -415,7 +420,15 @@ local function GlowTick()
 end
 
 -- The rotation ---------------------------------------------------------------
--- Returns spellName, reason
+-- Returns spellName, reason, thenSpell (what comes right after, shown small).
+
+-- Rend missing (or about to fall off) on the target. An unreadable aura
+-- counts as "up", so a hidden value never sends you on a pointless weave.
+local function RendMissing()
+    if not Known(S.Rend) then return false end
+    local a = FindAura("target", S.Rend, "HARMFUL|PLAYER")
+    return not a or AuraLeft(a) < 2
+end
 
 local function NextAction()
     local rage    = Rage()
@@ -438,15 +451,16 @@ local function NextAction()
     local opLeft = OverpowerWindowLeft()
 
     if stance == BATTLE and inCombat then
+        local rendNext = not execute and db.rendWeave and RendMissing()
         if opLeft > 0 and Ready(S.Overpower) then
-            return S.Overpower, "dodge"
+            return S.Overpower, "dodge", rendNext and S.Rend or S.BerserkerStance
         end
         if execute then
             if rage > SWAP_RAGE and Ready(S.Execute) then
-                return S.Execute, "spend rage before swapping"
+                return S.Execute, "spend rage before swapping", S.BerserkerStance
             end
-        elseif not FindAura("target", S.Rend, "HARMFUL|PLAYER") and Ready(S.Rend) then
-            return S.Rend, "not up"
+        elseif rendNext and Ready(S.Rend) then
+            return S.Rend, "Rend weave", S.BerserkerStance
         end
         return S.BerserkerStance, "back to Berserker"
     end
@@ -461,14 +475,15 @@ local function NextAction()
         if CooldownLeft(S.Overpower) > opLeft then return nil end
         -- Dump rage down to 25 first, as long as the window allows.
         if rage > SWAP_RAGE and opLeft > 1.6 then
-            if execute and Ready(S.Execute) then return S.Execute, "dump rage, then Battle Stance" end
-            if Ready(S.Bloodthirst) then return S.Bloodthirst, "dump rage, then Battle Stance" end
-            if Ready(S.Whirlwind) then return S.Whirlwind, "dump rage, then Battle Stance" end
+            local why = "dump rage to " .. SWAP_RAGE
+            if execute and Ready(S.Execute) then return S.Execute, why, S.BattleStance end
+            if Ready(S.Bloodthirst) then return S.Bloodthirst, why, S.BattleStance end
+            if Ready(S.Whirlwind) then return S.Whirlwind, why, S.BattleStance end
             if not HeroicStrikeQueued() and Ready(S.HeroicStrike) and rage - RageCost(S.HeroicStrike) >= SWAP_RAGE - 5 then
-                return S.HeroicStrike, "dump rage, then Battle Stance"
+                return S.HeroicStrike, why, S.BattleStance
             end
         end
-        return S.BattleStance, string.format("Overpower window %.1fs", opLeft)
+        return S.BattleStance, "for Overpower", S.Overpower
     end
 
     -- 2. Recklessness in the last 15s of Death Wish
@@ -501,13 +516,55 @@ local function NextAction()
     if Ready(S.Bloodthirst) then return S.Bloodthirst end
     if Ready(S.RecklessSwings) then return S.RecklessSwings end
     if Ready(S.BerserkerRage) then return S.BerserkerRage end
-    if FindAura("player", S.WindfuryTotem, "HELPFUL") and Ready(S.Hamstring) then
-        return S.Hamstring, "Windfury procs"
+
+    -- Rend weave: Rend is missing and the main spells are a while off, so
+    -- there's time to swap, Rend, and swap back. Only with little rage to lose.
+    if db.rendWeave and inCombat and RendMissing() and rage <= SWAP_RAGE + 10
+        and CooldownLeft(S.Bloodthirst) >= 2.5 and CooldownLeft(S.Whirlwind) >= 2.5
+        and Known(S.BattleStance) then
+        return S.BattleStance, "Rend weave", S.Rend
     end
+
+    -- Heroic Strike is on your next swing (no global cooldown), so it goes
+    -- before the Hamstring filler rather than being starved by it.
     if rage >= db.hsRage and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
         return S.HeroicStrike, "rage " .. rage
     end
+
+    -- Hamstring spam: fill free global cooldowns (more swings = more procs).
+    if db.hamstring ~= "off" and rage >= db.hamstringRage and Ready(S.Hamstring) then
+        local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
+        if db.hamstring == "always" or wf then
+            return S.Hamstring, wf and "Windfury procs" or "filler"
+        end
+    end
     return nil
+end
+
+-- When nothing can be pressed right now: the spell you're waiting on, so the
+-- icon always shows something in combat. Picks the main spell (Bloodthirst /
+-- Whirlwind, or Execute in execute phase) that is ready soonest.
+-- Returns spellName, reason.
+local function NextWaiting()
+    local execute = TargetHealthPct() < EXECUTE_PCT
+    local candidates = execute and { S.Execute, S.Whirlwind, S.Bloodthirst }
+        or { S.Bloodthirst, S.Whirlwind }
+    local rage = Rage()
+    local best, bestWait
+    for _, name in ipairs(candidates) do
+        if Known(name) then
+            local wait = CooldownLeft(name)
+            if not best or wait < bestWait then best, bestWait = name, wait end
+        end
+    end
+    if not best then return nil end
+    if bestWait > READY_SLACK then
+        if bestWait == math.huge then return best, "cooldown" end
+        return best, string.format("%.1fs", bestWait)
+    end
+    local short = RageCost(best) - rage
+    if short > 0 then return best, "need " .. short .. " rage" end
+    return best, "waiting"
 end
 
 -- UI -------------------------------------------------------------------------
@@ -547,6 +604,30 @@ label:SetPoint("TOP", frame, "BOTTOM", 0, -4)
 
 local reason = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 reason:SetPoint("TOP", label, "BOTTOM", 0, -1)
+
+-- "Then" icon: the spell that comes right after (Battle Stance -> Overpower
+-- -> Rend -> Berserker Stance), small, to the right of the main icon.
+local thenFrame = CreateFrame("Frame", nil, frame)
+thenFrame:SetSize(30, 30)
+thenFrame:SetPoint("LEFT", frame, "RIGHT", 16, 0)
+local thenIcon = thenFrame:CreateTexture(nil, "ARTWORK")
+thenIcon:SetAllPoints()
+thenIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+local thenBorder = thenFrame:CreateTexture(nil, "BACKGROUND")
+thenBorder:SetPoint("TOPLEFT", -1, 1)
+thenBorder:SetPoint("BOTTOMRIGHT", 1, -1)
+thenBorder:SetColorTexture(0, 0, 0, 1)
+local thenArrow = thenFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+thenArrow:SetPoint("RIGHT", thenFrame, "LEFT", -2, 0)
+thenArrow:SetText(">")
+thenFrame:Hide()
+
+-- Overpower alert: big countdown above the icon and a pulsing orange border
+-- for as long as the Overpower window is open.
+local opBanner = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+opBanner:SetPoint("BOTTOM", frame, "TOP", 0, 6)
+opBanner:SetTextColor(1, 0.5, 0)
+opBanner:Hide()
 
 -- Move mode (unlocked): green box, drag to move, mouse wheel to resize,
 -- right-click to lock. Shown whatever the spec/combat state so it can be placed.
@@ -596,6 +677,10 @@ end)
 local function ShowMoveMode()
     icon:SetTexture(Texture(S.Bloodthirst))
     icon:SetDesaturated(false)
+    icon:SetVertexColor(1, 1, 1)
+    border:SetColorTexture(0, 0, 0, 1)
+    thenFrame:Hide()
+    opBanner:Hide()
     label:SetText("")
     reason:SetText("")
     frame:Show()
@@ -651,26 +736,60 @@ local function Update()
     local inCombat = UnitAffectingCombat("player")
     if not inCombat and not db.showOOC then frame:Hide(); return end
 
-    local ok, spell, why = pcall(NextAction)
+    local ok, spell, why, thenSpell = pcall(NextAction)
     if not ok then
         Log("ERROR", "rotation: %s", tostring(spell))
-        spell, why = nil, nil
+        spell, why, thenSpell = nil, nil, nil
+    end
+
+    -- Nothing to press right now: show what you're waiting on, greyed out.
+    local waiting = false
+    if not spell and HasHostileTarget() then
+        local ok2, wSpell, wWhy = pcall(NextWaiting)
+        if not ok2 then
+            Log("ERROR", "waiting: %s", tostring(wSpell))
+        elseif wSpell then
+            spell, why, waiting = wSpell, wWhy, true
+        end
     end
 
     if spell then
         icon:SetTexture(Texture(spell))
-        icon:SetDesaturated(false)
+        icon:SetDesaturated(waiting)
+        icon:SetVertexColor(waiting and 0.6 or 1, waiting and 0.6 or 1, waiting and 0.6 or 1)
         label:SetText(spell)
+        label:SetTextColor(waiting and 0.6 or 1, waiting and 0.6 or 0.82, waiting and 0.6 or 0)
         reason:SetText(why or "")
         frame:Show()
+
+        if thenSpell and not waiting then
+            thenIcon:SetTexture(Texture(thenSpell))
+            thenFrame:Show()
+        else
+            thenFrame:Hide()
+        end
+
+        -- Overpower alert while the window is open (whatever the main icon says).
+        local opLeft = OverpowerWindowLeft()
+        if opLeft > 0 and Known(S.Overpower) then
+            opBanner:SetText(string.format("OVERPOWER %.1f", opLeft))
+            opBanner:Show()
+            local pulse = 0.55 + 0.45 * math.abs(math.sin(GetTime() * 5))
+            border:SetColorTexture(1, 0.5, 0, pulse)
+        else
+            opBanner:Hide()
+            border:SetColorTexture(0, 0, 0, 1)
+        end
     else
         frame:Hide()
     end
-    if spell ~= lastShown then
-        Dbg("-> %s %s (rage %d, target %.0f%%, stance %d)", tostring(spell), why or "",
+    local key = tostring(spell) .. (waiting and " (waiting)" or "")
+        .. (thenSpell and (" then " .. thenSpell) or "")
+    if key ~= lastShown then
+        Dbg("-> %s %s (rage %d, target %.0f%%, stance %d)", key, why or "",
             Rage(), TargetHealthPct(), Stance())
     end
-    lastShown = spell
+    lastShown = key
 end
 
 local ticker = CreateFrame("Frame")
@@ -892,6 +1011,9 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.verboseLog == nil then db.verboseLog = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
+        if db.rendWeave == nil then db.rendWeave = true end
+        db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
+        db.hamstringRage = db.hamstringRage or 30   -- keep this much for Bloodthirst/Whirlwind
         db.scale = db.scale or 1
         db.log = db.log or {}
         db.minimap = db.minimap or { angle = 200, hide = false }
@@ -966,6 +1088,17 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
     elseif cmd == "sunder" then
         db.sunder = not db.sunder
         Print("Sunder Armor suggestions", db.sunder and "on" or "off")
+    elseif cmd == "rend" then
+        db.rendWeave = not db.rendWeave
+        Print("Rend weave", db.rendWeave and "on" or "off")
+    elseif cmd == "hamstring" then
+        if arg == "always" or arg == "wf" or arg == "off" then
+            db.hamstring = arg
+        elseif tonumber(arg) then
+            db.hamstringRage = tonumber(arg)
+        end
+        Print("Hamstring spam:", db.hamstring == "always" and "always" or db.hamstring == "wf"
+            and "only with Windfury Totem" or "off", "| min rage", db.hamstringRage)
     elseif cmd == "hs" and tonumber(arg) then
         db.hsRage = tonumber(arg)
         Print("Heroic Strike at", db.hsRage, "rage")
@@ -1024,6 +1157,8 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh spec       this spec group: auto / always on / always off -", specText)
         print("  /wrh glow       CDM Overpower glow:", db.glow and "on" or "off", "(/wrh glow test)")
         print("  /wrh sunder     Sunder suggestions:", db.sunder and "on" or "off")
+        print("  /wrh rend       Rend weave:", db.rendWeave and "on" or "off")
+        print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
         print("  /wrh hs <n>     Heroic Strike rage threshold:", db.hsRage)
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
         print("  /wrh minimap    show/hide the minimap button")
