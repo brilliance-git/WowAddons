@@ -14,9 +14,9 @@ Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 > Whirlwind >
 Execute (under 20%):
 Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute > Berserker Rage (when you can't Execute)
 
-**Overpower:** while the window is open the icon gets a pulsing orange border and an "OVERPOWER 3.2" countdown above it. A small icon to the right shows what comes next: Battle Stance > Overpower > Rend (if it's missing) > Berserker Stance. Before an Overpower swap it suggests spending rage down to 25, since that's what a stance swap keeps. Death Wish and potions are left to you.
+**Overpower:** it only swaps in a gap (Bloodthirst and Whirlwind both 1.5s+ away, 2.5s+ of the window left). while the window is open the icon gets a pulsing orange border and an "OVERPOWER 3.2" countdown above it. A small icon to the right shows what comes next: Battle Stance > Overpower > Rend (if it's missing) > Berserker Stance. Before an Overpower swap it suggests spending rage down to 25, since that's what a stance swap keeps. Death Wish and potions are left to you.
 
-**Rend weave:** when Rend is missing, Bloodthirst and Whirlwind are both 2.5s+ away and you have little rage to lose (35 or less), it sends you to Battle Stance for Rend and back. `/wrh rend` turns it off.
+**Rend weave:** when Rend is missing, Bloodthirst and Whirlwind are both 4s+ away and you have under 30 rage, it sends you to Battle Stance for Rend and back. `/wrh rend` turns it off.
 
 **Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage, after Heroic Strike. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
 

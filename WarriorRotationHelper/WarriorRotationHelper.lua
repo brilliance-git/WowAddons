@@ -50,6 +50,9 @@ local SHOUT_REFRESH  = 3     -- refresh Battle Shout with this many seconds left
 local SHOUT_PRE_EXEC = 30    -- ...or this many, when the target is nearly in execute
 local RECK_DW_LEFT   = 15    -- Recklessness when Death Wish has <= this left
 local READY_SLACK    = 0.4   -- treat a cooldown with this little left as ready
+local OP_MIN_WINDOW  = 2.5   -- only swap for Overpower with this much of the window left
+local OP_GAP         = 1.5   -- ...and when Bloodthirst/Whirlwind are at least this far off
+local REND_GAP       = 4     -- Rend weave only when Bloodthirst/Whirlwind are this far off
 
 -- Stance indices from GetShapeshiftForm()
 local BATTLE, DEFENSIVE, BERSERKER = 1, 2, 3
@@ -181,10 +184,18 @@ local function Texture(name)
     return info and Clean(info.iconID) or 134400
 end
 
+-- Your rage, or nil when the game hides it (it does in combat on this client).
 local function Rage()
     local r = Safe(UnitPower, "player", Enum and Enum.PowerType and Enum.PowerType.Rage or 1)
-    if r == nil then Unreadable("rage"); return 0 end
+    if r == nil then Unreadable("rage") end
     return r
+end
+
+-- C_Spell.IsSpellUsable -> usable, notEnoughRage (nil when hidden). It ignores
+-- cooldowns but knows stance, target and rage, so it stands in for the hidden
+-- rage: e.g. Bloodthirst "not enough rage" means under 30.
+local function Usable(name)
+    return Safe(C_Spell.IsSpellUsable, name)
 end
 
 local function Stance()
@@ -221,11 +232,36 @@ local function RageCost(name)
     return 0
 end
 
--- Known, off cooldown and affordable (stance is checked by the caller).
+-- Known, off cooldown and affordable. With rage hidden, asks the game whether
+-- the spell is usable (which also covers stance and target, e.g. Execute only
+-- under 20%); if that is hidden too, assumes yes.
 local function Ready(name)
     if not Known(name) then return false end
     if CooldownLeft(name) > READY_SLACK then return false end
-    return Rage() >= RageCost(name)
+    local rage = Rage()
+    if rage then return rage >= RageCost(name) end
+    local usable = Usable(name)
+    if usable == nil then return true end
+    return usable
+end
+
+-- Do you have at least n rage? true / false, or nil when it can't be told.
+-- With rage hidden, uses the cheapest known spell costing n or more: if the
+-- game says it's affordable, you have at least its cost.
+local RAGE_PROBES = { S.Hamstring, S.Sunder, S.HeroicStrike, S.Whirlwind, S.Bloodthirst }
+local function RageAtLeast(n)
+    local rage = Rage()
+    if rage then return rage >= n end
+    local probe, probeCost
+    for _, name in ipairs(RAGE_PROBES) do
+        local cost = Known(name) and RageCost(name) or 0
+        if cost >= n and (not probeCost or cost < probeCost) then probe, probeCost = name, cost end
+    end
+    if not probe then return nil end
+    local usable, noRage = Usable(probe)
+    if noRage == true then return false end
+    if usable == true then return true end
+    return nil
 end
 
 -- Aura lookup that works whether or not GetAuraDataBySpellName exists.
@@ -255,6 +291,7 @@ local function AuraStacks(a)
     return Clean(a.applications) or 0
 end
 
+-- Target health %, or nil when the game hides it (it does in combat).
 local function TargetHealthPct()
     local hp, max = Safe(UnitHealth, "target"), Safe(UnitHealthMax, "target")
     if hp and max and max > 0 then return hp / max * 100 end
@@ -263,7 +300,17 @@ local function TargetHealthPct()
         if pct then return pct <= 1 and pct * 100 or pct end
     end
     if UnitExists("target") then Unreadable("target health") end
-    return 100
+    return nil
+end
+
+-- Execute phase. With health hidden: the game only makes Execute usable (or
+-- "not enough rage") when the target is under 20%.
+local function IsExecutePhase()
+    local pct = TargetHealthPct()
+    if pct then return pct < EXECUTE_PCT end
+    if not Known(S.Execute) then return false end
+    local usable, noRage = Usable(S.Execute)
+    return usable == true or noRage == true
 end
 
 local function HasHostileTarget()
@@ -279,8 +326,16 @@ end
 
 -- Overpower window tracking ------------------------------------------------
 
-local lastCast = 0
+local lastCast = 0  -- GetTime() of your last attack (see ATTACKS)
 local dodgeAt = 0   -- GetTime() of the last dodge we believe was yours
+
+-- Casts that can be dodged: only these make a dodge right after count as yours.
+local ATTACKS = {}
+for _, name in ipairs({ S.Bloodthirst, S.Whirlwind, S.HeroicStrike, S.Hamstring, S.Sunder,
+                        S.Execute, S.Rend, S.Overpower, S.RecklessSwings, "Cleave",
+                        "Mortal Strike", "Slam", "Pummel" }) do
+    ATTACKS[name] = true
+end
 
 local function OverpowerWindowLeft()
     -- In Battle Stance the game knows exactly.
@@ -465,16 +520,19 @@ local function RendMissing()
 end
 
 local function NextAction()
-    local rage    = Rage()
     local stance  = Stance()
-    local pct     = TargetHealthPct()
-    local execute = pct < EXECUTE_PCT
+    local pct     = TargetHealthPct()          -- nil in combat (hidden)
+    local execute = IsExecutePhase()
     local inCombat = UnitAffectingCombat("player")
+    -- Rage checks: true / false, or nil when even the spell-usable trick can't tell.
+    local over25  = RageAtLeast(SWAP_RAGE + 1)  -- with rage hidden: "can afford Bloodthirst"
+    local over30  = RageAtLeast(30)
 
     -- 1. Battle Shout
     local shout = FindAura("player", S.BattleShout, "HELPFUL")
     local shoutLeft = AuraLeft(shout)
-    local refreshAt = (not execute and pct < EXECUTE_PCT + 10) and SHOUT_PRE_EXEC or SHOUT_REFRESH
+    local nearExecute = pct and not execute and pct < EXECUTE_PCT + 10
+    local refreshAt = nearExecute and SHOUT_PRE_EXEC or SHOUT_REFRESH
     if Known(S.BattleShout) and shoutLeft <= refreshAt and Ready(S.BattleShout) then
         return S.BattleShout, shout and "refresh" or "missing"
     end
@@ -494,7 +552,7 @@ local function NextAction()
             -- Never hold past the end of the window: leave 1s to press it.
             hold = math.min(hold, opLeft - 1)
             if hold > 0 then
-                if execute and rage > SWAP_RAGE and Ready(S.Execute) then
+                if execute and over25 and Ready(S.Execute) then
                     return S.Execute, "before Overpower", S.Overpower
                 end
                 if rendNext and Ready(S.Rend) then
@@ -505,7 +563,7 @@ local function NextAction()
             return S.Overpower, "dodge", rendNext and S.Rend or S.BerserkerStance
         end
         if execute then
-            if rage > SWAP_RAGE and Ready(S.Execute) then
+            if over25 and Ready(S.Execute) then
                 return S.Execute, "spend rage before swapping", S.BerserkerStance
             end
         elseif rendNext and Ready(S.Rend) then
@@ -519,16 +577,25 @@ local function NextAction()
         return S.BerserkerStance, "wrong stance"
     end
 
+    -- Is a main spell (Bloodthirst / Whirlwind) coming up within `secs`?
+    -- Swaps (Overpower, Rend weave) only go in gaps, never in front of these.
+    local function mainSoon(secs)
+        return (Known(S.Bloodthirst) and CooldownLeft(S.Bloodthirst) < secs)
+            or (Known(S.Whirlwind) and CooldownLeft(S.Whirlwind) < secs)
+    end
+
     local function overpowerStep()
         if opLeft <= 0 or not Known(S.Overpower) then return nil end
         if CooldownLeft(S.Overpower) > opLeft then return nil end
-        -- Dump rage down to 25 first, as long as the window allows.
-        if rage > SWAP_RAGE and opLeft > 1.6 then
+        -- Not enough of the window left to swap (1s) and press it.
+        if opLeft < OP_MIN_WINDOW then return nil end
+        -- Only in a gap: Bloodthirst / Whirlwind ready soon come first.
+        if mainSoon(OP_GAP) then return nil end
+        -- Rage above 25 is lost in the swap: spend it first if there's time.
+        if over25 and opLeft > OP_MIN_WINDOW + 1.5 then
             local why = "dump rage to " .. SWAP_RAGE
             if execute and Ready(S.Execute) then return S.Execute, why, S.BattleStance end
-            if Ready(S.Bloodthirst) then return S.Bloodthirst, why, S.BattleStance end
-            if Ready(S.Whirlwind) then return S.Whirlwind, why, S.BattleStance end
-            if not HeroicStrikeQueued() and Ready(S.HeroicStrike) and rage - RageCost(S.HeroicStrike) >= SWAP_RAGE - 5 then
+            if not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
                 return S.HeroicStrike, why, S.BattleStance
             end
         end
@@ -550,8 +617,8 @@ local function NextAction()
     end
 
     if execute then
-        local spell, why = overpowerStep()
-        if spell then return spell, why end
+        local spell, why, thenSpell = overpowerStep()
+        if spell then return spell, why, thenSpell end
         if Ready(S.Whirlwind) then return S.Whirlwind end
         if Ready(S.RecklessSwings) then return S.RecklessSwings end
         if Ready(S.Execute) then return S.Execute end
@@ -560,28 +627,30 @@ local function NextAction()
     end
 
     if Ready(S.Whirlwind) then return S.Whirlwind end
-    local spell, why = overpowerStep()
-    if spell then return spell, why end
+    local spell, why, thenSpell = overpowerStep()
+    if spell then return spell, why, thenSpell end
     if Ready(S.Bloodthirst) then return S.Bloodthirst end
     if Ready(S.RecklessSwings) then return S.RecklessSwings end
     if Ready(S.BerserkerRage) then return S.BerserkerRage end
 
-    -- Rend weave: Rend is missing and the main spells are a while off, so
-    -- there's time to swap, Rend, and swap back. Only with little rage to lose.
-    if db.rendWeave and inCombat and RendMissing() and rage <= SWAP_RAGE + 10
-        and CooldownLeft(S.Bloodthirst) >= 2.5 and CooldownLeft(S.Whirlwind) >= 2.5
-        and Known(S.BattleStance) then
+    -- Rend weave: Rend is missing, Bloodthirst and Whirlwind are a while off,
+    -- and you're under 30 rage, so the swap loses little.
+    if db.rendWeave and inCombat and RendMissing() and over30 == false
+        and not mainSoon(REND_GAP) and Known(S.BattleStance) then
         return S.BattleStance, "Rend weave", S.Rend
     end
 
     -- Heroic Strike is on your next swing (no global cooldown), so it goes
-    -- before the Hamstring filler rather than being starved by it.
-    if rage >= db.hsRage and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
-        return S.HeroicStrike, "rage " .. rage
+    -- before the Hamstring filler rather than being starved by it. Needs real
+    -- rage numbers (hidden in combat: no spell costs 60 to test it with).
+    local hsRage = RageAtLeast(db.hsRage)
+    if hsRage and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
+        return S.HeroicStrike, "rage " .. db.hsRage .. "+"
     end
 
-    -- Hamstring spam: fill free global cooldowns (more swings = more procs).
-    if db.hamstring ~= "off" and rage >= db.hamstringRage and Ready(S.Hamstring) then
+    -- Hamstring spam: fill free global cooldowns (more swings = more procs),
+    -- keeping enough rage for Bloodthirst / Whirlwind.
+    if db.hamstring ~= "off" and RageAtLeast(db.hamstringRage) and Ready(S.Hamstring) then
         local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
         if db.hamstring == "always" or wf then
             return S.Hamstring, wf and "Windfury procs" or "filler"
@@ -595,10 +664,8 @@ end
 -- Whirlwind, or Execute in execute phase) that is ready soonest.
 -- Returns spellName, reason.
 local function NextWaiting()
-    local execute = TargetHealthPct() < EXECUTE_PCT
-    local candidates = execute and { S.Execute, S.Whirlwind, S.Bloodthirst }
+    local candidates = IsExecutePhase() and { S.Execute, S.Whirlwind, S.Bloodthirst }
         or { S.Bloodthirst, S.Whirlwind }
-    local rage = Rage()
     local best, bestWait
     for _, name in ipairs(candidates) do
         if Known(name) then
@@ -607,13 +674,8 @@ local function NextWaiting()
         end
     end
     if not best then return nil end
-    if bestWait > READY_SLACK then
-        if bestWait == math.huge then return best, "cooldown" end
-        return best, string.format("%.1fs", bestWait)
-    end
-    local short = RageCost(best) - rage
-    if short > 0 then return best, "need " .. short .. " rage" end
-    return best, "waiting"
+    if bestWait > READY_SLACK then return best, "cooldown" end
+    return best, "need rage"
 end
 
 -- UI -------------------------------------------------------------------------
@@ -837,8 +899,8 @@ local function Update()
     local key = tostring(spell) .. (waiting and " (waiting)" or "")
         .. (thenSpell and (" then " .. thenSpell) or "")
     if key ~= lastShown then
-        Dbg("-> %s %s (rage %d, target %.0f%%, stance %d)", key, why or "",
-            Rage(), TargetHealthPct(), Stance())
+        Dbg("-> %s %s (rage %s, target %s%%, stance %d)", key, why or "",
+            tostring(Rage() or "hidden"), tostring(TargetHealthPct() or "hidden"), Stance())
     end
     lastShown = key
 end
@@ -984,7 +1046,9 @@ local function Describe(v)
     return tostring(v)
 end
 
-local function Probe()
+local probedThisSession = false
+
+local function Probe(quiet)
     local lines = {}
     local function add(name, fn)
         local ok, v = pcall(fn)
@@ -999,7 +1063,14 @@ local function Probe()
     add("BT.duration", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).duration end)
     add("BT.isActive", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).isActive end)
     add("BT.usable", function() return C_Spell.IsSpellUsable(S.Bloodthirst) end)
+    add("BT.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Bloodthirst)) end)
     add("OP.usable", function() return C_Spell.IsSpellUsable(S.Overpower) end)
+    add("Exec.usable", function() return C_Spell.IsSpellUsable(S.Execute) end)
+    add("Exec.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Execute)) end)
+    add("rendAura", function()
+        local a = C_UnitAuras.GetAuraDataBySpellName("target", S.Rend, "HARMFUL|PLAYER")
+        return a and a.expirationTime or "none"
+    end)
     add("shout", function() return FindAura("player", S.BattleShout, "HELPFUL") ~= nil end)
     add("shout.exp", function()
         local a = C_UnitAuras.GetAuraDataBySpellName("player", S.BattleShout, "HELPFUL")
@@ -1011,7 +1082,7 @@ local function Probe()
     end)
     local text = table.concat(lines, ", ")
     Log("INFO", "probe: %s", text)
-    Print("probe logged:", text)
+    if not quiet then Print("probe logged:", text) end
 end
 
 -- Events -----------------------------------------------------------------------
@@ -1087,6 +1158,18 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- Entering combat: leave move mode so the rotation shows.
         if not db.locked then LockIcon(true) end
+        -- Once per session, record what the game hides in combat (to the log only).
+        if not probedThisSession then
+            probedThisSession = true
+            C_Timer.After(3, function()
+                if UnitAffectingCombat("player") then
+                    local ok, err = pcall(Probe, true)
+                    if not ok then Log("ERROR", "probe: %s", tostring(err)) end
+                else
+                    probedThisSession = false   -- fight already over; try next one
+                end
+            end)
+        end
     elseif SPEC_EVENTS[event] then
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
@@ -1103,10 +1186,11 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         dodgeAt = GetTime()
         Dbg("dodge -> Overpower window")
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        lastCast = GetTime()
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
         local name = spellID and Safe(C_Spell.GetSpellName, spellID)
+        -- Only attacks make a following dodge "yours" (not shouts, stances...).
+        if name and ATTACKS[name] then lastCast = GetTime() end
         if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
         if name == S.Rend then
             rendCastAt, rendCastGUID = GetTime(), TargetGUID()

@@ -1,5 +1,13 @@
 # Warrior Rotation Helper changelog
 
+## 1.5
+- Far fewer stance swaps. Your rage and the target's health are hidden from addons in combat, so rage read as 0: the rage dump never happened and every dodge went straight to "Battle Stance", and the Rend weave's low-rage check always passed. Rage is now judged from which spells the game says you can afford (Bloodthirst affordable = 30+ rage), and execute phase from whether Execute is usable.
+- Overpower swap only in a gap: Bloodthirst and Whirlwind both 1.5s+ away and 2.5s+ of the window left. The rage dump before it is Heroic Strike (or Execute), not Bloodthirst/Whirlwind.
+- Rend weave only under 30 rage with Bloodthirst and Whirlwind both 4s+ away.
+- A grouped dodge only counts as yours right after one of your attacks (not a shout or stance swap).
+- Heroic Strike at 60+ rage needs real rage numbers, so it isn't suggested while rage is hidden.
+- The first fight of each session logs a probe of what the game hides (in `/wrh log`).
+
 ## 1.4.1
 - While waiting, the icon is just greyed out with no text under it; the name and reason appear once it turns full colour (ready to press).
 
