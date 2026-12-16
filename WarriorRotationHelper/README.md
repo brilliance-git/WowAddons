@@ -49,6 +49,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh glow`: CDM Overpower glow on/off; `/wrh glow test` shows it once
 - `/wrh sunder`: Sunder Armor suggestions on/off
 - `/wrh rend`: Rend weave on/off
+- `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
 - `/wrh hs <n>`: Heroic Strike rage threshold (default 60)
 - `/wrh scale <n>`: icon scale

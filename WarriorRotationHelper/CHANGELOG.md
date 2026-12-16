@@ -1,5 +1,10 @@
 # Warrior Rotation Helper changelog
 
+## 1.4
+- In Battle Stance, Overpower is held for 3s once it becomes usable (`/wrh opdelay <n>`, 0 = off). Meanwhile the icon suggests Rend (if missing) or Execute (execute phase), or shows Overpower greyed with the countdown. The hold never runs into the last second of the window.
+- Fixed: Rend weave kept being suggested after Rend was applied. The game hides target debuffs in combat, so Rend looked missing; your own Rend casts now count as up for 19s on that target.
+- Fixed: your casts were never recognised (spell ID read from the wrong event argument), so casting Overpower didn't end its window early.
+
 ## 1.3
 - Overpower is unmissable: a pulsing orange border and an "OVERPOWER 3.2" countdown above the icon while the window is open.
 - A small "then" icon shows the next step: Battle Stance > Overpower > Rend > Berserker Stance, or Battle Stance after a rage dump.
