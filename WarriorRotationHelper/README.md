@@ -16,7 +16,11 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 Before an Overpower swap it suggests spending rage down to 25, since that's what a stance swap keeps. Death Wish and potions are left to you.
 
-It only shows for Fury builds (Bloodthirst known, or most points in Fury) and stays quiet for Prot Fury (5+ Protection points by default).
+It only shows for Fury: you know Bloodthirst and not Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
+
+The icon shows in combat with a hostile target. To move it, use `/wrh move` (or Shift+click the minimap button): drag it, scroll to resize, right-click when done. Every session starts locked, and combat locks it.
+
+This client makes some values "secret" during combat (cooldowns, sometimes auras and health). The addon skips anything it can't read instead of erroring, and logs it once. `/wrh probe` in combat records which values are readable.
 
 ## Overpower glow
 
@@ -33,14 +37,21 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 ## Commands
 
 - `/wrh`: show the options
-- `/wrh lock`: lock / unlock the icon (drag it while unlocked)
+- `/wrh toggle`: rotation icon on/off (the glow has its own toggle)
+- `/wrh move`: move mode: drag the icon, mouse wheel to resize, right-click to lock
+- `/wrh lock`: lock / unlock the icon
+- `/wrh reset`: put the icon back in the default spot and size
+- `/wrh spec`: this spec group: automatic, always on, or always off
 - `/wrh glow`: CDM Overpower glow on/off; `/wrh glow test` shows it once
 - `/wrh sunder`: Sunder Armor suggestions on/off
 - `/wrh hs <n>`: Heroic Strike rage threshold (default 60)
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat
-- `/wrh toggle`: rotation icon on/off (the glow has its own toggle)
-- `/wrh spec`: turn the Fury spec check off/on
-- `/wrh prot <n>`: Protection points that count as Prot Fury (default 5)
+- `/wrh minimap`: show / hide the minimap button
+- `/wrh probe`: log which game values the addon can read right now (use in combat)
 - `/wrh log`: copyable log window (`/wrh log verbose`, `/wrh log clear`)
 - `/wrh debug`: list which spells were found, print decisions and glow changes to chat
+
+## Minimap button
+
+Left-click: rotation icon on/off. Shift+left-click: move / lock the icon. Right-click: open the log. Drag it around the minimap.
