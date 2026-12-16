@@ -541,6 +541,32 @@ local function ShoutLeft()
     return math.max(0, shoutExpires - GetTime())
 end
 
+-- Sunder Armor stacks on the target. In combat the target's debuffs are
+-- hidden (stacks read 0), so your own Sunder casts are counted per target:
+-- each one adds a stack (max 5) and refreshes the 30s duration. A readable
+-- aura (e.g. other warriors' Sunders) wins when it shows more.
+local SUNDER_DURATION = 30
+local sunderGUID, sunderCount, sunderLast = nil, 0, 0
+
+local function NoteSunderCast()
+    local guid = TargetGUID()
+    if guid and guid == sunderGUID and GetTime() - sunderLast < SUNDER_DURATION then
+        sunderCount = math.min(5, sunderCount + 1)
+    else
+        sunderGUID, sunderCount = guid, 1
+    end
+    sunderLast = GetTime()
+    Dbg("Sunder cast - %d/5 counted", sunderCount)
+end
+
+local function SunderStacks()
+    local counted = 0
+    if GetTime() - sunderLast < SUNDER_DURATION and (sunderGUID == nil or sunderGUID == TargetGUID()) then
+        counted = sunderCount
+    end
+    return math.max(counted, AuraStacks(FindAura("target", S.Sunder, "HARMFUL")))
+end
+
 local function NextAction()
     local stance  = Stance()
     local pct     = TargetHealthPct()          -- nil in combat (hidden)
@@ -631,9 +657,9 @@ local function NextAction()
 
     -- 3. Sunder Armor to 5 stacks
     if db.sunder and Known(S.Sunder) then
-        local sunder = FindAura("target", S.Sunder, "HARMFUL")
-        if AuraStacks(sunder) < 5 and Ready(S.Sunder) then
-            return S.Sunder, AuraStacks(sunder) .. "/5"
+        local stacks = SunderStacks()
+        if stacks < 5 and Ready(S.Sunder) then
+            return S.Sunder, stacks .. "/5"
         end
     end
 
@@ -1213,6 +1239,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then lastCast = GetTime() end
         if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
+        if name == S.Sunder then NoteSunderCast() end
         if name == S.BattleShout then
             shoutExpires = GetTime() + SHOUT_DURATION
             C_Timer.After(0.2, NoteShoutAura)   -- use the real duration if readable
