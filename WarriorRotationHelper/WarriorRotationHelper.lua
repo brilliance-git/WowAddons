@@ -519,6 +519,28 @@ local function RendMissing()
     return true
 end
 
+-- Seconds left on Battle Shout (yours or another warrior's). In combat the
+-- game hides your buffs, so the lookup comes back empty and the shout looked
+-- missing. The expiry is remembered whenever it's readable (out of combat) and
+-- whenever you cast it; in combat the remembered expiry wins.
+local SHOUT_DURATION = 120
+local shoutExpires = 0
+
+local function NoteShoutAura()
+    local a = FindAura("player", S.BattleShout, "HELPFUL")
+    if a then
+        local exp = Clean(a.expirationTime)
+        if exp and exp > 0 then shoutExpires = exp end
+    elseif not UnitAffectingCombat("player") then
+        shoutExpires = 0   -- out of combat nothing is hidden: it's really gone
+    end
+end
+
+local function ShoutLeft()
+    NoteShoutAura()
+    return math.max(0, shoutExpires - GetTime())
+end
+
 local function NextAction()
     local stance  = Stance()
     local pct     = TargetHealthPct()          -- nil in combat (hidden)
@@ -529,12 +551,11 @@ local function NextAction()
     local over30  = RageAtLeast(30)
 
     -- 1. Battle Shout
-    local shout = FindAura("player", S.BattleShout, "HELPFUL")
-    local shoutLeft = AuraLeft(shout)
+    local shoutLeft = ShoutLeft()
     local nearExecute = pct and not execute and pct < EXECUTE_PCT + 10
     local refreshAt = nearExecute and SHOUT_PRE_EXEC or SHOUT_REFRESH
     if Known(S.BattleShout) and shoutLeft <= refreshAt and Ready(S.BattleShout) then
-        return S.BattleShout, shout and "refresh" or "missing"
+        return S.BattleShout, shoutLeft > 0 and "refresh" or "missing"
     end
 
     if not HasHostileTarget() then return nil end
@@ -1192,6 +1213,10 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then lastCast = GetTime() end
         if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
+        if name == S.BattleShout then
+            shoutExpires = GetTime() + SHOUT_DURATION
+            C_Timer.After(0.2, NoteShoutAura)   -- use the real duration if readable
+        end
         if name == S.Rend then
             rendCastAt, rendCastGUID = GetTime(), TargetGUID()
             Dbg("Rend cast - counted as up for %ds", REND_DURATION - 2)
