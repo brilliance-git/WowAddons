@@ -2,6 +2,10 @@
 -- Gear can't be changed in combat, so any swap that comes up in combat waits until it ends.
 
 local CARROT_ID = 11122
+
+-- The Forever client moved these into C_Item; the globals are nil there.
+local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+local EquipItemByName = (C_Item and C_Item.EquipItemByName) or EquipItemByName
 local TRINKET_SLOTS = { [13] = true, [14] = true }
 
 local f = CreateFrame("Frame")
@@ -143,7 +147,7 @@ SlashCmdList.CARROTSWAP = function(msg)
     db.slot = tonumber(msg)
     Print("carrot goes in " .. (db.slot == 13 and "top (13)" or "bottom (14)") .. " trinket slot.")
   else
-    Print(("v1.2, %s, slot %d. Commands: /carrot on | off | 13 | 14 | debug"):format(
+    Print(("v1.2.2, %s, slot %d. Commands: /carrot on | off | 13 | 14 | debug"):format(
       db.enabled and "enabled" or "disabled", db.slot))
   end
 end
