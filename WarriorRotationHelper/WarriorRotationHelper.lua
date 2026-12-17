@@ -642,8 +642,22 @@ local function SweepingCharges()
     return ssCharges
 end
 
--- Leaving combat: forget per-target timers and charges.
+-- Creature type per target GUID ("Dragonkin", "Giant", ...). Read on target
+-- change and every update while readable, so a type seen before the pull (or
+-- before the game hides it in combat) is kept for that mob.
+local creatureTypeByGUID = {}
+
+local function NoteTargetType()
+    local guid = TargetGUID()
+    if not guid then return nil end
+    local kind = Safe(UnitCreatureType, "target")
+    if type(kind) == "string" and kind ~= "" then creatureTypeByGUID[guid] = kind end
+    return creatureTypeByGUID[guid]
+end
+
+-- Leaving combat: forget per-target timers, creature types and charges.
 local function ClearCombatTracking()
+    wipe(creatureTypeByGUID)
     wipe(rendByGUID)
     wipe(sunderByGUID)
     for _, t in pairs(debuffByGUID) do wipe(t) end
@@ -667,11 +681,13 @@ local function CleaveQueued()
     return id ~= nil and Safe(IsCurrentSpell, id) == true
 end
 
--- Spearing Strike deals double damage to Giants and Dragonkin.
+-- Spearing Strike deals double damage to Giants and Dragonkin. Uses the cached
+-- type for this mob; an unknown type (never readable) counts as a normal mob,
+-- so it never defaults to the high priority.
 local SPEAR_BONUS = { Dragonkin = true, Giant = true }
 
 local function SpearBonusTarget()
-    local kind = Safe(UnitCreatureType, "target")
+    local kind = NoteTargetType()
     return kind ~= nil and SPEAR_BONUS[kind] == true
 end
 
@@ -709,10 +725,13 @@ local function ArmsNextAction()
         return S.SweepingStrikes, "cleave"
     end
 
-    -- Spearing Strike high on Giants / Dragonkin (double damage); below 85
-    -- rage (with rage hidden, assumed below)
+    -- Spearing Strike high on Giants / Dragonkin (double damage), Sweeping
+    -- Strikes charges or not (a cleaved 150% hit is a good use of one); below
+    -- 85 rage (with rage hidden, assumed below). Reading the type every update
+    -- also keeps this mob's cached type fresh.
+    local spearBonus = SpearBonusTarget()
     local spearOK = RageAtLeast(85) ~= true and Ready(S.SpearingStrike)
-    if spearOK and SpearBonusTarget() then return S.SpearingStrike, "double damage" end
+    if spearOK and spearBonus then return S.SpearingStrike, "double damage" end
 
     if Ready(S.MortalStrike) then return S.MortalStrike end
     if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "dodge" end
@@ -1458,6 +1477,7 @@ local function Probe(quiet)
         local a = C_UnitAuras.GetAuraDataBySpellName("player", S.BattleShout, "HELPFUL")
         return a and a.expirationTime
     end)
+    add("targetType", function() return UnitCreatureType("target") end)
     add("sunder.stacks", function()
         local a = C_UnitAuras.GetAuraDataBySpellName("target", S.Sunder, "HARMFUL")
         return a and a.applications
@@ -1579,6 +1599,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
         dodgeAt = 0
+        NoteTargetType()   -- cache Dragonkin / Giant while it's readable
     elseif event == "UNIT_COMBAT" then
         -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
         -- dodge counts as yours when solo or right after one of your casts.

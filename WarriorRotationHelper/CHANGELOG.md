@@ -5,6 +5,7 @@
 - Arms execute phase (<20%) has its own list: Battle Shout > Sweeping Strikes > Spearing Strike (Giants / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings. No Rend, Slam or filler Spearing Strike.
 - Cleave mode: `/wrh cleave` (off by default, macro-friendly). Shows a "CLEAVE" badge and a teal border, and is listed in the `/wrh` help and minimap tooltip. Sweeping Strikes charges are counted from your casts (5 for 30s, one per melee attack cast).
 - Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are tracked per target, so swapping to an add and back keeps each mob's timers. Cleared when combat ends.
+- Creature type is cached per target from target changes and updates, so Giants / Dragonkin keep Spearing Strike high even if the type goes secret in combat. Unknown type = normal mob. On those targets Spearing Strike is suggested even while Sweeping Strikes has charges. `/wrh probe` logs `targetType`.
 - Arms Heroic Strike threshold is now 80 (a saved value is moved to 80 once; `/wrh hs <n>` while Arms changes it).
 - While waiting, Arms shows Mortal Strike or Slam (whichever is ready first) instead of Spearing Strike.
 
