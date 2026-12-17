@@ -1,5 +1,8 @@
 # QuickRoll changelog
 
+## 1.0.2
+- Fix "attempt to index local 'a1' (a secret string value)" on system chat: WoW Forever hides some chat text from addons (for example in combat). QuickRoll now skips it, and warns once per roll-off that /roll results can't be read right now. Trade checks got the same guard.
+
 ## 1.0.1
 - Fix "attempt to call a nil value" (QuickRoll.lua:509) when loading an item: WoW Forever has no global `GetItemInfo`, so the item icon now comes from `C_Item.GetItemInfoInstant`.
 

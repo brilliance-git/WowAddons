@@ -30,6 +30,14 @@ local function ItemIcon(item)
     return icon
 end
 
+-- Forever 1.60 hides some values from addons ("secret"), e.g. system chat text
+-- in combat. Indexing or comparing one errors, so check first.
+local function IsSecret(v)
+    if not issecretvalue then return false end
+    local ok, s = pcall(issecretvalue, v)
+    return ok and s or false
+end
+
 local function IsSlotLocked(bag, slot)
     if CC and CC.GetContainerItemInfo then
         local info = CC.GetContainerItemInfo(bag, slot)
@@ -164,6 +172,7 @@ local function StartRoll()
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     state.active = true
+    state.warnedSecret = false
 
     local duration = tonumber(QuickRollDB.duration) or 0
     if duration > 0 then
@@ -701,15 +710,26 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         BuildMinimapButton()
         Refresh()
     elseif event == "CHAT_MSG_SYSTEM" then
+        if IsSecret(a1) then
+            if state.active and not state.warnedSecret then
+                state.warnedSecret = true
+                Print("|cffff9933The game is hiding system chat from addons right now (combat?), so /roll results can't be read. Roll out of combat.|r")
+            end
+            return
+        end
         local name, roll, low, high = a1:match(ROLL_PATTERN)
         if name then OnRoll(name, tonumber(roll), tonumber(low), tonumber(high)) end
     elseif event == "TRADE_SHOW" then
-        tradePartner = ShortName(UnitName("NPC"))
+        local partner = UnitName("NPC")
+        tradePartner = (not IsSecret(partner) and partner) and ShortName(partner) or nil
         if QuickRollDB.autoTrade and #pendingTrades > 0 then
             C_Timer.After(0.3, FillTrade)
         end
     elseif event == "UI_INFO_MESSAGE" then
-        if a1 == ERR_TRADE_COMPLETE or a2 == ERR_TRADE_COMPLETE then OnTradeComplete() end
+        if (not IsSecret(a1) and a1 == ERR_TRADE_COMPLETE)
+            or (not IsSecret(a2) and a2 == ERR_TRADE_COMPLETE) then
+            OnTradeComplete()
+        end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
         if state.item then Refresh() end
     end
