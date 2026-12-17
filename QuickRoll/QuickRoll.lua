@@ -20,6 +20,15 @@ local CC = C_Container
 local GetNumSlots = (CC and CC.GetContainerNumSlots) or GetContainerNumSlots
 local GetSlotLink = (CC and CC.GetContainerItemLink) or GetContainerItemLink
 local UseSlot = (CC and CC.UseContainerItem) or UseContainerItem
+-- Forever 1.60 has no global GetItemInfo; GetItemInfoInstant gives the icon even for uncached items.
+local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+
+local function ItemIcon(item)
+    local icon = GetInstant and select(5, GetInstant(item))
+    if not icon and GetInfo then icon = select(10, GetInfo(item)) end
+    return icon
+end
 
 local function IsSlotLocked(bag, slot)
     if CC and CC.GetContainerItemInfo then
@@ -506,8 +515,7 @@ Refresh = function()
     UI.auto:SetChecked(QuickRollDB.autoTrade)
 
     if state.item then
-        local _, _, _, _, _, _, _, _, _, icon = GetItemInfo(state.item)
-        UI.slot.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        UI.slot.icon:SetTexture(ItemIcon(state.item) or "Interface\\Icons\\INV_Misc_QuestionMark")
         UI.itemText:SetText(state.item)
     else
         UI.slot.icon:SetTexture(nil)
