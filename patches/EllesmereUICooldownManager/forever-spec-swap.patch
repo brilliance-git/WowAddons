@@ -1,9 +1,9 @@
 diff --git a/EUI_CDM_ForeverSpecSwap.lua b/EUI_CDM_ForeverSpecSwap.lua
 new file mode 100644
-index 0000000..2dcbb1d
+index 0000000..a3b8dcc
 --- /dev/null
 +++ b/EUI_CDM_ForeverSpecSwap.lua
-@@ -0,0 +1,547 @@
+@@ -0,0 +1,562 @@
 +-------------------------------------------------------------------------------
 +--  EUI_CDM_ForeverSpecSwap.lua  (personal patch, see WowAddons/patches/EllesmereUICooldownManager)
 +--
@@ -14,7 +14,8 @@ index 0000000..2dcbb1d
 +--  options button runs, once Blizzard's viewer has settled on the new spec.
 +--  Before that it switches Blizzard's Cooldown Manager to the layout it
 +--  remembers for the new spec group (learned when you pick a layout): it
-+--  saves the layout without notifying Blizzard's viewers and reloads the UI,
++--  saves the layout without notifying Blizzard's viewers and pops up a
++--  Reload UI button (ReloadUI needs a click),
 +--  because driving the viewers' rebuild from addon code taints them.
 +--
 +--  A swap is detected by either:
@@ -213,7 +214,26 @@ index 0000000..2dcbb1d
 +-------------------------------------------------------------------------------
 +--  Layout reload
 +-------------------------------------------------------------------------------
-+-- Reload once out of combat so Blizzard loads the saved layout itself.
++-- ReloadUI only works from a hardware event (a timer call is silently
++-- ignored on Forever), so ask with a popup and let the click reload.
++StaticPopupDialogs["EUI_CDM_SPECSWAP_RELOAD"] = {
++    text = "CDMSpecSwap: Cooldown Manager layout '%s' is saved.\nReload the UI to show it?",
++    button1 = RELOADUI or "Reload UI",
++    button2 = LATER or "Later",
++    OnAccept = function()
++        if db then db.lastLayoutReload = time() end
++        ReloadUI()
++    end,
++    OnCancel = function()
++        DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. "|cffff9933type /reload to show the new Cooldown Manager layout.|r")
++    end,
++    timeout = 0,
++    whileDead = true,
++    hideOnEscape = true,
++    preferredIndex = 3,
++}
++
++-- Ask for a reload (out of combat) so Blizzard loads the saved layout itself.
 +-- Guarded so a layout that won't stick can't cause a reload loop.
 +local function ReloadForLayout(layoutID, reason)
 +    if InCombatLockdown() then
@@ -224,19 +244,14 @@ index 0000000..2dcbb1d
 +    if db.lastLayoutReload and time() - db.lastLayoutReload < 30 then
 +        db.repopulateAfterReload = reason
 +        Log("reload-skipped", { target = layoutID, reason = reason })
-+        Warn("CDM layout '" .. LayoutName(layoutID) .. "' is saved but not shown yet (reloaded under 30s ago). " ..
++        Warn("CDM layout '" .. LayoutName(layoutID) .. "' is saved but not shown yet (just reloaded for it). " ..
 +            "Type /reload to show it; if it still doesn't appear, pick it in Blizzard's Cooldown Manager.")
 +        return
 +    end
-+    db.lastLayoutReload = time()
 +    db.repopulateAfterReload = reason
 +    db.lastSig[charKey] = Signature()
 +    Log("reload-for-layout", { target = layoutID, targetName = LayoutName(layoutID), reason = reason })
-+    Print("switching to CDM layout '" .. LayoutName(layoutID) .. "', reloading UI...")
-+    C_Timer.After(0.5, function()
-+        if InCombatLockdown() then pendingAfterCombat = { reload = layoutID, reason = reason } return end
-+        ReloadUI()
-+    end)
++    StaticPopup_Show("EUI_CDM_SPECSWAP_RELOAD", LayoutName(layoutID))
 +end
 +
 +-------------------------------------------------------------------------------
