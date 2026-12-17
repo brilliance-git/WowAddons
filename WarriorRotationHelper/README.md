@@ -33,12 +33,17 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Execute (under 20%) > Slam > Sunder to 5 (off by default) > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
+Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giants / Dragonkin) > Mortal Strike > Overpower (whenever available) > Rend > Slam > Spearing Strike (filler) > Sunder to 5 (off by default) > Cleave (cleave mode, 75+ rage) or Heroic Strike (80+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
 
-- Thunder Clap and Demoralizing Shout count as up for 28s after you cast them on that target (debuffs are hidden in combat). Another warrior's casts during combat aren't seen. They are off by default (watch them on your CDM); `/wrh debuffs` turns them on.
+Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giants / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings. No Rend, Slam or filler Spearing Strike.
+
+- **Spearing Strike** deals double damage to Giants and Dragonkin, so against them it comes right after Battle Shout / Sweeping Strikes, even while Sweeping Strikes has charges. The creature type is remembered per mob from when you target it (or whenever it is readable), in case the game hides it in combat; a type that was never readable counts as a normal mob. Against anything else it's a filler after Slam, and it's skipped while Sweeping Strikes still has charges. It's only suggested under 85 rage (with rage hidden in combat, assumed under).
+- **Cleave mode** (`/wrh cleave`, off by default, works from a macro mid-fight): adds Sweeping Strikes and swaps the Heroic Strike rage dump for Cleave at 75+ rage. While it's on the icon shows a small "CLEAVE" badge and a teal border (orange still wins while Overpower is up). Sweeping Strikes charges are counted from your casts: 5 charges for 30s, one per melee attack you cast. White swings also use charges but can't be seen, so the count can run high.
+- **Per-target tracking:** Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are remembered per mob (debuffs are hidden in combat), so swapping to an add and back keeps the boss's timers. Everything is cleared when combat ends. Another warrior's casts during combat aren't seen.
+- Thunder Clap and Demoralizing Shout are off by default (watch them on your CDM); `/wrh debuffs` turns them on.
 - The pre-pull Battle Shout and Reckless Swings only show out of combat with `/wrh ooc` on.
-- With rage hidden in combat, Spearing Strike is assumed to be under 85 rage, and Heroic Strike at 50 isn't suggested.
-- `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold while you're Arms.
+- With rage hidden in combat, Heroic Strike at 80 and Cleave at 75 aren't suggested (no spell costs that much to test rage with).
+- `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold (default 80) while you're Arms.
 - No name or reason text under the icon for Arms: just the icon and its keybind.
 
 ## Overpower glow
@@ -66,7 +71,8 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
-- `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 50)
+- `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 80)
+- `/wrh cleave`: Arms cleave mode on/off (Sweeping Strikes, Cleave at 75+ rage; off by default)
 - `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off (off by default)
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat

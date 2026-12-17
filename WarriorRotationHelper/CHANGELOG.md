@@ -1,5 +1,14 @@
 # Warrior Rotation Helper changelog
 
+## 1.8
+- Arms priority reworked: Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giants / Dragonkin, double damage) > Mortal Strike > Overpower > Rend > Slam > Spearing Strike (filler, not while Sweeping Strikes has charges) > Sunder to 5 (if on) > Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings > Thunder Clap / Demo Shout (if on).
+- Arms execute phase (<20%) has its own list: Battle Shout > Sweeping Strikes > Spearing Strike (Giants / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings. No Rend, Slam or filler Spearing Strike.
+- Cleave mode: `/wrh cleave` (off by default, macro-friendly). Shows a "CLEAVE" badge and a teal border, and is listed in the `/wrh` help and minimap tooltip. Sweeping Strikes charges are counted from your casts (5 for 30s, one per melee attack cast).
+- Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are tracked per target, so swapping to an add and back keeps each mob's timers. Cleared when combat ends.
+- Creature type is cached per target from target changes and updates, so Giants / Dragonkin keep Spearing Strike high even if the type goes secret in combat. Unknown type = normal mob. On those targets Spearing Strike is suggested even while Sweeping Strikes has charges. `/wrh probe` logs `targetType`.
+- Arms Heroic Strike threshold is now 80 (a saved value is moved to 80 once; `/wrh hs <n>` while Arms changes it).
+- While waiting, Arms shows Mortal Strike or Slam (whichever is ready first) instead of Spearing Strike.
+
 ## 1.7
 - The icon shows the key that presses the suggested spell (top right, like an action button), read from your action bars and key bindings. Works with Blizzard bars and EllesmereUI Action Bars, including spells in macros. The small "then" icon shows its key too. A spell only on another stance's bar page shows the key it will have in that stance.
 - Arms: no name or reason under the icon, just the icon and its key.

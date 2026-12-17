@@ -14,9 +14,14 @@
 --   Berserker Rage (when you can't Execute)
 --
 -- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
---   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
---   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
---   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
+--   Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giant /
+--   Dragonkin) > Mortal Strike > Overpower > Rend > Slam > Spearing Strike
+--   (filler, not while Sweeping Strikes has charges) > Sunder to 5 (if on) >
+--   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings >
+--   Thunder Clap / Demoralizing Shout (off by default)
+--   Execute (<20%): Battle Shout > Sweeping Strikes (cleave mode) > Spearing
+--   Strike (Giant / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings
+--   Out of combat with a target: Reckless Swings (pre-pull, with /wrh ooc).
 --
 -- Death Wish and potions are left to you. The helper only reacts to an active
 -- Death Wish buff (for Recklessness timing).
@@ -39,7 +44,8 @@
 -- /wrh rend       toggle the Rend weave
 -- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
 -- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
--- /wrh hs <n>     Heroic Strike rage threshold for this spec (Fury 60, Arms 50)
+-- /wrh hs <n>     Heroic Strike rage threshold for this spec (Fury 60, Arms 80)
+-- /wrh cleave     Arms cleave mode: Sweeping Strikes, Cleave at 75+ (macro-friendly)
 -- /wrh debuffs    Arms: toggle Thunder Clap / Demoralizing Shout upkeep (off by default)
 -- /wrh ooc        toggle showing the icon out of combat
 -- /wrh minimap    show/hide the minimap button
@@ -86,6 +92,8 @@ local S = {
     Slam           = "Slam",
     ThunderClap    = "Thunder Clap",
     DemoShout      = "Demoralizing Shout",
+    SweepingStrikes= "Sweeping Strikes",
+    Cleave         = "Cleave",
 }
 
 local db
@@ -345,8 +353,9 @@ local dodgeAt = 0   -- GetTime() of the last dodge we believe was yours
 -- Casts that can be dodged: only these make a dodge right after count as yours.
 local ATTACKS = {}
 for _, name in ipairs({ S.Bloodthirst, S.Whirlwind, S.HeroicStrike, S.Hamstring, S.Sunder,
-                        S.Execute, S.Rend, S.Overpower, S.RecklessSwings, "Cleave",
-                        S.MortalStrike, S.Slam, S.SpearingStrike, S.ThunderClap, "Pummel" }) do
+                        S.Execute, S.Rend, S.Overpower, S.RecklessSwings, S.Cleave,
+                        S.MortalStrike, S.Slam, S.SpearingStrike, S.ThunderClap, S.SweepingStrikes,
+                        "Pummel" }) do
     ATTACKS[name] = true
 end
 
@@ -510,12 +519,13 @@ end
 -- The rotation ---------------------------------------------------------------
 -- Returns spellName, reason, thenSpell (what comes right after, shown small).
 
--- Rend missing (or about to fall off) on the target. The game often hides the
--- target's debuffs in combat (the lookup just returns nothing), so the addon
--- also remembers your own Rend casts: a Rend you cast on this target within
--- its duration counts as up, whatever the aura lookup says.
+-- Per-target debuff tracking. The game often hides the target's debuffs in
+-- combat (the lookup just returns nothing), so the addon remembers your own
+-- casts per target GUID: a debuff you cast on a mob within its duration counts
+-- as up on that mob, whatever the aura lookup says. Swapping to an add and
+-- back keeps the boss's timers. Everything is wiped when combat ends.
 local REND_DURATION = 21   -- top rank at 60; lower ranks are shorter
-local rendCastAt, rendCastGUID = 0, nil
+local rendByGUID = {}      -- guid -> GetTime() of your last Rend on it
 
 local function TargetGUID()
     return Clean(UnitGUID("target"))
@@ -523,13 +533,18 @@ end
 
 local function RendMissing()
     if not Known(S.Rend) then return false end
-    local sinceCast = GetTime() - rendCastAt
-    if sinceCast < REND_DURATION - 2 and (rendCastGUID == nil or rendCastGUID == TargetGUID()) then
-        return false
-    end
+    local guid = TargetGUID()
+    local at = guid and rendByGUID[guid]
+    if at and GetTime() - at < REND_DURATION - 2 then return false end
     local a = FindAura("target", S.Rend, "HARMFUL|PLAYER")
     if a then return AuraLeft(a) < 2 end
     return true
+end
+
+local function NoteRendCast()
+    local guid = TargetGUID()
+    if guid then rendByGUID[guid] = GetTime() end
+    Dbg("Rend cast - counted as up for %ds on this target", REND_DURATION - 2)
 end
 
 -- Seconds left on Battle Shout (yours or another warrior's). In combat the
@@ -554,53 +569,99 @@ local function ShoutLeft()
     return math.max(0, shoutExpires - GetTime())
 end
 
--- Sunder Armor stacks on the target. In combat the target's debuffs are
--- hidden (stacks read 0), so your own Sunder casts are counted per target:
--- each one adds a stack (max 5) and refreshes the 30s duration. A readable
--- aura (e.g. other warriors' Sunders) wins when it shows more.
+-- Sunder Armor stacks per target: each of your casts adds a stack (max 5) and
+-- refreshes the 30s duration. A readable aura (e.g. other warriors' Sunders)
+-- wins when it shows more.
 local SUNDER_DURATION = 30
-local sunderGUID, sunderCount, sunderLast = nil, 0, 0
+local sunderByGUID = {}    -- guid -> { count = n, last = GetTime() }
 
 local function NoteSunderCast()
     local guid = TargetGUID()
-    if guid and guid == sunderGUID and GetTime() - sunderLast < SUNDER_DURATION then
-        sunderCount = math.min(5, sunderCount + 1)
+    if not guid then return end
+    local s = sunderByGUID[guid]
+    if s and GetTime() - s.last < SUNDER_DURATION then
+        s.count = math.min(5, s.count + 1)
+        s.last = GetTime()
     else
-        sunderGUID, sunderCount = guid, 1
+        s = { count = 1, last = GetTime() }
+        sunderByGUID[guid] = s
     end
-    sunderLast = GetTime()
-    Dbg("Sunder cast - %d/5 counted", sunderCount)
+    Dbg("Sunder cast - %d/5 counted on this target", s.count)
 end
 
 local function SunderStacks()
     local counted = 0
-    if GetTime() - sunderLast < SUNDER_DURATION and (sunderGUID == nil or sunderGUID == TargetGUID()) then
-        counted = sunderCount
-    end
+    local guid = TargetGUID()
+    local s = guid and sunderByGUID[guid]
+    if s and GetTime() - s.last < SUNDER_DURATION then counted = s.count end
     return math.max(counted, AuraStacks(FindAura("target", S.Sunder, "HARMFUL")))
 end
 
--- Thunder Clap / Demoralizing Shout on the target, like Rend: your own casts
--- count as up for their duration on that target (debuffs are hidden in combat),
--- and a readable aura (yours or anyone's) also counts.
+-- Thunder Clap / Demoralizing Shout, per target like Rend. A readable aura
+-- (yours or anyone's) also counts.
 local DEBUFF_DURATION = { [S.ThunderClap] = 30, [S.DemoShout] = 30 }   -- top ranks at 60
-local debuffCast = {}   -- name -> { at = GetTime(), guid = target GUID }
+local debuffByGUID = { [S.ThunderClap] = {}, [S.DemoShout] = {} }     -- name -> guid -> GetTime()
 
 local function NoteDebuffCast(name)
-    debuffCast[name] = { at = GetTime(), guid = TargetGUID() }
-    Dbg("%s cast - counted as up for %ds", name, DEBUFF_DURATION[name] - 2)
+    local guid = TargetGUID()
+    if guid then debuffByGUID[name][guid] = GetTime() end
+    Dbg("%s cast - counted as up for %ds on this target", name, DEBUFF_DURATION[name] - 2)
 end
 
 local function DebuffMissing(name)
     if not Known(name) then return false end
-    local c = debuffCast[name]
-    if c and GetTime() - c.at < DEBUFF_DURATION[name] - 2
-        and (c.guid == nil or c.guid == TargetGUID()) then
-        return false
-    end
+    local guid = TargetGUID()
+    local at = guid and debuffByGUID[name][guid]
+    if at and GetTime() - at < DEBUFF_DURATION[name] - 2 then return false end
     local a = FindAura("target", name, "HARMFUL")
     if a then return AuraLeft(a) < 2 end
     return true
+end
+
+-- Sweeping Strikes charges. Your buffs are hidden in combat, so a cast sets 5
+-- charges for 30s and each of your melee attack casts uses one. White swings
+-- also use charges but can't be seen, so this can overcount; it only gates
+-- the Spearing Strike filler and re-casting Sweeping Strikes.
+local SS_CHARGES, SS_DURATION = 5, 30
+local ssCharges, ssExpires = 0, 0
+
+local function NoteSweepingCast()
+    ssCharges, ssExpires = SS_CHARGES, GetTime() + SS_DURATION
+    Dbg("Sweeping Strikes cast - %d charges counted", ssCharges)
+end
+
+local function NoteMeleeCastForSweeping()
+    if ssCharges > 0 then
+        ssCharges = ssCharges - 1
+        Dbg("Sweeping Strikes charge used - %d left", ssCharges)
+    end
+end
+
+local function SweepingCharges()
+    if ssCharges > 0 and GetTime() >= ssExpires then ssCharges = 0 end
+    return ssCharges
+end
+
+-- Creature type per target GUID ("Dragonkin", "Giant", ...). Read on target
+-- change and every update while readable, so a type seen before the pull (or
+-- before the game hides it in combat) is kept for that mob.
+local creatureTypeByGUID = {}
+
+local function NoteTargetType()
+    local guid = TargetGUID()
+    if not guid then return nil end
+    local kind = Safe(UnitCreatureType, "target")
+    if type(kind) == "string" and kind ~= "" then creatureTypeByGUID[guid] = kind end
+    return creatureTypeByGUID[guid]
+end
+
+-- Leaving combat: forget per-target timers, creature types and charges.
+local function ClearCombatTracking()
+    wipe(creatureTypeByGUID)
+    wipe(rendByGUID)
+    wipe(sunderByGUID)
+    for _, t in pairs(debuffByGUID) do wipe(t) end
+    ssCharges, ssExpires = 0, 0
 end
 
 -- Battle Shout step, shared by both specs. Returns spell, reason or nil.
@@ -613,22 +674,42 @@ local function ShoutStep(pct, execute)
     end
 end
 
+-- Cleave is on your next swing, like Heroic Strike.
+local function CleaveQueued()
+    local info = SpellInfo(S.Cleave)
+    local id = info and Clean(info.spellID)
+    return id ~= nil and Safe(IsCurrentSpell, id) == true
+end
+
+-- Spearing Strike deals double damage to Giants and Dragonkin. Uses the cached
+-- type for this mob; an unknown type (never readable) counts as a normal mob,
+-- so it never defaults to the high priority.
+local SPEAR_BONUS = { Dragonkin = true, Giant = true }
+
+local function SpearBonusTarget()
+    local kind = NoteTargetType()
+    return kind ~= nil and SPEAR_BONUS[kind] == true
+end
+
 -- Arms (Battle Stance, no swapping):
---   Battle Shout > Reckless Swings (pre-pull) > Rend > Spearing Strike (<85 rage)
---   > Mortal Strike > Overpower > Execute (<20%) > Slam > Sunder to 5 (if on)
---   > Heroic Strike (50+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
+--   Battle Shout > Sweeping Strikes (cleave) > Spearing Strike (Giant/Dragonkin)
+--   > Mortal Strike > Overpower > Rend > Slam > Spearing Strike (filler, not
+--   while Sweeping Strikes has charges) > Sunder to 5 (if on) > Cleave (cleave,
+--   75+) / Heroic Strike (80+) > Reckless Swings > Thunder Clap / Demo Shout (if on)
+-- Execute (<20%): Battle Shout > Sweeping Strikes (cleave) > Spearing Strike
+--   (Giant/Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings
 local function ArmsNextAction()
     local pct     = TargetHealthPct()
     local execute = IsExecutePhase()
     local inCombat = UnitAffectingCombat("player")
 
-    -- 1. Battle Shout (before and during combat)
+    -- Battle Shout (before and during combat)
     local spell, why = ShoutStep(pct, execute)
     if spell then return spell, why end
 
     if not HasHostileTarget() then return nil end
 
-    -- 2. Reckless Swings just before engaging (shown out of combat with /wrh ooc)
+    -- Reckless Swings just before engaging (shown out of combat with /wrh ooc)
     if not inCombat then
         if Ready(S.RecklessSwings) then return S.RecklessSwings, "pre-pull" end
         return nil
@@ -639,41 +720,53 @@ local function ArmsNextAction()
         return S.BattleStance, "Arms: Battle Stance"
     end
 
-    -- 3. Maintain Rend
-    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
-
-    -- 4. Spearing Strike below 85 rage (with rage hidden, assume below)
-    if RageAtLeast(85) ~= true and Ready(S.SpearingStrike) then
-        return S.SpearingStrike, "under 85 rage"
+    -- Sweeping Strikes in cleave mode, when no charges are left
+    if db.cleave and SweepingCharges() == 0 and Ready(S.SweepingStrikes) then
+        return S.SweepingStrikes, "cleave"
     end
 
-    -- 5. Mortal Strike
-    if Ready(S.MortalStrike) then return S.MortalStrike end
+    -- Spearing Strike high on Giants / Dragonkin (double damage), Sweeping
+    -- Strikes charges or not (a cleaved 150% hit is a good use of one); below
+    -- 85 rage (with rage hidden, assumed below). Reading the type every update
+    -- also keeps this mob's cached type fresh.
+    local spearBonus = SpearBonusTarget()
+    local spearOK = RageAtLeast(85) ~= true and Ready(S.SpearingStrike)
+    if spearOK and spearBonus then return S.SpearingStrike, "double damage" end
 
-    -- 6. Overpower whenever it's available
+    if Ready(S.MortalStrike) then return S.MortalStrike end
     if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "dodge" end
 
-    -- 7. Execute below 20%
-    if execute and Ready(S.Execute) then return S.Execute end
+    if execute then
+        if Ready(S.Execute) then return S.Execute end
+        if Ready(S.RecklessSwings) then return S.RecklessSwings end
+        return nil
+    end
 
-    -- 8. Slam
+    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
     if Ready(S.Slam) then return S.Slam end
 
-    -- 9. Sunder Armor to 5 (off by default, /wrh sunder)
+    -- Spearing Strike as filler, but don't spend a Sweeping Strikes charge on it
+    if spearOK and SweepingCharges() == 0 then return S.SpearingStrike, "filler" end
+
+    -- Sunder Armor to 5 (off by default, /wrh sunder)
     if db.sunder and Known(S.Sunder) then
         local stacks = SunderStacks()
         if stacks < 5 and Ready(S.Sunder) then return S.Sunder, stacks .. "/5" end
     end
 
-    -- 10. Heroic Strike above the threshold (needs real rage numbers)
-    if RageAtLeast(db.armsHsRage) and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
-        return S.HeroicStrike, "rage " .. db.armsHsRage .. "+"
+    -- Rage dump on the next swing: Cleave in cleave mode, else Heroic Strike.
+    -- Needs real rage numbers (hidden in combat: no spell costs this much).
+    if not HeroicStrikeQueued() and not CleaveQueued() then
+        if db.cleave and Known(S.Cleave) then
+            if RageAtLeast(75) and Ready(S.Cleave) then return S.Cleave, "rage 75+" end
+        elseif RageAtLeast(db.armsHsRage) and Ready(S.HeroicStrike) then
+            return S.HeroicStrike, "rage " .. db.armsHsRage .. "+"
+        end
     end
 
-    -- 11. Reckless Swings
     if Ready(S.RecklessSwings) then return S.RecklessSwings end
 
-    -- 12. Maintain Thunder Clap & Demoralizing Shout (/wrh debuffs)
+    -- Maintain Thunder Clap & Demoralizing Shout (/wrh debuffs)
     if db.armsDebuffs then
         if DebuffMissing(S.ThunderClap) and Ready(S.ThunderClap) then
             return S.ThunderClap, "maintain"
@@ -832,7 +925,7 @@ end
 local function NextWaiting()
     local candidates
     if specMode == "arms" then
-        candidates = IsExecutePhase() and { S.Execute, S.MortalStrike } or { S.MortalStrike, S.SpearingStrike }
+        candidates = IsExecutePhase() and { S.Execute, S.MortalStrike } or { S.MortalStrike, S.Slam }
     else
         candidates = IsExecutePhase() and { S.Execute, S.Whirlwind, S.Bloodthirst }
             or { S.Bloodthirst, S.Whirlwind }
@@ -1019,6 +1112,16 @@ opBanner:SetPoint("BOTTOM", frame, "TOP", 0, 6)
 opBanner:SetTextColor(1, 0.5, 0)
 opBanner:Hide()
 
+-- Cleave mode (/wrh cleave, Arms): a small "CLEAVE" badge along the bottom of
+-- the icon and a teal border while Overpower isn't pulsing.
+local CLEAVE_COLOR = { 0.2, 0.85, 0.85 }
+local cleaveBadge = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+cleaveBadge:SetPoint("BOTTOM", frame, "BOTTOM", 0, 2)
+cleaveBadge:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+cleaveBadge:SetTextColor(CLEAVE_COLOR[1], CLEAVE_COLOR[2], CLEAVE_COLOR[3])
+cleaveBadge:SetText("CLEAVE")
+cleaveBadge:Hide()
+
 -- Move mode (unlocked): green box, drag to move, mouse wheel to resize,
 -- right-click to lock. Shown whatever the spec/combat state so it can be placed.
 local moveBox = frame:CreateTexture(nil, "OVERLAY")
@@ -1071,6 +1174,7 @@ local function ShowMoveMode()
     border:SetColorTexture(0, 0, 0, 1)
     thenFrame:Hide()
     opBanner:Hide()
+    cleaveBadge:Hide()
     label:SetText("")
     reason:SetText("")
     hotkey:SetText("")
@@ -1173,6 +1277,8 @@ local function Update()
         end
 
         -- Overpower alert while the window is open (whatever the main icon says).
+        local cleaveOn = db.cleave and specMode == "arms"
+        cleaveBadge:SetShown(cleaveOn)
         local opLeft = OverpowerWindowLeft()
         if opLeft > 0 and Known(S.Overpower) then
             opBanner:SetText(string.format("OVERPOWER %.1f", opLeft))
@@ -1181,7 +1287,11 @@ local function Update()
             border:SetColorTexture(1, 0.5, 0, pulse)
         else
             opBanner:Hide()
-            border:SetColorTexture(0, 0, 0, 1)
+            if cleaveOn then
+                border:SetColorTexture(CLEAVE_COLOR[1], CLEAVE_COLOR[2], CLEAVE_COLOR[3], 1)
+            else
+                border:SetColorTexture(0, 0, 0, 1)
+            end
         end
     else
         frame:Hide()
@@ -1266,6 +1376,7 @@ local function MinimapTooltip(self)
     GameTooltip:AddLine("Warrior Rotation Helper")
     GameTooltip:AddLine("Rotation icon: " .. (db.enabled and "|cff00ff00on|r" or "|cffff5555off|r"), 1, 1, 1)
     GameTooltip:AddLine("Spec: " .. specText, 1, 1, 1)
+    GameTooltip:AddLine("Cleave mode (/wrh cleave): " .. (db.cleave and "|cff33d9d9on|r" or "off"), 1, 1, 1)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Left-click: turn on/off", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Shift+left-click: " .. (db.locked and "move the icon" or "lock the icon"), 0.8, 0.8, 0.8)
@@ -1366,6 +1477,7 @@ local function Probe(quiet)
         local a = C_UnitAuras.GetAuraDataBySpellName("player", S.BattleShout, "HELPFUL")
         return a and a.expirationTime
     end)
+    add("targetType", function() return UnitCreatureType("target") end)
     add("sunder.stacks", function()
         local a = C_UnitAuras.GetAuraDataBySpellName("target", S.Sunder, "HARMFUL")
         return a and a.applications
@@ -1391,6 +1503,7 @@ end
 SafeRegister("PLAYER_LOGIN")
 SafeRegister("PLAYER_TARGET_CHANGED")
 SafeRegister("PLAYER_REGEN_DISABLED")
+SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("UNIT_COMBAT", "target")
 SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
 -- Talent/spec/spellbook changes all trigger a spec re-check.
@@ -1431,7 +1544,11 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.verboseLog == nil then db.verboseLog = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
-        db.armsHsRage = db.armsHsRage or 50
+        -- Arms Heroic Strike threshold is 80 (1.8); move an older saved value
+        -- up once. /wrh hs <n> (while Arms) changes it.
+        if not db.armsHsDefault80 then db.armsHsRage = 80; db.armsHsDefault80 = true end
+        db.armsHsRage = db.armsHsRage or 80
+        if db.cleave == nil then db.cleave = false end   -- Arms cleave mode, /wrh cleave
         -- Arms: Thunder Clap / Demo Shout are off by default (1.6.1, watched on the CDM);
         -- switch a saved "on" off once. /wrh debuffs turns them back on.
         if not db.armsDebuffsDefaultOff then db.armsDebuffs = false; db.armsDebuffsDefaultOff = true end
@@ -1472,6 +1589,9 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
                 end
             end)
         end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        -- Leaving combat: drop per-target debuff timers and Sweeping Strikes charges.
+        ClearCombatTracking()
     elseif KEY_EVENTS[event] then
         keysDirty = true
     elseif SPEC_EVENTS[event] then
@@ -1479,6 +1599,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
         dodgeAt = 0
+        NoteTargetType()   -- cache Dragonkin / Giant while it's readable
     elseif event == "UNIT_COMBAT" then
         -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
         -- dodge counts as yours when solo or right after one of your casts.
@@ -1495,7 +1616,12 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         local spellID = Clean(arg2)
         local name = spellID and Safe(C_Spell.GetSpellName, spellID)
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
-        if name and ATTACKS[name] then lastCast = GetTime() end
+        if name and ATTACKS[name] then
+            lastCast = GetTime()
+            -- A melee attack uses a Sweeping Strikes charge (Thunder Clap isn't a swing).
+            if name ~= S.ThunderClap then NoteMeleeCastForSweeping() end
+        end
+        if name == S.SweepingStrikes then NoteSweepingCast() end
         if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
         if name == S.Sunder then NoteSunderCast() end
         if name == S.BattleShout then
@@ -1503,10 +1629,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
             C_Timer.After(0.2, NoteShoutAura)   -- use the real duration if readable
         end
         if name and DEBUFF_DURATION[name] then NoteDebuffCast(name) end
-        if name == S.Rend then
-            rendCastAt, rendCastGUID = GetTime(), TargetGUID()
-            Dbg("Rend cast - counted as up for %ds", REND_DURATION - 2)
-        end
+        if name == S.Rend then NoteRendCast() end
     end
 end
 
@@ -1563,6 +1686,9 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
             db.hsRage = tonumber(arg)
             Print("Fury: Heroic Strike at", db.hsRage, "rage")
         end
+    elseif cmd == "cleave" then
+        db.cleave = not db.cleave
+        Print("cleave mode (Arms: Sweeping Strikes, Cleave at 75+ rage)", db.cleave and "|cff33d9d9on|r" or "off")
     elseif cmd == "debuffs" then
         db.armsDebuffs = not db.armsDebuffs
         Print("Arms: Thunder Clap / Demoralizing Shout", db.armsDebuffs and "on" or "off")
@@ -1628,6 +1754,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
         print("  /wrh hs <n>     Heroic Strike rage threshold (this spec):",
             specMode == "arms" and db.armsHsRage or db.hsRage)
+        print("  /wrh cleave     Arms cleave mode (Sweeping Strikes, Cleave):", db.cleave and "on" or "off")
         print("  /wrh debuffs    Arms: Thunder Clap / Demoralizing Shout:", db.armsDebuffs and "on" or "off")
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
         print("  /wrh minimap    show/hide the minimap button")
