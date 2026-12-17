@@ -1,9 +1,9 @@
 diff --git a/EUI_CDM_ForeverSpecSwap.lua b/EUI_CDM_ForeverSpecSwap.lua
 new file mode 100644
-index 0000000..b98f24c
+index 0000000..2dcbb1d
 --- /dev/null
 +++ b/EUI_CDM_ForeverSpecSwap.lua
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,547 @@
 +-------------------------------------------------------------------------------
 +--  EUI_CDM_ForeverSpecSwap.lua  (personal patch, see WowAddons/patches/EllesmereUICooldownManager)
 +--
@@ -13,7 +13,9 @@ index 0000000..b98f24c
 +--  the swap itself and runs the same "Repopulate from Blizzard CDM" the
 +--  options button runs, once Blizzard's viewer has settled on the new spec.
 +--  Before that it switches Blizzard's Cooldown Manager to the layout it
-+--  remembers for the new spec group (learned when you pick a layout).
++--  remembers for the new spec group (learned when you pick a layout): it
++--  saves the layout without notifying Blizzard's viewers and reloads the UI,
++--  because driving the viewers' rebuild from addon code taints them.
 +--
 +--  A swap is detected by either:
 +--    * the active spec group / talent config ID changing, or
@@ -157,19 +159,19 @@ index 0000000..b98f24c
 +    return ok and out or {}
 +end
 +
-+-- Switch Blizzard's CDM to layoutID and save. Returns true if it switched.
-+local function ActivateLayout(layoutID)
-+    local lm, provider = LayoutMgr()
++-- Make layoutID Blizzard's saved active CDM layout WITHOUT telling the viewers.
++-- Letting addon code drive the viewers' rebuild taints them ("attempted to
++-- index a table that cannot be accessed while tainted" on active buff icons),
++-- so the caller reloads the UI and Blizzard loads the layout itself, untainted.
++-- Notifications stay locked; the reload resets them. Returns true if it saved.
++local function SaveLayoutSilently(layoutID)
++    local lm = LayoutMgr()
 +    if not lm or layoutID == nil then return false end
 +    if SafeCall(lm.GetActiveLayoutID, lm) == layoutID then return false end
 +    if not SafeCall(lm.GetLayout, lm, layoutID) then return false end
-+    local ok, res
-+    if provider and provider.SetActiveLayoutByID then
-+        ok, res = pcall(provider.SetActiveLayoutByID, provider, layoutID)   -- notifies viewers once
-+    else
-+        ok, res = pcall(lm.SetActiveLayoutByID, lm, layoutID)
-+    end
-+    if ok then pcall(lm.SaveLayouts, lm) end
++    if lm.LockNotifications then pcall(lm.LockNotifications, lm) end
++    local ok = pcall(lm.SetActiveLayoutByID, lm, layoutID)
++    if ok then ok = pcall(lm.SaveLayouts, lm) end
 +    return ok and SafeCall(lm.GetActiveLayoutID, lm) == layoutID
 +end
 +
@@ -206,6 +208,35 @@ index 0000000..b98f24c
 +    local log = db.log
 +    log[#log + 1] = e
 +    while #log > LOG_CAP do table.remove(log, 1) end
++end
++
++-------------------------------------------------------------------------------
++--  Layout reload
++-------------------------------------------------------------------------------
++-- Reload once out of combat so Blizzard loads the saved layout itself.
++-- Guarded so a layout that won't stick can't cause a reload loop.
++local function ReloadForLayout(layoutID, reason)
++    if InCombatLockdown() then
++        pendingAfterCombat = { reload = layoutID, reason = reason }
++        Log("deferred-combat", { reason = "reload: " .. reason })
++        return
++    end
++    if db.lastLayoutReload and time() - db.lastLayoutReload < 30 then
++        db.repopulateAfterReload = reason
++        Log("reload-skipped", { target = layoutID, reason = reason })
++        Warn("CDM layout '" .. LayoutName(layoutID) .. "' is saved but not shown yet (reloaded under 30s ago). " ..
++            "Type /reload to show it; if it still doesn't appear, pick it in Blizzard's Cooldown Manager.")
++        return
++    end
++    db.lastLayoutReload = time()
++    db.repopulateAfterReload = reason
++    db.lastSig[charKey] = Signature()
++    Log("reload-for-layout", { target = layoutID, targetName = LayoutName(layoutID), reason = reason })
++    Print("switching to CDM layout '" .. LayoutName(layoutID) .. "', reloading UI...")
++    C_Timer.After(0.5, function()
++        if InCombatLockdown() then pendingAfterCombat = { reload = layoutID, reason = reason } return end
++        ReloadUI()
++    end)
 +end
 +
 +-------------------------------------------------------------------------------
@@ -277,11 +308,13 @@ index 0000000..b98f24c
 +        local target = group and GroupMap()[group]
 +        local reason = "signature " .. sig
 +        if target ~= nil then
-+            local switched = ActivateLayout(target)
++            local switched = SaveLayoutSilently(target)
 +            Log(switched and "layout-switched" or "layout-kept",
 +                { group = group, target = target, targetName = LayoutName(target) })
 +            if switched then
-+                reason = "spec " .. group .. " -> layout '" .. LayoutName(target) .. "'"
++                -- Reload; Ellesmere's bars are repopulated after it (login path).
++                ReloadForLayout(target, "spec " .. group .. " -> layout '" .. LayoutName(target) .. "'")
++                return
 +            elseif ActiveLayoutID() ~= target then
 +                Warn("couldn't switch to CDM layout '" .. LayoutName(target) .. "' for spec " .. group ..
 +                    ". Pick it in Blizzard's Cooldown Manager (it may have been deleted or renamed).")
@@ -400,16 +433,23 @@ index 0000000..b98f24c
 +                local saved = db.lastSig[charKey]
 +                local group = SpecGroup()
 +                local target = db.auto and group and GroupMap()[group]
-+                local switched = target ~= nil and target ~= false and ActivateLayout(target)
-+                if target and not switched and ActiveLayoutID() ~= target then
++                local afterReload = db.repopulateAfterReload
++                db.repopulateAfterReload = nil
++                local switched = target ~= nil and target ~= false and SaveLayoutSilently(target)
++                lastSig, lastSnap = sig, Snapshot(VIEWERS)
++                Log("login-state", { saved = saved, target = target or nil, switched = switched or nil,
++                    afterReload = afterReload })
++                if switched then
++                    -- Wrong layout came up: save the right one and reload (guarded against loops).
++                    ReloadForLayout(target, "login, layout '" .. LayoutName(target) .. "'")
++                    return
++                end
++                if target and ActiveLayoutID() ~= target then
 +                    Warn("couldn't switch to CDM layout '" .. LayoutName(target) .. "' for spec " .. group ..
 +                        ". Pick it in Blizzard's Cooldown Manager (it may have been deleted or renamed).")
 +                end
-+                lastSig, lastSnap = sig, Snapshot(VIEWERS)
-+                Log("login-state", { saved = saved, target = target or nil, switched = switched or nil })
-+                if db.auto and (switched or (saved and saved ~= sig and not sig:find("^%-:%-$"))) then
-+                    RepopulateWhenSettled(switched and ("login, layout '" .. LayoutName(target) .. "'")
-+                        or "login, spec differs from last session")
++                if db.auto and (afterReload or (saved and saved ~= sig and not sig:find("^%-:%-$"))) then
++                    RepopulateWhenSettled(afterReload or "login, spec differs from last session")
 +                end
 +                db.lastSig[charKey] = sig
 +            end)
@@ -421,7 +461,11 @@ index 0000000..b98f24c
 +        if pendingAfterCombat then
 +            local r = pendingAfterCombat
 +            pendingAfterCombat = false
-+            C_Timer.After(0.5, function() DoRepopulate(type(r) == "string" and r or "after combat") end)
++            if type(r) == "table" then
++                C_Timer.After(0.5, function() ReloadForLayout(r.reload, r.reason) end)
++            else
++                C_Timer.After(0.5, function() DoRepopulate(type(r) == "string" and r or "after combat") end)
++            end
 +        end
 +        return
 +    end
