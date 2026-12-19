@@ -1,5 +1,10 @@
 # Character To-Do changelog
 
+## 1.3.0
+- Ticking a task off moves it to a separate **Done** list, newest first with the time you finished it. The **Show done** / **Show to-do** button switches lists, and `/todo done` opens the Done list. Tasks already ticked off are moved over automatically.
+- Un-ticking a task on the Done list puts it back at its old spot.
+- **Clear done** is now only on the Done list. **Hide done** is gone, since finished tasks no longer stay on the to-do list.
+
 ## 1.2.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
