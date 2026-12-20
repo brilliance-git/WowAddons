@@ -9,10 +9,10 @@ Run `.\scripts\deploy.ps1 CharacterToDo` from the repo root (see the [repo READM
 ## Using it
 
 - **Add:** type in the box at the top and press Enter (or click **Add**). Shift-click an item, quest or spell while the box has focus to put its link in the task.
-- **Priority numbers:** open tasks are numbered 1, 2, 3… from the top and renumber whenever you move, finish or delete one. Finished tasks have no number.
+- **Priority numbers:** tasks are numbered 1, 2, 3… from the top and renumber whenever you move, finish or delete one.
 - **Reorder:** drag a task up or down (a gold line shows where it lands; dragging near the edge scrolls). The arrow buttons move it one place; Shift-click an arrow to send it to the top or bottom.
-- **Done / edit / delete:** left-click a task to tick it off, right-click to edit it, red button to delete.
-- **Clear done** removes finished tasks; **Hide done** hides them without deleting.
+- **Done / edit / delete:** left-click a task to tick it off (it moves to the Done list), right-click to edit it, red button to delete.
+- **Done list:** the **Show done** button switches to your finished tasks, newest first; hover one to see when you finished it. Click a task there to put it back on the to-do list at its old spot. **Clear done** empties the Done list for good.
 - **Minimap button:** click to open or close; hover to see your open tasks; drag to move it round the minimap.
 
 Each character has its own list (`CharacterToDoDB`, saved per character). The window remembers where you put it and whether it was open.
@@ -21,7 +21,8 @@ Each character has its own list (`CharacterToDoDB`, saved per character). The wi
 
 - `/todo`: open or close the window
 - `/todo add <text>`: add a task without opening the window
-- `/todo clear`: remove finished tasks
+- `/todo done`: open the Done list
+- `/todo clear`: empty the Done list
 - `/todo errors`: open the error log (Ctrl+A, Ctrl+C to copy it)
 - `/todo errors clear`: empty the error log
 
