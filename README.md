@@ -9,7 +9,7 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 | [CarrotSwap](CarrotSwap/README.md) | 1.2.1 | Wears Carrot on a Stick while you're mounted and puts your old trinket back when you dismount. `/carrot` |
 | [Warrior Rotation Helper](WarriorRotationHelper/README.md) | 1.1.1 | Next Fury ability to press (single target + execute), and glows your EllesmereUI CDM Overpower icon after a dodge in any stance. `/wrh` |
 | [Character To-Do](CharacterToDo/README.md) | 1.3.0 | A running to-do list per character, numbered by priority: drag to reorder, tick off to a separate Done list, edit, link items. Minimap button, error log. `/todo` |
-| [Simple Invite](SimpleInvite/README.md) | 1.0.1 | Invites anyone who whispers you a keyword (default `inv`). Toggle with the minimap button or `/si`. |
+| [Simple Invite](SimpleInvite/README.md) | 1.1.0 | Invites anyone who whispers you a keyword (default `inv`), and sorts raid groups by spec and party-only buffs (Tremor first for fear fights). `/si`, `/si groups` |
 | [QuickRoll](QuickRoll/README.md) | 1.0.0 | Roll-off for one item: collects `/roll`s, awards the winner and puts the item in the trade window. `/qr` |
 | [RaidPot](RaidPot/README.md) | 1.0.0 | Weekly raid loot ledger: tracks AH sales from your mail, splits the pot evenly and mails everyone their share. `/rpot` |
 

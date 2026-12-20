@@ -1,7 +1,9 @@
+local _, ns = ...
 local PREFIX = "|cff33ff99SimpleInvite:|r "
 local db, button
 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
+ns.Print = Print
 
 local function Status()
     Print((db.enabled and "|cff00ff00ON|r" or "|cffff4040OFF|r") .. " - keyword: \"" .. db.keyword .. "\"")
@@ -74,7 +76,7 @@ local function CreateMinimapButton()
 
     button:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then
-            Status()
+            ns.ToggleGroups()
         else
             SetEnabled(not db.enabled)
         end
@@ -90,6 +92,7 @@ local function CreateMinimapButton()
         GameTooltip:AddLine("Keyword: \"" .. db.keyword .. "\"", 1, 1, 1)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Left-click: toggle", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine("Right-click: raid groups", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("Drag: move", 0.7, 0.7, 0.7)
         GameTooltip:AddLine("/si <word>: set keyword", 0.7, 0.7, 0.7)
         GameTooltip:Show()
@@ -111,13 +114,17 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2)
         if arg1 ~= "SimpleInvite" then return end
         SimpleInviteDB = SimpleInviteDB or {}
         db = SimpleInviteDB
+        ns.db = db
         if db.enabled == nil then db.enabled = false end
         db.keyword = db.keyword or "inv"
         CreateMinimapButton()
+        ns.Groups.Init()
         return
     end
     -- CHAT_MSG_WHISPER: arg1 = text, arg2 = sender
     if not db or not db.enabled then return end
+    -- The game can hide chat text from addons (boss fights): leave those alone.
+    if issecretvalue and (issecretvalue(arg1) or issecretvalue(arg2)) then return end
     local text = (arg1 or ""):match("^%s*(.-)%s*$"):lower()
     if text == db.keyword:lower() then
         Invite(arg2)
@@ -140,6 +147,11 @@ SlashCmdList.SIMPLEINVITE = function(input)
         SetEnabled(false)
     elseif cmd == "status" then
         Status()
+    elseif cmd == "groups" then
+        ns.ToggleGroups()
+    elseif cmd == "test" then
+        ns.Groups.ToggleTest(true)
+        ns.ToggleGroups(true)
     elseif cmd == "button" then
         db.minimapHidden = not db.minimapHidden
         UpdateButton()
@@ -148,6 +160,8 @@ SlashCmdList.SIMPLEINVITE = function(input)
         Print("/si - toggle on/off")
         Print("/si <word> - set keyword and turn on")
         Print("/si on | off | status")
+        Print("/si groups - raid groups: sort the raid by spec and party buffs")
+        Print("/si test - the same window with an example raid")
         Print("/si button - show/hide minimap button")
     else
         db.keyword = input
