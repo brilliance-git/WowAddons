@@ -3,6 +3,11 @@
 ## 1.4.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
+## 1.5.0
+- Knows which wing you're in. The game calls both halves of Stratholme "Stratholme" and both halves of Blackrock Spire "Blackrock Spire" (same for Scarlet Monastery and Dire Maul), and the addon used to pick one of the journal's wings at random. It now works out the wing from the sub-zone you're standing in and from bosses you target, mouse over, fight or kill, and follows you if you cross into the other wing in the same run. Until it knows, the panel shows every wing's bosses. `/bis wing living|undead|lower|upper|...` picks one by hand, `/bis wing auto` goes back to detecting.
+- Drops you see are now remembered under the wing they came from.
+- The log records each wing decision and any sub-zone it couldn't place, so wrong guesses can be fixed.
+
 ## 1.4.0
 - Valor counts toward Heroism: owning a Tier 0 Valor piece means that slot's Tier 0.5 Heroism pieces are a quest chain away, not a drop. Those Heroism pieces are marked "(upgrade your Valor: T0.5 quests)", and drops ranked below them on a list are treated as outgrown (hidden from the Dungeons tab, dungeon panel and Top dungeons; dimmed in BiS and Compare). Only one Heroism variant per slot stays listed: the higher-ranked one.
 

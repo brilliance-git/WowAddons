@@ -35,7 +35,8 @@ end
 
 local index, labels, names, quals
 
-function Sources.Invalidate() index = nil end
+local wingCache = {}
+function Sources.Invalidate() index = nil; wipe(wingCache) end
 
 local function addSource(id, dungeon, boss)
   index[id] = index[id] or {}
@@ -191,13 +192,125 @@ function Sources.FindDungeon(name)
   return hit
 end
 
+---------------------------------------------------------------------------
+-- Wings: the game reports one instance name for dungeons the journal splits
+-- in two or more ("Stratholme" = Living + Undead, "Blackrock Spire" =
+-- Lower + Upper, Scarlet Monastery, Dire Maul), and you can walk from one
+-- wing into the other in the same instance. Which wing you're in comes from
+-- the sub-zone you're standing in and the bosses you meet (Dungeon.lua).
+---------------------------------------------------------------------------
+
+-- Wing groups: words that identify the wing in a journal name, and sub-zones
+-- known to be in it. Sub-zones are only a hint; a boss you meet wins.
+Sources.WINGS = {
+  { key = "lower",     words = { "lower", "lbrs" },
+    zones = { "Hordemar City", "Mok'Doom", "Tazz'Alaor", "Skitterweb Tunnels", "Halycon's Lair", "Chamber of Battle" } },
+  { key = "upper",     words = { "upper", "ubrs" },
+    zones = { "Hall of Binding", "The Rookery", "Hall of Blackhand", "Blackrock Stadium", "Dragonspire Hall" } },
+  { key = "living",    words = { "living", "live", "maingate", "scarlet" },
+    zones = { "King's Square", "Market Row", "Crusaders' Square", "The Scarlet Bastion", "The Hall of Lights",
+              "The Hoard", "Festival Lane" } },
+  { key = "undead",    words = { "undead", "dead", "servicegate", "serviceentrance", "baron" },
+    zones = { "Elders' Square", "The Gauntlet", "Slaughter Square", "The Slaughter House" } },
+  { key = "graveyard", words = { "graveyard" },
+    zones = { "Chamber of Atonement", "Forlorn Cloister", "Honor's Tomb" } },
+  { key = "library",   words = { "library" },
+    zones = { "Huntsman's Cloister", "Gallery of Treasures", "Athenaeum" } },
+  { key = "armory",    words = { "armory", "armoury" },
+    zones = { "Training Grounds", "Footman's Armory", "Crusader's Armory", "Hall of Champions" } },
+  { key = "cathedral", words = { "cathedral" },
+    zones = { "Chapel Gardens", "Crusader's Chapel" } },
+  { key = "east",      words = { "east" },
+    zones = { "Warpwood Quarter", "The Shrine of Eldretharr", "The Conservatory" } },
+  { key = "west",      words = { "west" },
+    zones = { "Capital Gardens", "Court of the Highborne", "Prison of Immol'thar" } },
+  { key = "north",     words = { "north", "tribute" },
+    zones = { "Gordok Commons", "Halls of Destruction" } },
+}
+
+-- The wing group a journal name belongs to (by the words left once the
+-- instance name is taken out: "Stratholme: Living" -> "living").
+local function wingOf(jname, inst)
+  local rest = norm(jname):gsub(norm(inst), "", 1)
+  for _, w in ipairs(Sources.WINGS) do
+    for _, word in ipairs(w.words) do
+      if rest:find(word, 1, true) then return w end
+    end
+  end
+  return nil
+end
+
+-- The journal dungeons an instance name covers: { "Stratholme: Living",
+-- "Stratholme: Undead" } for "Stratholme". One entry for ordinary dungeons,
+-- none when the journal doesn't know it.
+function Sources.Wings(inst)
+  local f = fdj()
+  if not f or not inst or inst == "" then return {} end
+  if wingCache[inst] then return wingCache[inst] end
+  local want, out = norm(inst), {}
+  if f.DB[inst] then
+    out = { inst }
+  else
+    for n in pairs(f.DB) do
+      local k = norm(n)
+      if k == want then out = { n }; break end
+      if #want >= 5 and k ~= want and k:find(want, 1, true) then out[#out + 1] = n end
+    end
+    if #out == 0 then
+      local one = Sources.FindDungeon(inst)
+      if one then out = { one } end
+    end
+  end
+  table.sort(out)
+  wingCache[inst] = out
+  return out
+end
+
+-- Which of the wings a sub-zone is in, or nil.
+function Sources.WingForZone(inst, wings, subzone)
+  if not subzone or subzone == "" or #wings < 2 then return nil end
+  local z = norm(subzone)
+  for _, jname in ipairs(wings) do
+    local w = wingOf(jname, inst)
+    if w then
+      for _, zone in ipairs(w.zones) do
+        if norm(zone) == z then return jname end
+      end
+    end
+  end
+  return nil
+end
+
+-- Which of the wings has a boss by this name, or nil (also nil when it's in
+-- more than one).
+function Sources.WingForBoss(wings, name)
+  local f = fdj()
+  if not f or not name or #wings < 2 then return nil end
+  local n, hit = norm(name), nil
+  for _, jname in ipairs(wings) do
+    for _, b in ipairs(f.DB[jname].bosses or {}) do
+      if type(b) == "table" and norm(bossName(b)) == n then
+        if hit and hit ~= jname then return nil end
+        hit = jname
+      end
+    end
+  end
+  return hit
+end
+
 -- Bosses in a dungeon, in journal order, with the items on your lists they drop:
 -- { { name = "Boss", items = { id, ... } }, ... }. Drops you've seen there are
 -- added under their boss (or "Other drops" when the boss isn't known).
 -- Also returns the dungeon's display name and whether the journal knows it.
-function Sources.Dungeon(instanceName)
+-- jnames: the journal dungeons to show (a wing, or all of an instance's
+-- wings while it's unknown which one you're in); default: the best match.
+function Sources.Dungeon(instanceName, jnames)
   local f = fdj()
-  local jname = Sources.FindDungeon(instanceName)
+  if not jnames then
+    local one = Sources.FindDungeon(instanceName)
+    jnames = one and { one } or {}
+  end
+  local jname = jnames[1]
   local bosses, byName = {}, {}
   local function boss(name)
     local key = norm(name)
@@ -213,20 +326,28 @@ function Sources.Dungeon(instanceName)
       b.items[#b.items + 1] = id
     end
   end
-  if f and jname then
-    for _, b in ipairs(f.DB[jname].bosses or {}) do
-      if type(b) == "table" then
-        local entry = boss(bossName(b))
-        for _, it in ipairs(b.loot or {}) do
-          local id = type(it) == "table" and tonumber(it[1])
-          if id then add(entry, id) end
+  if f then
+    for _, jn in ipairs(jnames) do
+      for _, b in ipairs((f.DB[jn] and f.DB[jn].bosses) or {}) do
+        if type(b) == "table" then
+          local entry = boss(bossName(b))
+          for _, it in ipairs(b.loot or {}) do
+            local id = type(it) == "table" and tonumber(it[1])
+            if id then add(entry, id) end
+          end
         end
       end
     end
   end
+  -- Showing one wing of an instance: drops learned under the instance name
+  -- (before the wing was known) only count when their boss is in this wing.
+  local narrowed = #jnames < #Sources.Wings(instanceName)
+  local mine = { [norm(instanceName)] = true }
+  for _, jn in ipairs(jnames) do mine[norm(jn)] = true end
   local drops = BisTrackerDB and BisTrackerDB.drops or {}
   for dungeon, items in pairs(drops) do
-    if norm(dungeon) == norm(instanceName) or (jname and norm(dungeon) == norm(jname)) then
+    local exact = norm(dungeon) ~= norm(instanceName)   -- learned under a wing's own name
+    if mine[norm(dungeon)] then
       for id, b in pairs(items) do
         local placed = false
         if b ~= "" then
@@ -234,6 +355,7 @@ function Sources.Dungeon(instanceName)
           -- if the journal doesn't know this dungeon at all.
           if byName[norm(b)] or not jname then add(boss(b), id); placed = true end
         end
+        if not placed and narrowed and not exact then placed = true end   -- may be the other wing's
         if not placed then
           -- Already listed under a journal boss? Then leave it there.
           local listed = false
@@ -329,6 +451,7 @@ function Sources.Record(link, source)
     local ok, _, _, _, equipLoc = pcall(getInstant, id)
     if not ok or not equipLoc or equipLoc == "" then return end
   end
+  inst = (ns.Dungeon and ns.Dungeon.Wing and ns.Dungeon.Wing()) or inst
   local db = BisTrackerDB
   db.drops = db.drops or {}
   db.drops[inst] = db.drops[inst] or {}

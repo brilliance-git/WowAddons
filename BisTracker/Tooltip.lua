@@ -76,6 +76,7 @@ local function onUnit(tt, resize)
   if not ns.Dungeon.Active() then return end
   local name, _, player = ns.Core.UnitInfo("mouseover")
   if not name or player then return end
+  ns.Dungeon.Seen(name)
   local items = ns.Dungeon.BossItems(name)
   if not items or #items == 0 then return end
   doneUnit[tt] = true

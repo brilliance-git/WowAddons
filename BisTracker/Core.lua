@@ -344,7 +344,8 @@ f:SetScript("OnEvent", function(_, event, ...)
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
                           "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
                           "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
-                          "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+                          "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
+                          "ENCOUNTER_START",
                           "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH" }) do
       Step("RegisterEvent " .. ev)
       local ok = pcall(f.RegisterEvent, f, ev)
@@ -398,10 +399,15 @@ f:SetScript("OnEvent", function(_, event, ...)
     Core.Refresh()
   elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     ns.Dungeon.OnZone()
+  elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+    ns.Dungeon.OnSubzone()
+  elseif event == "ENCOUNTER_START" then
+    ns.Dungeon.Seen(Core.Plain(select(2, ...)))
   elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and ... == "target") then
     -- Your target is a dead boss: count it as killed.
     if ns.Dungeon.Active() then
-      local name, dead = Core.UnitInfo("target")
+      local name, dead, player = Core.UnitInfo("target")
+      if name and not player then ns.Dungeon.Seen(name) end
       if name and dead then ns.Dungeon.Killed(name) end
     end
   elseif event == "ENCOUNTER_END" then
@@ -425,6 +431,7 @@ local HELP = {
   "/bis remove [item] - remove an item from both lists",
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
+  "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
   "/bis filter - hide/show items you've outgrown (you own something ranked higher for that slot)",
@@ -466,6 +473,8 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.lists[tonumber(li)].name = name
     Core.Refresh()
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+  elseif cmd == "wing" then
+    ns.Dungeon.ChooseWing(rest)
   elseif cmd == "dungeon" or cmd == "panel" then
     ns.Dungeon.Toggle()
   elseif cmd == "where" then

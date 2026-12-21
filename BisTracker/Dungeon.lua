@@ -14,7 +14,11 @@ local current          -- instance name we're in, or nil
 local bosses = {}      -- Sources.Dungeon() result for it
 local displayName      -- the journal's name for it
 local killed = {}      -- [norm boss name] = true, this run
-local shownFor         -- instance we already printed the summary for
+local shownFor         -- instance/wing we already printed the summary for
+local wings = {}       -- journal dungeons this instance covers (Sources.Wings)
+local wing             -- the one you're in, when there are several and we know
+local wingWhy          -- how we know: "sub-zone X", "boss Y", "you chose"
+local zonesLogged = {} -- sub-zones already logged as matching no wing
 
 local norm = function(s) return Sources.Norm(s) end
 
@@ -32,9 +36,72 @@ local function relevant(list)
   return out
 end
 
+-- What we're showing: the wing you're in, or every wing while unknown.
 local function load(inst)
-  local raw, dn, known = Sources.Dungeon(inst)
+  local jnames
+  if wing then jnames = { wing } elseif #wings > 0 then jnames = wings end
+  local raw, dn, known = Sources.Dungeon(inst, jnames)
+  if #wings > 1 then dn = wing or (inst .. " (which wing?)") end
   return relevant(raw), dn, known
+end
+
+-- The journal wing you're in, when the instance has several and it's known
+-- (Sources.Record files drops under it); nil otherwise.
+function Dungeon.Wing()
+  return (current and #wings > 1 and wing) or nil
+end
+
+local announce   -- defined below
+local function setWing(jname, why)
+  if not jname or jname == wing then return end
+  wing, wingWhy = jname, why
+  ns.Log.Add("zone", "wing:", jname, "| from", why)
+  bosses, displayName = load(current)
+  announce()
+  Dungeon.Refresh()
+end
+
+-- Sub-zone changed (or we just arrived): does it tell us the wing?
+function Dungeon.OnSubzone()
+  if not current or #wings < 2 then return end
+  local sub = (GetSubZoneText and GetSubZoneText()) or ""
+  if sub == "" and GetMinimapZoneText then sub = GetMinimapZoneText() or "" end
+  local j = Sources.WingForZone(current, wings, sub)
+  if j then
+    setWing(j, "sub-zone " .. sub)
+  elseif sub ~= "" and not zonesLogged[sub] then
+    zonesLogged[sub] = true
+    ns.Log.Add("zone", "sub-zone", sub, "| no wing match (current:", wing or "unknown", ")")
+  end
+end
+
+-- You met (targeted, moused over, fought, killed) a unit by this name: if
+-- it's a boss of one wing only, you're in that wing.
+function Dungeon.Seen(name)
+  if not current or #wings < 2 or not name then return end
+  local j = Sources.WingForBoss(wings, name)
+  if j then setWing(j, "boss " .. name) end
+end
+
+-- /bis wing <part of a name> | auto
+function Dungeon.ChooseWing(arg)
+  if not current or #wings < 2 then
+    ns.Core.print("only for dungeons the journal splits into wings (Stratholme, Blackrock Spire, ...), and you're not in one.")
+    return
+  end
+  arg = Sources.Norm(arg or "")
+  if arg == "" or arg == "auto" then
+    wing, wingWhy = nil, nil
+    bosses, displayName = load(current)
+    Dungeon.OnSubzone()
+    Dungeon.Refresh()
+    ns.Core.print("wing: detecting automatically" .. (wing and (" - now " .. wing) or ""))
+    return
+  end
+  for _, j in ipairs(wings) do
+    if Sources.Norm(j):find(arg, 1, true) then setWing(j, "you chose"); ns.Core.print("wing: " .. j); return end
+  end
+  ns.Core.print("no wing matching that. Wings here: " .. table.concat(wings, ", "))
 end
 
 -- Items on your lists a boss drops (only inside the current dungeon).
@@ -49,6 +116,7 @@ end
 
 function Dungeon.Killed(name)
   if not current then return end
+  Dungeon.Seen(name)
   local n = norm(name)
   for _, b in ipairs(bosses) do
     if norm(b.name) == n and not killed[n] then
@@ -112,7 +180,10 @@ function Dungeon.Refresh()
     end
   end
   title:SetText("BiS in " .. (displayName or current or "?"))
-  if #lines == 1 then
+  if #wings > 1 and not wing then
+    lines[#lines + 1] = { text = "|cff888888Showing every wing until you reach a known area or meet a boss. /bis wing to pick.|r" }
+  end
+  if #lines == 1 or (#lines == 2 and #wings > 1 and not wing) then
     lines[1] = { text = Sources.JournalAvailable() and "|cff888888Nothing from your lists drops here.|r"
       or "|cff888888No loot data for this dungeon yet. Install ForeverDungeonJournal, or drops you see are learned.|r" }
   end
@@ -181,11 +252,26 @@ local function summary()
   return n, parts
 end
 
+-- Chat summary of what's here for you, once per dungeon (per wing).
+announce = function()
+  local key = wing or current
+  if not key or shownFor == key then return end
+  if #wings > 1 and not wing then return end   -- wait until we know the wing
+  local n, parts = summary()
+  if n == 0 then return end
+  shownFor = key
+  ns.Core.print(n .. " BiS item" .. (n > 1 and "s" or "") .. " in " .. key .. ":")
+  for _, p in ipairs(parts) do DEFAULT_CHAT_FRAME:AddMessage("   " .. p) end
+end
+
 function Dungeon.OnZone()
   local inst = Sources.CurrentInstance()
-  if inst == current then return end
+  if inst == current then Dungeon.OnSubzone(); return end
   current = inst
   wipe(killed)
+  wing, wingWhy, shownFor = nil, nil, nil
+  wings = inst and Sources.Wings(inst) or {}
+  if #wings == 1 then wing = wings[1] end
   if not frame then return end
   if not inst then
     ns.Log.Add("zone", "left dungeon")
@@ -194,17 +280,22 @@ function Dungeon.OnZone()
   end
   local known
   bosses, displayName, known = load(inst)
-  local n, parts = summary()
+  if #wings > 1 then
+    wing = Sources.WingForZone(inst, wings, (GetSubZoneText and GetSubZoneText()) or "")
+    if wing then wingWhy = "sub-zone" end
+    bosses, displayName = load(inst)
+  end
+  local n = summary()
   local withItems = 0
   for _, b in ipairs(bosses) do if #b.items > 0 then withItems = withItems + 1 end end
-  ns.Log.Add("zone", "entered", inst, "| journal match:", known and displayName or "none",
-    "| bosses", #bosses, "with list items", withItems, "| still needed", n)
+  ns.Log.Add("zone", "entered", inst, "| journal:", #wings > 1 and table.concat(wings, " / ") or (known and displayName or "none"),
+    "| wing:", #wings > 1 and (wing or "unknown") or "-", "| bosses", #bosses, "with list items", withItems, "| still needed", n)
+  if #wings > 1 and not wing then
+    ns.Core.print(inst .. " has " .. #wings .. " wings in the journal (" .. table.concat(wings, ", ")
+      .. "). Showing all until you reach a known area or meet a boss; |cffffd100/bis wing|r to pick.")
+  end
+  announce()
   if n > 0 then
-    if shownFor ~= inst then
-      shownFor = inst
-      ns.Core.print(n .. " BiS item" .. (n > 1 and "s" or "") .. " in " .. inst .. ":")
-      for _, p in ipairs(parts) do DEFAULT_CHAT_FRAME:AddMessage("   " .. p) end
-    end
     if BisTrackerDB.panel then frame:Show() end
   else
     frame:Hide()
