@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.8.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.9.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -59,6 +59,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.
 - **Wings:** Stratholme (Living / Undead), Blackrock Spire (Lower / Upper), Scarlet Monastery and Dire Maul are one instance to the game but several dungeons in the journal. The addon tells them apart by your sub-zone and the bosses you meet, shows every wing until it knows, and `/bis wing <name>` or `/bis wing auto` overrides it.
 - **Off-list gear counts too:** gear you own (equipped or in bags) that isn't on a list hides list items in the same slot with a lower item level. Items you already own are left out of the dungeon panel, Dungeons tab and boss tooltips.
+- **`/bis owned`:** what the addon counts as yours (worn, bags, bank as last seen) per slot, and how many list items that hides. Changes are written to `/bis log` under `[owned]`.
 - **Valor counts toward Heroism:** a Tier 0 Valor piece you own upgrades into that slot's Tier 0.5 Heroism pieces through the 0.5 quest chain, so those Heroism pieces are marked "(upgrade your Valor: T0.5 quests)" and count as owned when deciding what you've outgrown.
 - **Highlights:** blue border = Prot (list 1), orange = Fury (list 2), gold = both. Shown in Blizzard's bags, the loot window and Need/Greed roll frames. Bag addons replace Blizzard's bag buttons, so those only get the tooltip.
 - **Alerts** (chat plus the on-screen text line, no sound): a list item in your loot window, a roll on one ("Roll on this!"), you looting one, or someone else looting one. `/bis alerts` turns them off.

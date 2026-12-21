@@ -16,6 +16,8 @@ local DEFAULTS = {
   tab = "bis",          -- main window tab: "bis", "compare" or "dungeons"
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
   specLists = {},       -- list 2's choices by name ("Fury", "Arms"), see Core.SetSpec
+  owned = {},           -- [itemID] = "worn" | "bags" | "bank": gear you have, see Core.ScanOwned
+  ilvl = {},            -- [itemID] = item level, remembered once the game knows it
   spec = nil,           -- which of them is list 2 now
 }
 
@@ -85,7 +87,9 @@ end
 -- Do I have it (equipped, bags or bank)?
 function Core.Have(id)
   if IsEquippedItem and IsEquippedItem(id) then return true end
-  return GetItemCount and (GetItemCount(id, true) or 0) > 0 or false
+  if GetItemCount and (GetItemCount(id, true) or 0) > 0 then return true end
+  local o = BisTrackerDB and BisTrackerDB.owned
+  return (o and o[id] == "bank") and true or false   -- bank, as last seen
 end
 
 -- Lists.lua needs to know item slots; feed it from the client.
@@ -98,39 +102,134 @@ end
 Lists.labelOf = function(id) return Sources.Label(id) end
 Lists.haveFn = Core.Have
 
--- Everything you have equipped or in your bags (Lists.Outgrown compares gear
--- that isn't on a list by item level). The bank isn't readable unless open.
+---------------------------------------------------------------------------
+-- What you own. Scanned from your gear and bags (and the bank while it's
+-- open) and saved in BisTrackerDB.owned, so bank items still count after
+-- you close it and every filter works from one record. /bis owned shows it.
+---------------------------------------------------------------------------
+
 local getBagSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 local getBagItem = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
-Lists.ownedFn = function()
-  local out, seen = {}, {}
-  local function add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
-  if GetInventoryItemID then
-    for slot = 1, 19 do add(GetInventoryItemID("player", slot)) end
-  end
-  if getBagSlots and getBagItem then
-    for bag = 0, 4 do
-      local ok, n = pcall(getBagSlots, bag)
-      for i = 1, (ok and n or 0) do
-        local ok2, id = pcall(getBagItem, bag, i)
-        if ok2 and id and Lists.equipLocOf(id) then add(id) end
-      end
-    end
-  end
-  return out
-end
 local detailedLevel = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+local BAGS = { 0, 1, 2, 3, 4 }
+local BANK = { -1, 5, 6, 7, 8, 9, 10, 11 }
+
+-- Item level, remembered in BisTrackerDB.ilvl once the game has it. Asks
+-- the server for items it doesn't have yet (GET_ITEM_INFO_RECEIVED then
+-- refreshes, and the filter picks them up).
 Lists.levelOf = function(id)
+  local cache = BisTrackerDB and BisTrackerDB.ilvl
+  if cache and cache[id] then return cache[id] end
+  local lvl
   if detailedLevel then
-    local ok, lvl = pcall(detailedLevel, id)
-    if ok and type(lvl) == "number" and lvl > 0 then return lvl end
+    local ok, l = pcall(detailedLevel, id)
+    if ok and type(l) == "number" and l > 0 then lvl = l end
   end
-  local ok, name, _, _, lvl = pcall(getInfo, id)
-  if ok and name and type(lvl) == "number" and lvl > 0 then return lvl end
+  if not lvl then
+    local ok, name, _, _, l = pcall(getInfo, id)
+    if ok and name and type(l) == "number" and l > 0 then lvl = l end
+  end
+  if lvl then
+    if cache then cache[id] = lvl end
+    return lvl
+  end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   return nil
 end
 
+local function scanBags(bags, add)
+  if not (getBagSlots and getBagItem) then return end
+  for _, bag in ipairs(bags) do
+    local ok, n = pcall(getBagSlots, bag)
+    for i = 1, (ok and type(n) == "number" and n or 0) do
+      local ok2, id = pcall(getBagItem, bag, i)
+      if ok2 and type(id) == "number" and Lists.equipLocOf(id) then add(id) end
+    end
+  end
+end
+
+-- Rescan gear and bags (and the bank when withBank). Logs what changed.
+function Core.ScanOwned(withBank)
+  local db = BisTrackerDB
+  if not db then return end
+  db.owned = db.owned or {}
+  local now = {}
+  local function add(where) return function(id) now[id] = now[id] or where end end
+  if GetInventoryItemID then
+    for slot = 1, 19 do
+      local ok, id = pcall(GetInventoryItemID, "player", slot)
+      if ok and type(id) == "number" then add("worn")(id) end
+    end
+  end
+  scanBags(BAGS, add("bags"))
+  if withBank then scanBags(BANK, add("bank")) end
+  local added, removed = {}, {}
+  for id, where in pairs(now) do
+    if not db.owned[id] then added[#added + 1] = id end
+    db.owned[id] = where
+  end
+  for id, where in pairs(db.owned) do
+    -- Bank items you can't see right now stay remembered.
+    if not now[id] and (withBank or where ~= "bank") then db.owned[id] = nil; removed[#removed + 1] = id end
+  end
+  if #added + #removed > 0 then
+    local function names(t)
+      local out = {}
+      for _, id in ipairs(t) do out[#out + 1] = (Core.Item(id)) .. " (" .. (Lists.levelOf(id) or "?") .. ")" end
+      return table.concat(out, ", ")
+    end
+    if #added > 0 then ns.Log.Add("owned", "+", names(added)) end
+    if #removed > 0 then ns.Log.Add("owned", "-", names(removed)) end
+    Lists.InvalidateOwned()
+  end
+end
+
+Lists.ownedFn = function()
+  local out = {}
+  for id in pairs((BisTrackerDB and BisTrackerDB.owned) or {}) do out[#out + 1] = id end
+  return out
+end
+Lists.nameOf = function(id) return (getInfo(id)) end
+
+-- /bis owned: what the addon thinks you have, per slot, and what it hides.
+function Core.ShowOwned()
+  Core.ScanOwned(false)
+  local bySlot = {}
+  for id, where in pairs(BisTrackerDB.owned or {}) do
+    local slot = Lists.SlotOf(id)
+    bySlot[slot] = bySlot[slot] or {}
+    table.insert(bySlot[slot], { id = id, where = where })
+  end
+  print("what I count as yours (worn, bags, bank as last seen):")
+  for _, slot in ipairs(Lists.SLOT_ORDER) do
+    local have = bySlot[slot]
+    if have and slot ~= "OTHER" then
+      local parts = {}
+      for _, h in ipairs(have) do
+        parts[#parts + 1] = Core.ColoredName(h.id) .. " |cff888888" .. (Lists.levelOf(h.id) or "?")
+          .. (h.where ~= "worn" and (" " .. h.where) or "") .. "|r"
+      end
+      local hidden = {}
+      for li = 1, Lists.COUNT do
+        local n = 0
+        for _, id in ipairs(Lists.InSlot(li, slot)) do if Lists.Outgrown(li, id) then n = n + 1 end end
+        hidden[li] = Lists.Colored(li, tostring(n))
+      end
+      DEFAULT_CHAT_FRAME:AddMessage("  |cffffd100" .. (Lists.SLOT_NAME[slot] or slot) .. "|r: " .. table.concat(parts, ", ")
+        .. "  |cff888888hides|r " .. table.concat(hidden, " | "))
+    end
+  end
+  local unknown = 0
+  for li = 1, Lists.COUNT do
+    for _, id in ipairs(Lists.data[li].items) do if not Lists.levelOf(id) then unknown = unknown + 1 end end
+  end
+  if unknown > 0 then
+    print("|cff888888" .. unknown .. " list items have no item level from the game yet (asked for them; they'll count once it answers).|r")
+  end
+end
+
 local dirty = false
+local bankOpen = false
 function Core.Refresh()
   Lists.InvalidateOwned()   -- bags/gear may have changed what you've outgrown
   if dirty then return end
@@ -484,6 +583,16 @@ f:SetScript("OnEvent", function(_, event, ...)
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
     syncSpecs()
+    -- What you own, and item levels for every list item (the filter compares
+    -- them; the game only knows an item's level once it has loaded it).
+    Core.ScanOwned(false)
+    local counts, nolvl = { worn = 0, bags = 0, bank = 0 }, 0
+    for _, where in pairs(db.owned) do counts[where] = (counts[where] or 0) + 1 end
+    for li = 1, Lists.COUNT do
+      for _, id in ipairs(db.lists[li].items) do if not Lists.levelOf(id) then nolvl = nolvl + 1 end end
+    end
+    ns.Log.Add("owned", "gear counted:", counts.worn, "worn,", counts.bags, "in bags,", counts.bank,
+      "in bank (as last seen) | list items still loading their item level:", nolvl)
     -- 1.7: PvP and battleground rep gear leave the saved lists, once.
     if not db.pvpRemoved then
       local n = 0
@@ -507,6 +616,7 @@ f:SetScript("OnEvent", function(_, event, ...)
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
                           "LOOT_OPENED", "LOOT_CLOSED", "CHAT_MSG_LOOT", "START_LOOT_ROLL",
                           "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
+                          "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
                           "ENCOUNTER_START",
                           "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH" }) do
@@ -554,11 +664,18 @@ f:SetScript("OnEvent", function(_, event, ...)
     onLootChat((...))
   elseif event == "START_LOOT_ROLL" then
     onRoll((...))
+  elseif event == "BANKFRAME_CLOSED" then
+    bankOpen = false
   elseif event == "GET_ITEM_INFO_RECEIVED" then
     -- Slots come from item info, so the list index may change.
     Lists.Invalidate()
     Core.Refresh()
   elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
+    Core.ScanOwned(bankOpen)
+    Core.Refresh()
+  elseif event == "BANKFRAME_OPENED" or event == "PLAYERBANKSLOTS_CHANGED" then
+    bankOpen = true
+    Core.ScanOwned(true)
     Core.Refresh()
   elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
     ns.Dungeon.OnZone()
@@ -595,6 +712,7 @@ local HELP = {
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
+  "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
@@ -639,6 +757,8 @@ SlashCmdList.BISTRACKER = function(msg)
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
     Core.SetSpec(cmd == "spec" and rest or cmd)
+  elseif cmd == "owned" or cmd == "have" then
+    Core.ShowOwned()
   elseif cmd == "wing" then
     ns.Dungeon.ChooseWing(rest)
   elseif cmd == "dungeon" or cmd == "panel" then

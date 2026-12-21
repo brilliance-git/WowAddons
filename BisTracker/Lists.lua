@@ -178,6 +178,7 @@ function Lists.InvalidateOwned() wipe(outgrownCache); ownedCache = nil end
 -- and in bags), and function(itemID) -> item level or nil (not cached yet).
 -- Used to count gear that isn't on a list (see Lists.Outgrown).
 Lists.ownedFn = function() return {} end
+Lists.nameOf = nil   -- function(itemID) -> name, when the game has it
 Lists.levelOf = function() return nil end
 
 -- Set by the addon: function(itemID) -> true if you own it (equipped, bags, bank).
@@ -206,6 +207,11 @@ function Lists.ValorFor(itemID)
   local slot = Lists.SlotOf(itemID)
   for vid, vslot in pairs(Lists.VALOR) do
     if vslot == slot and Lists.haveFn(vid) then return vid end
+  end
+  -- Also by name, in case this client numbers the Valor set differently.
+  for _, x in ipairs(Lists.ownedFn() or {}) do
+    local n = Lists.nameOf and Lists.nameOf(x)
+    if type(n) == "string" and n:find(" of Valor$") and Lists.SlotOf(x) == slot then return x end
   end
   return nil
 end

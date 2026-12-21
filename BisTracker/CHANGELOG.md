@@ -1,5 +1,11 @@
 # BiS Tracker changelog
 
+## 1.9.0
+- The addon keeps a record of the gear you have (worn, bags, and the bank as last seen) and filters from it. Bank items still count after you close the bank. Every change is logged (`[owned] + Item (ilvl)` / `- Item`), and login logs how much it counted.
+- **`/bis owned`** lists what it counts as yours per slot, with item levels, and how many items on each list that hides.
+- Item levels for every list item are requested at login and remembered, so the "higher item level hides lower list items" rule works without having seen the items first. Before, most list items had no item level yet, so gear that isn't on a list rarely hid anything.
+- Valor pieces are also recognised by name, in case this client numbers them differently from the original game.
+
 ## 1.8.0
 - Gear you own that isn't on a list now counts. If something you have equipped or in your bags sits in the same slot with a higher item level than a list item, that list item is treated as outgrown and stops showing (two such pieces for rings and trinkets; shields and off-hand weapons don't replace each other). Before, only higher-ranked list items you owned did this, so off-list pieces like dungeon blues or quest rewards never hid anything.
 - Items you already own no longer show in the dungeon panel, Dungeons tab, Top dungeons or boss tooltips: those are for what's left to collect. The BiS and Compare tabs still list them with "(have)".
