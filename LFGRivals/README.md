@@ -2,7 +2,7 @@
 
 A WoW Forever addon that turns Looking-For-Group into a recruiting list: **healers first, then DPS sorted by how little they'd compete with you for loot.** Inspired by LFG Forever's role/class filters.
 
-Version 0.6.5 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
+Version 0.7.0 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
 
 ## Install
 
@@ -33,11 +33,11 @@ After an update with new files (like the `.tga` icon), restart the game fully; `
 - **Search:** pick a category (Dungeons, Raids…) and an activity, like Blizzard's LFG browser. Dungeons are sorted by level and show their range: green if your level is in it, orange if it's above you. Dungeons you've outleveled aren't listed. "Dungeons for my level" searches every dungeon whose range includes you. Ranges come from ForeverDungeonJournal when it's installed, otherwise from the game's LFG data. The game won't let an addon search from a dropdown pick, so picking makes a refresh due and the search runs on your next key press or Refresh click.
 - **Me:** click the class or spec button to cycle forward, right-click to go back. Your spec is auto-detected from talents until you pick one by hand (`/rivals reset` re-detects it).
 - **Players tab:** solo listers and chat LFG. Columns are role, name, level, Rival score and note. Click a row to whisper, shift-click to invite. The `W` and `+` buttons do the same. Hover a row for the full note and the likely spec(s).
-- **Groups tab:** listed groups with a crown on the leader, the activity and note, role icons for current members (with a class-colored bar), and faded icons for open slots showing the role the group still wants (raids show counts instead). Hover an icon for that member's name, class, level and Rival score. Groups with 0-1 tanks come first, then groups with 2 or more. Within those, groups are sorted by their *worst* gear rival for you, lowest first. Click a group to whisper the leader.
+- **Groups tab:** listed groups with a crown on the leader, the activity and note, role icons for current members (with a class-colored bar), and faded icons for open slots showing the role the group still wants (raids show counts instead). Hover an icon for that member's name, class, level and Rival score. Groups with 0-1 tanks come first, then groups with 2 or more. Within those, groups with an open slot for your role come first, then they're sorted by their *worst* gear rival for you, lowest first. Full groups and groups for dungeons you've outleveled are greyed at the end with the reason. A leader listed alone with "LFM ... need heals" counts as a group. Click a group to whisper the leader.
 - **Build group:** suggests the best healer, tank and DPS for your open slots (lowest Rival first, counting who's already in your party). `Invite next` invites the next suggested player you haven't invited yet, one per click.
 - **Zones:** the Zone column shows where each player is (green when they're in or next to the picked dungeon, using ForeverDungeonJournal's locations). Group rows show the leader's zone, and member tooltips show everyone's.
 - **People you know:** friends, guildmates and favorites are listed first in their section, tagged `friend`, `guild` or `fav`. People you've grouped with get a `met` tag (kept 60 days). Right-click any player or group for Whisper, Invite, Favorite, Avoid and a private note. Avoided players and groups with an avoided member are greyed at the end, or hidden if you choose that in Options.
-- **Needs my role** (Groups tab): one open slot for your role pulses, groups with one get a green edge, and with the checkbox on, groups without one are greyed at the end.
+- **Needs my role** (Groups tab): one open slot for your role pulses with a gold ring, groups with one get a green edge, and with the checkbox on, groups without one are greyed at the end.
 - **Join** (Groups tab): sends your group message to the leader right away and accepts that leader's invite automatically for the next 5 minutes. `W` still only types the message so you can edit it first.
 - **Sorting:** click the Name, Level, Rival or Zone header to sort by it, and click again to flip the order. Healers, tanks and DPS keep their own sections.
 - **Greyed, not hidden:** players outside the level range, asking for another dungeon, or marked avoid stay listed, greyed at the end of their section. The reason (e.g. `too low (44-54)`) leads their Note column and is in their tooltip. Options can hide them instead.
@@ -48,6 +48,8 @@ After an update with new files (like the `.tga` icon), restart the game fully; `
 - `/rivals debug` prints what the Group Finder API returned. Paste it into an issue if search results don't show up.
 
 ## Options (`Options` button or `/rivals options`)
+
+- **Look:** the window is see-through "glass" by default. Set its opacity (20-100%), or tick **Classic Blizzard look** and `/reload` for the old frame art.
 
 - **Alerts:** when a new healer, or a DPS at or under your alert score (default 30), shows up while the window is closed, you get a chat line and a pulsing minimap button (no sound). `/rivals alerts` toggles them.
 - **Level filter:** with one dungeon picked, only players inside that dungeon's level range are shown (on by default). Otherwise you can show only players within *N* levels of you (`/rivals level 5`, `0` = off). Players with no known level (chat) are always shown. Chat LFG that names a different dungeon ("LFG rfk heal") is hidden while you've picked a dungeon.
