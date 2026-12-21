@@ -337,6 +337,23 @@ Two Hand: 18520  Barbarous Blade ; Budget Pre-BiS
 -- List 2 is a choice between these seed lists (by index): Fury or Arms.
 ns.Seed.WARRIOR.choices = { [2] = { 2, 3 } }
 
+-- Left off every list: PvP gear (honor ranks, battleground marks) and
+-- battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi
+-- Basin), which you don't get from PvE. Removed from saved lists once too.
+ns.Seed.EXCLUDE = {
+  [16482] = true, [16547] = true,     -- Marshal's / General's Plate Girdle (PvP rank)
+  [272851] = true, [272604] = true,   -- Premier Grand Marshal's Claymore / High Warlord's Greatsword
+  [272637] = true,                    -- Premier Mortarplate Shoulders (AB marks + honor)
+  [19578] = true,                     -- Berserker Bracers (Warsong Gulch)
+  [22672] = true, [22651] = true,     -- Sentinel's / Outrider's Plate Legguards (Warsong Gulch)
+  [19325] = true,                     -- Don Julio's Band (Alterac Valley)
+  [19321] = true,                     -- The Immovable Object (Alterac Valley)
+  [19323] = true,                     -- The Unstoppable Force (Alterac Valley)
+  [19104] = true, [19103] = true,     -- Stormstrike Hammer, Frostbite (Alterac Valley)
+  [19107] = true,                     -- Bloodseeker (Hero of the Stormpike / Frostwolf, AV exalted)
+  [20071] = true,                     -- Talisman of Arathor (Arathi Basin)
+}
+
 -- Where each guide item comes from (the guides' Source column), grouped into a
 -- category. Used for items no dungeon boss in ForeverDungeonJournal drops:
 -- the Dungeons tab groups those by category, and tooltips show the source.

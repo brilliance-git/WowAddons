@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.6.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.7.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -56,6 +56,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
   or, for an item only one list wants, `Prot: wants Wristguards of Heroism` (the other list's top pick for that slot). The rank is the item's tier and its place among that list's items for the slot. Items you imported without tiers read `BiS`, `alt #1`, ... (`pick 2 of 3` for rings and trinkets).
 - **Outgrown items drop out:** once you own an item ranked higher for a slot on a list, everything below it on that list stops showing: in the Dungeons tab, the dungeon panel, boss tooltips, alerts and highlights. Rings and trinkets need two better ones (you wear two), and co-BiS picks count as equal. The BiS and Compare tabs keep them, dimmed with "(have better)", and item tooltips say which better item you own. `/bis filter` turns this off.
 - **Fury or Arms:** the first list is Prot; the second is Fury or Arms (both from the Wowhead guides). Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
+- **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.
 - **Wings:** Stratholme (Living / Undead), Blackrock Spire (Lower / Upper), Scarlet Monastery and Dire Maul are one instance to the game but several dungeons in the journal. The addon tells them apart by your sub-zone and the bosses you meet, shows every wing until it knows, and `/bis wing <name>` or `/bis wing auto` overrides it.
 - **Valor counts toward Heroism:** a Tier 0 Valor piece you own upgrades into that slot's Tier 0.5 Heroism pieces through the 0.5 quest chain, so those Heroism pieces are marked "(upgrade your Valor: T0.5 quests)" and count as owned when deciding what you've outgrown.
 - **Highlights:** blue border = Prot (list 1), orange = Fury (list 2), gold = both. Shown in Blizzard's bags, the loot window and Need/Greed roll frames. Bag addons replace Blizzard's bag buttons, so those only get the tooltip.

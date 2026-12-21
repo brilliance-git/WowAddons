@@ -3,6 +3,9 @@
 ## 1.4.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
+## 1.7.0
+- PvP gear and battleground reputation rewards are off every list: honor-rank items (Marshal's / General's Plate Girdle, the Premier rank 14 two-handers, Premier Mortarplate Shoulders) and Warsong Gulch, Alterac Valley and Arathi Basin rep items (Berserker Bracers, Sentinel's / Outrider's Plate Legguards, Don Julio's Band, The Immovable Object, The Unstoppable Force, Stormstrike Hammer, Frostbite, Bloodseeker, Talisman of Arathor). Items below them move up a rank. Your saved lists lose them once, automatically; the list is `Seed.EXCLUDE`.
+
 ## 1.6.0
 - Arms list: the Wowhead Arms guide (Phase 1, 95 items, two-handers included). Your second list is now a choice between Fury and Arms: `/bis spec arms` / `/bis spec fury`, or the "Use Fury" / "Use Arms" button next to the tabs. Edits you made to one are kept when you switch. Arms shows in red, Fury stays orange; Prot is always the first list.
 - Existing characters switch to Arms once, automatically (your Fury list is kept). `/bis reset confirm` reloads all three guide lists.

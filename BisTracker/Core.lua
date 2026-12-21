@@ -255,9 +255,22 @@ local function seedChoices(seed, li)
   return out
 end
 
+-- Drop Seed.EXCLUDE items (PvP and battleground rep gear) from a list.
+local function withoutExcluded(l)
+  local ex = ns.Seed and ns.Seed.EXCLUDE or {}
+  local keep, removed = {}, 0
+  for _, id in ipairs(l.items or {}) do
+    if ex[id] then removed = removed + 1 else keep[#keep + 1] = id end
+  end
+  l.items = keep
+  return removed
+end
+
 local function parsed(s)
   local ids, _, slots, tiers = Lists.Parse(s.text)
-  return { name = s.name, items = ids, slots = slots, tiers = tiers }
+  local l = { name = s.name, items = ids, slots = slots, tiers = tiers }
+  withoutExcluded(l)
+  return l
 end
 
 local function applySpecColor()
@@ -439,6 +452,20 @@ f:SetScript("OnEvent", function(_, event, ...)
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
     syncSpecs()
+    -- 1.7: PvP and battleground rep gear leave the saved lists, once.
+    if not db.pvpRemoved then
+      local n = 0
+      for _, l in ipairs(db.lists) do n = n + withoutExcluded(l) end
+      for name, l in pairs(db.specLists or {}) do
+        if l ~= db.lists[2] then n = n + withoutExcluded(l) end
+      end
+      db.pvpRemoved = true
+      Lists.Invalidate(); Sources.Invalidate()
+      if n > 0 then
+        ns.Log.Add("lists", "removed", n, "PvP / battleground rep items")
+        print("removed PvP and battleground reputation gear from your lists (" .. n .. " entries).")
+      end
+    end
     -- No COMBAT_LOG_EVENT_UNFILTERED: newer clients forbid it for addons
     -- (registering it raised ADDON_ACTION_FORBIDDEN on every login). Boss
     -- deaths come from encounter events, your dead target and looted corpses.
