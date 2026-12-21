@@ -320,10 +320,10 @@ Two Hand: 278478  Temerabor, Greatsword of Reckoning ; Amazing (BiS Humanoid)
 Two Hand: 278217  Wyr'raendor, the Rotcleaver ; Amazing (BiS Undead & Plant)
 Two Hand: 647  Destiny ; Amazing (Pre-BiS)
 Two Hand: 278678  Drazhuul, Harvester of Empires ; Great (Amazing Demon)
-Two Hand: 13505  Runeblade of Baron Rivendare ; Great (added: not in the guide)
 Two Hand: 278661  Hexcalibur ; Decent
 Two Hand: 280206  Abysswalker Greathammer ; Decent (Great Demon, Amazing Undead)
 Two Hand: 278669  Blackmaw Chopper ; Fine
+Two Hand: 13505  Runeblade of Baron Rivendare ; Good (59.4 DPS, 257 top, no stats; not in the guide)
 Two Hand: 19323  The Unstoppable Force ; Fine
 Two Hand: 18520  Barbarous Blade ; Budget Pre-BiS
 # Ranged
@@ -338,15 +338,23 @@ Two Hand: 18520  Barbarous Blade ; Budget Pre-BiS
 -- List 2 is a choice between these seed lists (by index): Fury or Arms.
 ns.Seed.WARRIOR.choices = { [2] = { 2, 3 } }
 
--- Left off every list: PvP gear (honor ranks, battleground marks) and
--- battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi
--- Basin), which you don't get from PvE. Removed from saved lists once too.
 -- Items added to a guide list after release, applied once to saved lists
--- too (Core: applyPatches). Each goes right after `after` on that list.
+-- too (Core: applyPatches). Each goes right after `after` on that list
+-- (or the first of several `after` ids that the list has);
+-- `move` also relocates it if an earlier patch already put it elsewhere.
+-- Runeblade (59.4 DPS, 171-257, no stats) is placed by DPS and top end:
+-- below every ilvl 70 two-hander (67+ DPS, 266-306 top, stats), above
+-- Barbarous Blade (53.9 DPS, 207 top) and Destiny (53.9 DPS, 233 top).
 ns.Seed.PATCHES = {
   { key = "arms-runeblade", list = "Arms", item = 13505, after = 278678, slot = "TWOHAND",
     tier = "Great (added: not in the guide)" },
+  { key = "arms-runeblade-dps", list = "Arms", item = 13505, after = { 278669, 280206, 278661, 278678 }, slot = "TWOHAND",
+    tier = "Good (59.4 DPS, 257 top, no stats; not in the guide)", move = true },
 }
+
+-- Left off every list: PvP gear (honor ranks, battleground marks) and
+-- battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi
+-- Basin), which you don't get from PvE. Removed from saved lists once too.
 
 -- Bump EXCLUDE_VERSION when adding entries so saved lists are cleaned again.
 ns.Seed.EXCLUDE_VERSION = 1

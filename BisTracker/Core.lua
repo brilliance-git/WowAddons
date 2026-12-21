@@ -524,10 +524,19 @@ local function applyPatches()
       for _, l in pairs(db.specLists or {}) do if l.name == p.list then targets[l] = true end end
       for l in pairs(targets) do
         local has = false
-        for _, id in ipairs(l.items) do if id == p.item then has = true end end
-        if not has then
+        for i = #l.items, 1, -1 do
+          if l.items[i] == p.item then
+            has = true
+            if p.move then table.remove(l.items, i) end
+          end
+        end
+        if not has or p.move then
           local pos = #l.items + 1
-          for i, id in ipairs(l.items) do if id == p.after then pos = i + 1 end end
+          local anchors = type(p.after) == "table" and p.after or { p.after }
+          for _, a in ipairs(anchors) do
+            for i, id in ipairs(l.items) do if id == a then pos = i + 1 end end
+            if pos <= #l.items then break end
+          end
           table.insert(l.items, pos, p.item)
           l.slots = l.slots or {}; l.tiers = l.tiers or {}
           if p.slot then l.slots[p.item] = p.slot end

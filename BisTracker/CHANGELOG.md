@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.13.2
+- **Runeblade of Baron Rivendare re-placed by weapon DPS and top damage** (from Wowhead tooltips). It's 59.4 DPS, 171–257, with no stats, so it now sits below every ilvl 70 two-hander (67.0–67.1 DPS, 266–306 top, plus stats) and above Barbarous Blade (53.9 DPS, 207 top). Hexcalibur, Abysswalker Greathammer and Blackmaw Chopper are upgrades over it and show again; only Barbarous Blade hides.
+- Destiny keeps its guide spot (3rd): its +200 Strength proc is why the guide ranks it with the raid weapons, though on raw DPS (53.9) and top end (233) the Runeblade beats it.
+- Saved lists that picked up 1.13.1's spot are moved once on login.
+
 ## 1.13.1
 - **Runeblade of Baron Rivendare** (Stratholme, Baron Rivendare) added to the Arms two-handers. It isn't on the Wowhead guide, so it's placed by judgement: after Temerabor, Wyr'raendor, Destiny and Drazhuul, ahead of Hexcalibur, Abysswalker, Blackmaw Chopper and Barbarous Blade. With it equipped or in your bags, those four lower picks hide.
 - Saved lists pick it up once on login (no need to reload the guide lists); your own reordering is kept.
