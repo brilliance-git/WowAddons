@@ -14,7 +14,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 |---|---|
 | `Log.lua` | Troubleshooting log and its viewer |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
-| `Seed.lua` | Built-in lists (Warrior: Prot and Fury from the Wowhead WoW: Forever guides) and each item's source |
+| `Seed.lua` | Built-in lists (Warrior: Prot, Fury and Arms from the Wowhead WoW: Forever guides) and each item's source |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
 | `Core.lua` | Settings, events, loot and roll alerts, slash commands |
 | `Tooltip.lua` | Item tooltip lines and boss tooltip lines |
@@ -24,7 +24,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 ## Setting up your lists
 
-**Warriors start with lists already loaded:** Prot (list 1, blue) and Fury (list 2, orange), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Great, Good, Option) in the guide's order. Fury is set up for dual wield, so the guide's two-handers aren't on it. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
+**Warriors start with lists already loaded:** Prot (list 1, blue) and Arms (list 2, red; switch to Fury, orange, with `/bis spec fury`), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Great, Good, Option) in the guide's order. Fury is set up for dual wield, so the guide's two-handers aren't on it; Arms is the two-hander list. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
 
 To use other lists, or another class: type `/bis import 1` (or `/bis import prot`, `/bis import 2`, `/bis import fury`), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
 
