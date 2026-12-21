@@ -1,5 +1,9 @@
 # QuickRoll changelog
 
+## 1.0.3
+- Fix rolls failing in a party or raid ("SendChatMessage(): Invalid escape code in chat message"): WoW Forever colours item links by name (`|cnIQ4:`), which QuickRoll did not recognise, so Alt+Click loaded a broken link and `/qr [item]` only toggled the window.
+- If chat still rejects a message, QuickRoll resends it without the link, and the roll carries on either way.
+
 ## 1.0.2
 - Fix "attempt to index local 'a1' (a secret string value)" on system chat: WoW Forever hides some chat text from addons (for example in combat). QuickRoll now skips it, and warns once per roll-off that /roll results can't be read right now. Trade checks got the same guard.
 
