@@ -519,32 +519,79 @@ end
 -- The rotation ---------------------------------------------------------------
 -- Returns spellName, reason, thenSpell (what comes right after, shown small).
 
--- Per-target debuff tracking. The game often hides the target's debuffs in
--- combat (the lookup just returns nothing), so the addon remembers your own
--- casts per target GUID: a debuff you cast on a mob within its duration counts
--- as up on that mob, whatever the aura lookup says. Swapping to an add and
--- back keeps the boss's timers. Everything is wiped when combat ends.
-local REND_DURATION = 21   -- top rank at 60; lower ranks are shorter
-local rendByGUID = {}      -- guid -> GetTime() of your last Rend on it
+-- Per-target tracking. The game often hides the target's debuffs in combat
+-- (the lookup just returns nothing), so the addon remembers your own casts per
+-- mob. In some fights (instances) the mob's GUID is hidden too, so each note is
+-- filed under every way the mob can be recognised right now:
+--   its GUID; its nameplate (until that nameplate goes away); and "the same
+--   target since you last changed target", which always works.
+-- Any of them finds it again. Everything is wiped when combat ends.
+local targetSeq = 0        -- goes up on every target change
+local plateGen = {}        -- nameplate token -> times it was taken away (tokens are reused)
+local plateKey, plateChecked = nil, false   -- the target's nameplate key, cached
 
 local function TargetGUID()
     return Clean(UnitGUID("target"))
 end
 
+local function TargetPlateKey()
+    if plateChecked then return plateKey end
+    plateKey, plateChecked = nil, true
+    for i = 1, 40 do
+        local token = "nameplate" .. i
+        if Safe(UnitIsUnit, "target", token) == true then
+            plateKey = token .. "#" .. (plateGen[token] or 0)
+            break
+        end
+    end
+    return plateKey
+end
+
+local function NoteTargetChanged()
+    targetSeq = targetSeq + 1
+    plateChecked = false
+end
+
+local function NotePlateChange(token, removed)
+    token = Clean(token)
+    if removed and token then plateGen[token] = (plateGen[token] or 0) + 1 end
+    plateChecked = false
+end
+
+local function Remember(tbl, value)
+    local guid, plate = TargetGUID(), TargetPlateKey()
+    if guid then tbl[guid] = value end
+    if plate then tbl[plate] = value end
+    tbl["target#" .. targetSeq] = value
+end
+
+local function Recall(tbl)
+    local guid = TargetGUID()
+    local value = guid and tbl[guid]
+    if value ~= nil and value ~= false then return value end
+    value = tbl["target#" .. targetSeq]
+    if value ~= nil then return value end
+    local plate = TargetPlateKey()
+    return plate and tbl[plate] or nil
+end
+
+local REND_DURATION = 21   -- top rank at 60; lower ranks are shorter
+local rendCasts = {}       -- mob -> GetTime() of your last Rend on it
+
+-- Rend has run out on the target. Not suggested early: re-casting it while it
+-- is still ticking wastes the last tick.
 local function RendMissing()
     if not Known(S.Rend) then return false end
-    local guid = TargetGUID()
-    local at = guid and rendByGUID[guid]
-    if at and GetTime() - at < REND_DURATION - 2 then return false end
+    local at = Recall(rendCasts)
+    if at and GetTime() - at < REND_DURATION then return false end
     local a = FindAura("target", S.Rend, "HARMFUL|PLAYER")
-    if a then return AuraLeft(a) < 2 end
-    return true
+    return AuraLeft(a) <= 0
 end
 
 local function NoteRendCast()
-    local guid = TargetGUID()
-    if guid then rendByGUID[guid] = GetTime() end
-    Dbg("Rend cast - counted as up for %ds on this target", REND_DURATION - 2)
+    Remember(rendCasts, GetTime())
+    Dbg("Rend cast - counted as up for %ds on this target (GUID %s, nameplate %s)", REND_DURATION,
+        TargetGUID() and "readable" or "hidden", TargetPlateKey() and "found" or "not found")
 end
 
 -- Seconds left on Battle Shout (yours or another warrior's). In combat the
@@ -573,26 +620,23 @@ end
 -- refreshes the 30s duration. A readable aura (e.g. other warriors' Sunders)
 -- wins when it shows more.
 local SUNDER_DURATION = 30
-local sunderByGUID = {}    -- guid -> { count = n, last = GetTime() }
+local sunderCasts = {}     -- mob -> { count = n, last = GetTime() }
 
 local function NoteSunderCast()
-    local guid = TargetGUID()
-    if not guid then return end
-    local s = sunderByGUID[guid]
+    local s = Recall(sunderCasts)
     if s and GetTime() - s.last < SUNDER_DURATION then
         s.count = math.min(5, s.count + 1)
         s.last = GetTime()
     else
         s = { count = 1, last = GetTime() }
-        sunderByGUID[guid] = s
     end
+    Remember(sunderCasts, s)
     Dbg("Sunder cast - %d/5 counted on this target", s.count)
 end
 
 local function SunderStacks()
     local counted = 0
-    local guid = TargetGUID()
-    local s = guid and sunderByGUID[guid]
+    local s = Recall(sunderCasts)
     if s and GetTime() - s.last < SUNDER_DURATION then counted = s.count end
     return math.max(counted, AuraStacks(FindAura("target", S.Sunder, "HARMFUL")))
 end
@@ -600,18 +644,16 @@ end
 -- Thunder Clap / Demoralizing Shout, per target like Rend. A readable aura
 -- (yours or anyone's) also counts.
 local DEBUFF_DURATION = { [S.ThunderClap] = 30, [S.DemoShout] = 30 }   -- top ranks at 60
-local debuffByGUID = { [S.ThunderClap] = {}, [S.DemoShout] = {} }     -- name -> guid -> GetTime()
+local debuffCasts = { [S.ThunderClap] = {}, [S.DemoShout] = {} }      -- name -> mob -> GetTime()
 
 local function NoteDebuffCast(name)
-    local guid = TargetGUID()
-    if guid then debuffByGUID[name][guid] = GetTime() end
+    Remember(debuffCasts[name], GetTime())
     Dbg("%s cast - counted as up for %ds on this target", name, DEBUFF_DURATION[name] - 2)
 end
 
 local function DebuffMissing(name)
     if not Known(name) then return false end
-    local guid = TargetGUID()
-    local at = guid and debuffByGUID[name][guid]
+    local at = Recall(debuffCasts[name])
     if at and GetTime() - at < DEBUFF_DURATION[name] - 2 then return false end
     local a = FindAura("target", name, "HARMFUL")
     if a then return AuraLeft(a) < 2 end
@@ -642,25 +684,23 @@ local function SweepingCharges()
     return ssCharges
 end
 
--- Creature type per target GUID ("Dragonkin", "Giant", ...). Read on target
+-- Creature type per mob ("Dragonkin", "Giant", ...). Read on target
 -- change and every update while readable, so a type seen before the pull (or
 -- before the game hides it in combat) is kept for that mob.
-local creatureTypeByGUID = {}
+local creatureTypes = {}
 
 local function NoteTargetType()
-    local guid = TargetGUID()
-    if not guid then return nil end
     local kind = Safe(UnitCreatureType, "target")
-    if type(kind) == "string" and kind ~= "" then creatureTypeByGUID[guid] = kind end
-    return creatureTypeByGUID[guid]
+    if type(kind) == "string" and kind ~= "" then Remember(creatureTypes, kind) end
+    return Recall(creatureTypes)
 end
 
 -- Leaving combat: forget per-target timers, creature types and charges.
 local function ClearCombatTracking()
-    wipe(creatureTypeByGUID)
-    wipe(rendByGUID)
-    wipe(sunderByGUID)
-    for _, t in pairs(debuffByGUID) do wipe(t) end
+    wipe(creatureTypes)
+    wipe(rendCasts)
+    wipe(sunderCasts)
+    for _, t in pairs(debuffCasts) do wipe(t) end
     ssCharges, ssExpires = 0, 0
 end
 
@@ -1477,6 +1517,11 @@ local function Probe(quiet)
         local a = C_UnitAuras.GetAuraDataBySpellName("player", S.BattleShout, "HELPFUL")
         return a and a.expirationTime
     end)
+    add("targetGUID", function()
+        local guid = UnitGUID("target")
+        return IsSecret(guid) and guid or (guid and "readable" or "none")
+    end)
+    add("targetPlate", function() return TargetPlateKey() or "not found" end)
     add("targetType", function() return UnitCreatureType("target") end)
     add("sunder.stacks", function()
         local a = C_UnitAuras.GetAuraDataBySpellName("target", S.Sunder, "HARMFUL")
@@ -1502,6 +1547,8 @@ local function SafeRegister(event, unit)
 end
 SafeRegister("PLAYER_LOGIN")
 SafeRegister("PLAYER_TARGET_CHANGED")
+SafeRegister("NAME_PLATE_UNIT_ADDED")
+SafeRegister("NAME_PLATE_UNIT_REMOVED")
 SafeRegister("PLAYER_REGEN_DISABLED")
 SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("UNIT_COMBAT", "target")
@@ -1599,7 +1646,10 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
         dodgeAt = 0
+        NoteTargetChanged()
         NoteTargetType()   -- cache Dragonkin / Giant while it's readable
+    elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+        NotePlateChange(unit, event == "NAME_PLATE_UNIT_REMOVED")
     elseif event == "UNIT_COMBAT" then
         -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
         -- dodge counts as yours when solo or right after one of your casts.
