@@ -1,5 +1,13 @@
 # BiS Tracker changelog
 
+## 1.13.0
+- **Settings panel**: the **Options** button in the window's title bar (or `/bis options`, or Game Menu > Options > AddOns > BiS Tracker) opens a glass panel next to the window with everything that used to need a slash command:
+  - Lists: Arms / Fury for the second list, hide items below your gear, show them dimmed on BiS / Compare, reload the guide lists (asks twice), import list 1 or 2.
+  - Dungeons: show Dungeons / Raids / Both, auto-open the dungeon panel, drop alerts, current wing.
+  - Look: glass or Blizzard frames, glass opacity, minimap button.
+  - Data: journal status, how much gear is counted as yours, and buttons for What I own, Top dungeons and the log.
+- Slash commands still work for all of it.
+
 ## 1.12.0
 - **Glass look** (same style as LFG Rivals): see-through dark windows with a soft sheen and thin bright edge, flat translucent buttons, gold-underlined selected tab, row hover highlights and striped slots. Applies to the main window, dungeon panel and import window. `/bis opacity 20-100` sets the see-through amount; `/bis classic` switches back to Blizzard's frame art (`/bis glass` to return; both after `/reload`).
 - **Minimap button** (left-click: window, right-click: dungeon panel, drag to move, `/bis minimap` hides it) and **keybinds** under Key Bindings > BiS Tracker.

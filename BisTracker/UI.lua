@@ -505,6 +505,10 @@ function UI.Build()
     BisTrackerDB.windowPos = { point, x, y }
   end)
   tinsert(UISpecialFrames, "BisTrackerFrame")   -- Escape closes it
+  -- Options button in the title bar, left of the close button.
+  local opt = smallButton(frame, "Options", 60, 18)
+  opt:SetPoint("TOPRIGHT", frame, "TOPRIGHT", Glass.On() and -27 or -30, -3)
+  opt:SetScript("OnClick", function() ns.Options.Toggle() end)
   frame.version = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   frame.version:SetPoint("LEFT", frame.title, "RIGHT", 6, 0)
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -582,6 +586,8 @@ function UI.Build()
   frame:SetScript("OnShow", UI.Refresh)
   frame:Hide()
 end
+
+function UI.Frame() return frame end
 
 function UI.Show(tab)
   if tab then BisTrackerDB.tab = tab end

@@ -268,6 +268,7 @@ function Core.Refresh()
     if ns.UI then ns.UI.Refresh() end
     if ns.Dungeon then ns.Dungeon.Refresh() end
     if ns.Highlight then ns.Highlight.Refresh() end
+    if ns.Options then ns.Options.Refresh() end
   end)
 end
 
@@ -664,6 +665,7 @@ local function onEvent(_, event, ...)
     Step("UI.Build"); ns.UI.Build()
     Step("Dungeon.Build"); ns.Dungeon.Build()
     Step("Minimap.Create"); ns.Minimap.Create()
+    Step("Options.RegisterBlizzard"); pcall(ns.Options.RegisterBlizzard)
     Step(nil)
     ns.Log.Add("init", "lists:", Lists.Name(1), #BisTrackerDB.lists[1].items, "|", Lists.Name(2),
       #BisTrackerDB.lists[2].items, "| ForeverDungeonJournal:", Sources.JournalAvailable())
@@ -756,6 +758,7 @@ local HELP = {
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
+  "/bis options - the settings panel (also the Options button on the window)",
   "/bis minimap - show/hide the minimap button (keybinds: Key Bindings > BiS Tracker)",
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
@@ -813,6 +816,8 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.raidOverride[n] = not Sources.IsRaid(name)
     print(name .. " now counts as " .. (BisTrackerDB.raidOverride[n] and "a raid" or "a dungeon") .. ".")
     Core.Refresh()
+  elseif cmd == "options" or cmd == "config" or cmd == "settings" then
+    ns.Options.Show()
   elseif cmd == "minimap" then
     print(ns.Minimap.Toggle() and "minimap button shown." or "minimap button hidden (|cffffd100/bis minimap|r brings it back).")
   elseif cmd == "classic" or cmd == "glass" then

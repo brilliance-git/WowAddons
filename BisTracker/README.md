@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.12.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.13.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -14,6 +14,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 |---|---|
 | `Log.lua` | Troubleshooting log and its viewer |
 | `Glass.lua` | The glass window style (`/bis classic` for Blizzard's look, `/bis opacity`) |
+| `Options.lua` | The settings panel |
 | `Minimap.lua` | Minimap button and keybinds (`Bindings.xml`) |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
 | `Seed.lua` | Built-in lists (Warrior: Prot, Fury and Arms from the Wowhead WoW: Forever guides) and each item's source |
@@ -60,6 +61,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **Fury or Arms:** the first list is Prot; the second is Fury or Arms (both from the Wowhead guides). Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
 - **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.
 - **Raids or dungeons:** the Dungeons tab button (or `/bis dungeons`, `/bis raids`, `/bis both`) picks which are listed. `/bis raid <name>` fixes a wrong guess.
+- **Settings:** the **Options** button on the window, `/bis options`, or Game Menu > Options > AddOns > BiS Tracker. Every setting is also a slash command.
 - **Look:** glass windows by default (see-through dark panels, flat buttons). `/bis opacity 20-100` sets how see-through; `/bis classic` switches to Blizzard's frame art and `/bis glass` back (after `/reload`).
 - **Minimap button:** left-click opens the window, right-click the dungeon panel, drag to move; `/bis minimap` hides it. Keybinds are under Key Bindings > BiS Tracker.
 - **Wings:** Stratholme (Living / Undead), Blackrock Spire (Lower / Upper), Scarlet Monastery and Dire Maul are one instance to the game but several dungeons in the journal. The addon tells them apart by your sub-zone and the bosses you meet, shows every wing until it knows, and `/bis wing <name>` or `/bis wing auto` overrides it.
