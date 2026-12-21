@@ -511,6 +511,37 @@ local function syncSpecs()
   applySpecColor()
 end
 
+-- Seed.PATCHES: items added to a guide list later, put into saved lists
+-- once each (after the item they follow, or at the end of that slot).
+local function applyPatches()
+  local db = BisTrackerDB
+  db.patches = db.patches or {}
+  local changed = false
+  for _, p in ipairs((ns.Seed and ns.Seed.PATCHES) or {}) do
+    if not db.patches[p.key] then
+      local targets = {}
+      for _, l in ipairs(db.lists) do if l.name == p.list then targets[l] = true end end
+      for _, l in pairs(db.specLists or {}) do if l.name == p.list then targets[l] = true end end
+      for l in pairs(targets) do
+        local has = false
+        for _, id in ipairs(l.items) do if id == p.item then has = true end end
+        if not has then
+          local pos = #l.items + 1
+          for i, id in ipairs(l.items) do if id == p.after then pos = i + 1 end end
+          table.insert(l.items, pos, p.item)
+          l.slots = l.slots or {}; l.tiers = l.tiers or {}
+          if p.slot then l.slots[p.item] = p.slot end
+          if p.tier then l.tiers[p.item] = p.tier end
+          changed = true
+        end
+      end
+      db.patches[p.key] = true
+      ns.Log.Add("lists", "patch", p.key, "applied")
+    end
+  end
+  if changed then Lists.Invalidate(); Sources.Invalidate() end
+end
+
 -- Replace both lists with the guide lists in Seed.lua for your class.
 function Core.LoadSeed(quiet)
   local _, class = UnitClass("player")
@@ -614,6 +645,7 @@ local function onEvent(_, event, ...)
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
     syncSpecs()
+    applyPatches()
     Sources.DescribeJournal()
     -- What you own, and item levels for every list item (the filter compares
     -- them; the game only knows an item's level once it has loaded it).

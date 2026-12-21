@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.13.1
+- **Runeblade of Baron Rivendare** (Stratholme, Baron Rivendare) added to the Arms two-handers. It isn't on the Wowhead guide, so it's placed by judgement: after Temerabor, Wyr'raendor, Destiny and Drazhuul, ahead of Hexcalibur, Abysswalker, Blackmaw Chopper and Barbarous Blade. With it equipped or in your bags, those four lower picks hide.
+- Saved lists pick it up once on login (no need to reload the guide lists); your own reordering is kept.
+
 ## 1.13.0
 - **Settings panel**: the **Options** button in the window's title bar (or `/bis options`, or Game Menu > Options > AddOns > BiS Tracker) opens a glass panel next to the window with everything that used to need a slash command:
   - Lists: Arms / Fury for the second list, hide items below your gear, show them dimmed on BiS / Compare, reload the guide lists (asks twice), import list 1 or 2.

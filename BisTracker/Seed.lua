@@ -320,6 +320,7 @@ Two Hand: 278478  Temerabor, Greatsword of Reckoning ; Amazing (BiS Humanoid)
 Two Hand: 278217  Wyr'raendor, the Rotcleaver ; Amazing (BiS Undead & Plant)
 Two Hand: 647  Destiny ; Amazing (Pre-BiS)
 Two Hand: 278678  Drazhuul, Harvester of Empires ; Great (Amazing Demon)
+Two Hand: 13505  Runeblade of Baron Rivendare ; Great (added: not in the guide)
 Two Hand: 278661  Hexcalibur ; Decent
 Two Hand: 280206  Abysswalker Greathammer ; Decent (Great Demon, Amazing Undead)
 Two Hand: 278669  Blackmaw Chopper ; Fine
@@ -340,6 +341,13 @@ ns.Seed.WARRIOR.choices = { [2] = { 2, 3 } }
 -- Left off every list: PvP gear (honor ranks, battleground marks) and
 -- battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi
 -- Basin), which you don't get from PvE. Removed from saved lists once too.
+-- Items added to a guide list after release, applied once to saved lists
+-- too (Core: applyPatches). Each goes right after `after` on that list.
+ns.Seed.PATCHES = {
+  { key = "arms-runeblade", list = "Arms", item = 13505, after = 278678, slot = "TWOHAND",
+    tier = "Great (added: not in the guide)" },
+}
+
 -- Bump EXCLUDE_VERSION when adding entries so saved lists are cleaned again.
 ns.Seed.EXCLUDE_VERSION = 1
 ns.Seed.EXCLUDE = {
@@ -416,6 +424,7 @@ ns.Seed.SOURCES = {
   [280063] = { B, "Withermaw" }, [18499] = { B, "Mizzle the Crafty" }, [12602] = { B, "General Drakkisath" },
   [280083] = { B, "Sabella No-Eyes" }, [16996] = { B, "The Scarlet Oracle, Demetria" }, [2100] = { W, "World drop (BoE)" },
   -- Arms
+  [13505] = { B, "Baron Rivendare" },
   [278488] = { B, "The Wild King" },
   [280904] = { B, "Onyxia" },
   [278258] = { B, "Vaelorian" },
