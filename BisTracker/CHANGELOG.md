@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.9.1
+- Fixed: nothing you owned was counted as yours ("0/87 have"), so ranked items below your gear were never hidden and nothing showed "(have)". This client moved the item-count and equipped checks under `C_Item`; the addon now uses its own ownership record first, then those.
+- Fixed: gear that isn't on a list hid epics with a lower item level, e.g. Helm of Valor (blue, 62) hid Lionheart Helm. That rule now needs at least the list item's quality, and a Valor piece never hides the Heroism piece it upgrades into.
+
 ## 1.9.0
 - The addon keeps a record of the gear you have (worn, bags, and the bank as last seen) and filters from it. Bank items still count after you close the bank. Every change is logged (`[owned] + Item (ilvl)` / `- Item`), and login logs how much it counted.
 - **`/bis owned`** lists what it counts as yours per slot, with item levels, and how many items on each list that hides.

@@ -180,6 +180,7 @@ function Lists.InvalidateOwned() wipe(outgrownCache); ownedCache = nil end
 Lists.ownedFn = function() return {} end
 Lists.nameOf = nil   -- function(itemID) -> name, when the game has it
 Lists.levelOf = function() return nil end
+Lists.qualityOf = function() return nil end
 
 -- Set by the addon: function(itemID) -> true if you own it (equipped, bags, bank).
 Lists.haveFn = function() return false end
@@ -319,16 +320,20 @@ local function sameSlot(li, x, id, slot)
 end
 
 -- Owned gear that isn't on list li, in the same slot, with a higher item
--- level than id: a rough stand-in for "better" (the guide doesn't rank it).
+-- level than id and at least its quality: a rough stand-in for "better"
+-- (the guide doesn't rank it). Quality matters: a blue with a higher item
+-- level (Helm of Valor) isn't better than an epic (Lionheart Helm). A Valor
+-- piece never hides Heroism; it upgrades into it.
 local function betterOffList(li, id, slot, out)
-  local lvl = Lists.levelOf(id)
-  if not lvl then return end
+  local lvl, q = Lists.levelOf(id), Lists.qualityOf(id)
+  if not (lvl and q) then return end
   if not ownedCache then ownedCache = Lists.ownedFn() or {} end
   if not index then buildIndex() end
   for _, x in ipairs(ownedCache) do
     if x ~= id and not (index[x] and index[x][li]) and sameSlot(li, x, id, slot) then
-      local xl = Lists.levelOf(x)
-      if xl and xl > lvl then out[#out + 1] = x end
+      local xl, xq = Lists.levelOf(x), Lists.qualityOf(x)
+      local valor = Lists.HEROISM[id] and (Lists.VALOR[x] or (Lists.nameOf and (Lists.nameOf(x) or ""):find(" of Valor$")))
+      if xl and xq and xl > lvl and xq >= q and not valor then out[#out + 1] = x end
     end
   end
 end

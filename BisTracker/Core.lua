@@ -85,11 +85,24 @@ function Core.ColoredName(id)
 end
 
 -- Do I have it (equipped, bags or bank)?
+-- Our own record (Core.ScanOwned) first: this client moved GetItemCount /
+-- IsEquippedItem under C_Item, and the old globals silently said "no".
 function Core.Have(id)
-  if IsEquippedItem and IsEquippedItem(id) then return true end
-  if GetItemCount and (GetItemCount(id, true) or 0) > 0 then return true end
+  if not id then return false end
+  local isEquipped = (C_Item and C_Item.IsEquippedItem) or IsEquippedItem
+  local itemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
   local o = BisTrackerDB and BisTrackerDB.owned
-  return (o and o[id] == "bank") and true or false   -- bank, as last seen
+  if o and o[id] then return true end
+  if isEquipped then
+    local ok, v = pcall(isEquipped, id)
+    if ok and Core.Plain(v) then return true end
+  end
+  if itemCount then
+    local ok, n = pcall(itemCount, id, true)
+    n = ok and Core.Plain(n)
+    if type(n) == "number" and n > 0 then return true end
+  end
+  return false
 end
 
 -- Lists.lua needs to know item slots; feed it from the client.
@@ -190,6 +203,16 @@ Lists.ownedFn = function()
   return out
 end
 Lists.nameOf = function(id) return (getInfo(id)) end
+local qualityByID = C_Item and C_Item.GetItemQualityByID
+Lists.qualityOf = function(id)
+  if qualityByID then
+    local ok, q = pcall(qualityByID, id)
+    if ok and type(q) == "number" then return q end
+  end
+  local ok, name, _, q = pcall(getInfo, id)
+  if ok and name and type(q) == "number" then return q end
+  return nil
+end
 
 -- /bis owned: what the addon thinks you have, per slot, and what it hides.
 function Core.ShowOwned()
