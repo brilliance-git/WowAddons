@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+- **Converts to a raid** when a sixth player whispers the keyword (you must be the party leader). Anyone who does not fit yet waits and is invited once the group is a raid. `/si raid` turns this off.
+- **Raid groups window** (`/si groups`, or right-click the minimap button): sorts the raid by spec and by the buffs that still reach only your own group on Forever. Tremor Totem comes first for fear fights (Onyxia), then Mana Spring, Blood Pact, paladin auras and Vampiric Embrace.
+- Reads specs by inspecting raid members out of combat; you can change a spec or lock a player in the window.
+- Shows the proposed groups and what changes before anything moves; Apply moves players one at a time (leader or assistant, out of combat).
+- `/si test`: the window with an example 40-player raid.
+- Whispers whose text the game hides from addons are skipped instead of causing an error.
+- Right-click on the minimap button now opens the raid groups window (the tooltip shows the status).
+
 ## 1.0.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
