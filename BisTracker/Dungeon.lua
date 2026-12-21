@@ -188,6 +188,13 @@ function Dungeon.Refresh()
     lines[1] = { text = Sources.JournalAvailable() and "|cff888888Nothing from your lists drops here.|r"
       or "|cff888888No loot data for this dungeon yet. Install ForeverDungeonJournal, or drops you see are learned.|r" }
   end
+  -- Keep the panel on screen: past MAX_ROWS, summarise the rest.
+  local MAX_ROWS = 28
+  if #lines > MAX_ROWS then
+    local extra = #lines - (MAX_ROWS - 1)
+    for i = #lines, MAX_ROWS, -1 do lines[i] = nil end
+    lines[MAX_ROWS] = { text = "|cff888888+" .. extra .. " more lines - the Dungeons tab (/bis) has them all|r" }
+  end
   for i, l in ipairs(lines) do
     local r = rows[i] or makeRow(i)
     r.text:SetText(l.text)

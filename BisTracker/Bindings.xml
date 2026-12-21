@@ -1,0 +1,4 @@
+<Bindings>
+  <Binding name="BISTRACKER_TOGGLE" header="BISTRACKER">BisTracker_Toggle()</Binding>
+  <Binding name="BISTRACKER_PANEL">BisTracker_Panel()</Binding>
+</Bindings>

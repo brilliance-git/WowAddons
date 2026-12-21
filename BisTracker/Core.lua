@@ -376,7 +376,8 @@ end
 
 local function onLootChat(text)
   if type(text) ~= "string" then return end
-  for link in text:gmatch("|c%x+|Hitem:.-|h.-|h|r") do
+  -- Any item link, whatever colour prefix the client gives it.
+  for link in text:gmatch("|Hitem:.-|h.-|h") do
     local id = tonumber(link:match("|Hitem:(%d+)"))
     if id and Lists.On(id) and (Lists.NeededAny(id) or text:find("^You ")) then
       local mine = text:find("^You ") ~= nil
@@ -598,7 +599,7 @@ function Core.Snapshot()
   for _, b in ipairs(db.blocked or {}) do L("snapshot", "blocked:", b) end
 end
 
-f:SetScript("OnEvent", function(_, event, ...)
+local function onEvent(_, event, ...)
   if event == "ADDON_LOADED" then
     if ... == ADDON then initDB() end
     -- The journal addon can load after us; rebuild the drop index when it does.
@@ -624,13 +625,14 @@ f:SetScript("OnEvent", function(_, event, ...)
     ns.Log.Add("owned", "gear counted:", counts.worn, "worn,", counts.bags, "in bags,", counts.bank,
       "in bank (as last seen) | list items still loading their item level:", nolvl)
     -- 1.7: PvP and battleground rep gear leave the saved lists, once.
-    if not db.pvpRemoved then
+    if (db.excludeVersion or (db.pvpRemoved and 1) or 0) < (ns.Seed.EXCLUDE_VERSION or 1) then
       local n = 0
       for _, l in ipairs(db.lists) do n = n + withoutExcluded(l) end
       for name, l in pairs(db.specLists or {}) do
         if l ~= db.lists[2] then n = n + withoutExcluded(l) end
       end
       db.pvpRemoved = true
+      db.excludeVersion = ns.Seed.EXCLUDE_VERSION or 1
       Lists.Invalidate(); Sources.Invalidate()
       if n > 0 then
         ns.Log.Add("lists", "removed", n, "PvP / battleground rep items")
@@ -649,21 +651,25 @@ f:SetScript("OnEvent", function(_, event, ...)
                           "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
                           "ENCOUNTER_START",
-                          "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH" }) do
+                          "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED" }) do
       Step("RegisterEvent " .. ev)
       local ok = pcall(f.RegisterEvent, f, ev)
       if not ok then ns.Log.Add("init", "event not available:", ev) end
     end
+    -- Only your target's health (a dead boss counts as killed).
+    if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, "UNIT_HEALTH", "target")
+    else pcall(f.RegisterEvent, f, "UNIT_HEALTH") end
     Step("Tooltip.Install"); ns.Tooltip.Install()
     Step("Highlight.Install"); ns.Highlight.Install()
     Step("UI.Build"); ns.UI.Build()
     Step("Dungeon.Build"); ns.Dungeon.Build()
+    Step("Minimap.Create"); ns.Minimap.Create()
     Step(nil)
     ns.Log.Add("init", "lists:", Lists.Name(1), #BisTrackerDB.lists[1].items, "|", Lists.Name(2),
       #BisTrackerDB.lists[2].items, "| ForeverDungeonJournal:", Sources.JournalAvailable())
     local n = #BisTrackerDB.lists[1].items + #BisTrackerDB.lists[2].items
     if n == 0 then
-      print("no BiS lists yet. Type |cffffd100/bis|r and click Import to paste them in.")
+      print("no BiS lists yet. Type |cffffd100/bis import 1|r and paste a list in.")
     end
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
     -- The game blamed us for a protected call. Save what and when, so it can
@@ -697,9 +703,13 @@ f:SetScript("OnEvent", function(_, event, ...)
   elseif event == "BANKFRAME_CLOSED" then
     bankOpen = false
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    -- Slots come from item info, so the list index may change.
-    Lists.Invalidate()
-    Core.Refresh()
+    -- Slots come from item info, so the list index may change. Only items on
+    -- a list or yours matter; the client loads plenty of others.
+    local id = ...
+    if not id or Lists.On(id) or (BisTrackerDB.owned and BisTrackerDB.owned[id]) then
+      Lists.Invalidate()
+      Core.Refresh()
+    end
   elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then
     Core.ScanOwned(bankOpen)
     Core.Refresh()
@@ -713,7 +723,7 @@ f:SetScript("OnEvent", function(_, event, ...)
     ns.Dungeon.OnSubzone()
   elseif event == "ENCOUNTER_START" then
     ns.Dungeon.Seen(Core.Plain(select(2, ...)))
-  elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and ... == "target") then
+  elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and Core.Plain((...)) == "target") then
     -- Your target is a dead boss: count it as killed.
     if ns.Dungeon.Active() then
       local name, dead, player = Core.UnitInfo("target")
@@ -728,7 +738,9 @@ f:SetScript("OnEvent", function(_, event, ...)
     local name = Core.Plain(select(2, ...))
     if name then ns.Dungeon.Killed(name) end
   end
-end)
+end
+-- Guarded: an error in one event is logged once instead of every time.
+f:SetScript("OnEvent", ns.Log.Guard("OnEvent", onEvent))
 
 ---------------------------------------------------------------------------
 -- Slash commands
@@ -744,6 +756,7 @@ local HELP = {
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
+  "/bis minimap - show/hide the minimap button (keybinds: Key Bindings > BiS Tracker)",
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
@@ -800,6 +813,8 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.raidOverride[n] = not Sources.IsRaid(name)
     print(name .. " now counts as " .. (BisTrackerDB.raidOverride[n] and "a raid" or "a dungeon") .. ".")
     Core.Refresh()
+  elseif cmd == "minimap" then
+    print(ns.Minimap.Toggle() and "minimap button shown." or "minimap button hidden (|cffffd100/bis minimap|r brings it back).")
   elseif cmd == "classic" or cmd == "glass" then
     BisTrackerDB.classicLook = (cmd == "classic")
     print((BisTrackerDB.classicLook and "Blizzard frame look" or "glass look") .. " after |cffffd100/reload|r.")

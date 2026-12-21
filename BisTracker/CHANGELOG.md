@@ -1,5 +1,18 @@
 # BiS Tracker changelog
 
+## 1.12.0
+- **Glass look** (same style as LFG Rivals): see-through dark windows with a soft sheen and thin bright edge, flat translucent buttons, gold-underlined selected tab, row hover highlights and striped slots. Applies to the main window, dungeon panel and import window. `/bis opacity 20-100` sets the see-through amount; `/bis classic` switches back to Blizzard's frame art (`/bis glass` to return; both after `/reload`).
+- **Minimap button** (left-click: window, right-click: dungeon panel, drag to move, `/bis minimap` hides it) and **keybinds** under Key Bindings > BiS Tracker.
+- Fixes from a code review:
+  - Drops whose links use the newer `|cnIQ` quality format were never learned and didn't trigger alerts; any item link counts now, with quality from the game.
+  - Item tooltips in bag addons and other non-standard tooltips lost their BiS lines on the second hover of the same item.
+  - Target health is now watched only for your target, and event errors are logged once instead of repeating.
+  - Much less work per refresh: item positions are cached, owned gear is gathered once per refresh, and item-info events for unrelated items are ignored.
+  - Saving an empty import box asks for a second click instead of wiping the list; Escape closes the import window.
+  - The dungeon panel stops growing past 28 lines (the Dungeons tab has the rest); boss tooltips are logged once per boss.
+  - The PvP clean-up is versioned so future additions get removed from saved lists too.
+  - Out-of-date text: README colours and tiers for Arms, the bank and quality rule, the first-run hint.
+
 ## 1.11.0
 - Dungeons tab: a **Showing: Both / Dungeons / Raids** button (top left) picks whether raids, normal dungeons or both are listed, including Top dungeons. `/bis dungeons`, `/bis raids` and `/bis both` do the same and also apply to `/bis where`. Raids are tagged [raid].
 - A dungeon counts as a raid if the journal says so, if it's a known raid (Molten Core, Onyxia's Lair, Blackwing Lair, Zul'Gurub, Ahn'Qiraj, Naxxramas, Hyjal Summit), or once you've been inside and the game called it a raid. `/bis raid <name>` flips one that's guessed wrong.

@@ -369,15 +369,6 @@ function Sources.Dungeon(instanceName, jnames)
   return bosses, jname or instanceName, jname ~= nil
 end
 
--- Every dungeon that still has something for you, best first:
--- { { name, level, need, bis, second, perList = { n1, n2 }, bosses = { { name, items } } }, ... }
---   need:   items you still need (not owned, not outgrown)
---   bis:    how many of those are a BiS pick on some list
---   second: how many are a #2 pick (and not BiS) on some list
--- Sorted by BiS drops, then #2 drops, then total: a dungeon with one BiS
--- you need beats one with five lesser upgrades.
--- Item lists leave out what you've outgrown (Lists.NeededAny: owned and outgrown items are hidden); with
--- includeDone, dungeons with nothing left to get are kept too.
 ---------------------------------------------------------------------------
 -- Raid or dungeon? The journal's own flag when it has one, else raids we
 -- know by name, else instances you've been in that the game called a raid.
@@ -426,6 +417,16 @@ function Sources.ShowsKind(name)
   return (mode == "raids") == Sources.IsRaid(name)
 end
 
+-- Every dungeon that still has something for you, best first:
+-- { { name, level, need, bis, second, perList = { n1, n2 }, bosses = { { name, items } } }, ... }
+--   need:   items you still need (not owned, not outgrown)
+--   bis:    how many of those are a BiS pick on some list
+--   second: how many are a #2 pick (and not BiS) on some list
+-- Sorted by BiS drops, then #2 drops, then total: a dungeon with one BiS
+-- you need beats one with five lesser upgrades.
+-- Item lists leave out what you've outgrown (Lists.NeededAny: owned and outgrown
+-- items are hidden); with includeDone, dungeons with nothing left to get are kept too. Only raids, dungeons or both,
+-- per BisTrackerDB.dungeonMode (Sources.ShowsKind).
 function Sources.AllDungeons(includeDone)
   local names, out = {}, {}
   local f = fdj()
@@ -496,6 +497,7 @@ function Sources.DescribeJournal()
   local f = fdj()
   if not f then return end
   for n, e in pairs(f.DB) do
+    if type(e) ~= "table" then return end
     local keys = {}
     for k, v in pairs(e) do keys[#keys + 1] = tostring(k) .. "=" .. (type(v) == "table" and "{}" or tostring(v)) end
     table.sort(keys)
@@ -504,7 +506,14 @@ function Sources.DescribeJournal()
   end
 end
 
+-- Green or better. Newer clients can write quality as |cnIQ4: instead of a
+-- colour code, so ask the game by item ID first, then fall back to either.
 local function goodQuality(link)
+  local id = tonumber(link:match("|Hitem:(%d+)"))
+  local q = id and ns.Lists.qualityOf and ns.Lists.qualityOf(id)
+  if q then return q >= 2 end
+  local iq = tonumber(link:match("|cnIQ(%d)"))
+  if iq then return iq >= 2 end
   for _, c in ipairs(GOOD_QUALITY) do
     if link:find(c, 1, true) then return true end
   end

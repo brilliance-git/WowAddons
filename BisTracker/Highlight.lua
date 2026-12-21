@@ -1,5 +1,5 @@
 -- BiS Tracker: colored borders on list items in your bags, the loot window
--- and Need/Greed roll frames. Blue = list 1, orange = list 2, gold = both.
+-- and Need/Greed roll frames. Blue = Prot, red = Arms (orange = Fury), gold = both.
 -- Works with Blizzard's default bags; other bag addons still get the tooltip.
 
 local ADDON, ns = ...

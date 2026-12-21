@@ -340,6 +340,8 @@ ns.Seed.WARRIOR.choices = { [2] = { 2, 3 } }
 -- Left off every list: PvP gear (honor ranks, battleground marks) and
 -- battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi
 -- Basin), which you don't get from PvE. Removed from saved lists once too.
+-- Bump EXCLUDE_VERSION when adding entries so saved lists are cleaned again.
+ns.Seed.EXCLUDE_VERSION = 1
 ns.Seed.EXCLUDE = {
   [16482] = true, [16547] = true,     -- Marshal's / General's Plate Girdle (PvP rank)
   [272851] = true, [272604] = true,   -- Premier Grand Marshal's Claymore / High Warlord's Greatsword

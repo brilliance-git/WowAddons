@@ -203,9 +203,10 @@ local function showSlots(bisOnly)
   end
   for i = n + 1, #cells do cells[i].row:Hide() end
   emptyText:SetShown(n == 0)
+  local hasSeed = #ns.Core.Specs() > 0
   emptyText:SetText("No items yet. Type |cffffd100/bis import 1|r or |cffffd100/bis import 2|r and paste a list:\n"
-    .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide.\n"
-    .. "|cffffd100/bis reset confirm|r loads the built-in Prot and Fury lists.")
+    .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide."
+    .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, and Arms or Fury)." or ""))
   content:SetHeight(math.max(1, y))
 end
 
@@ -434,6 +435,13 @@ local function buildImport()
   save:SetPoint("BOTTOMRIGHT", -14, 14)
   save:SetScript("OnClick", function()
     local ids, missed, slots, tiers = Lists.Parse(f.box:GetText(), Sources.ResolveName)
+    -- An empty box would wipe the list: ask for a second click first.
+    if #ids == 0 and #Lists.data[f.li].items > 0 and not f.confirmEmpty then
+      f.confirmEmpty = true
+      ns.Core.print("|cffff8040that would empty " .. Lists.Colored(f.li) .. "|cffff8040.|r Click Save again to do it, or Cancel.")
+      return
+    end
+    f.confirmEmpty = nil
     ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers)
     ns.Log.Add("import", "list", f.li, "saved", #ids, "items, unmatched", #missed, missed)
     ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
@@ -457,6 +465,8 @@ local function buildImport()
       if f:IsShown() and f.box:HasFocus() and type(link) == "string" then f.box:Insert(link .. "\n") end
     end))
   end
+  tinsert(UISpecialFrames, "BisTrackerImportFrame")   -- Escape closes it
+  f:SetScript("OnHide", function() f.confirmEmpty = nil end)
   f:Hide()
   return f
 end
@@ -575,8 +585,7 @@ end
 
 function UI.Show(tab)
   if tab then BisTrackerDB.tab = tab end
-  frame:Show()
-  UI.Refresh()
+  if frame:IsShown() then UI.Refresh() else frame:Show() end   -- OnShow refreshes
 end
 
 function UI.SetDungeonMode(mode, quiet)

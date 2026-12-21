@@ -14,6 +14,7 @@ local GREY = "|cff888888"
 -- our own table: writing fields onto Blizzard's tooltips can taint them.
 local doneItem = setmetatable({}, { __mode = "k" })
 local doneUnit = setmetatable({}, { __mode = "k" })
+local loggedBoss = {}   -- boss tooltips already logged (once each per session)
 
 local function itemLines(tt, id)
   local w = Lists.Where(id)
@@ -59,8 +60,10 @@ end
 
 -- resize: the old OnTooltipSet* hooks need a Show() to fit the new lines;
 -- TooltipDataProcessor sizes the tooltip itself, so it must not be called there.
+-- In TooltipDataProcessor mode the post-call runs once per fresh tooltip
+-- (for every tooltip, not just the four we clear), so no repeat check there.
 local function onItem(tt, id, resize)
-  if not id or doneItem[tt] == id then return end
+  if not id or (resize and doneItem[tt] == id) then return end
   doneItem[tt] = id
   itemLines(tt, id)
   if resize then tt:Show() end
@@ -80,7 +83,10 @@ local function onUnit(tt, resize)
   local items = ns.Dungeon.BossItems(name)
   if not items or #items == 0 then return end
   doneUnit[tt] = true
-  ns.Log.Add("tooltip", "boss", name, "drops", #items, "list item(s)")
+  if not loggedBoss[name] then
+    loggedBoss[name] = true
+    ns.Log.Add("tooltip", "boss", name, "drops", #items, "list item(s)")
+  end
   tt:AddLine(" ")
   tt:AddLine("|cffffd100Drops your BiS:|r")
   for _, id in ipairs(items) do

@@ -7,7 +7,7 @@ local Lists = {}
 ns.Lists = Lists
 
 Lists.COUNT = 2
-Lists.COLORS = { "66ccff", "ff9933" }   -- list 1 blue (Prot), list 2 orange (Fury)
+Lists.COLORS = { "66ccff", "ff9933" }   -- list 1 blue (Prot); list 2 red for Arms, orange for Fury (Core.SetSpec)
 Lists.BOTH = "ffd100"                   -- gold when an item is on both
 
 -- Equip slot -> the slot group a BiS list fills. Rings and trinkets are one
@@ -169,10 +169,16 @@ Lists.data = nil
 
 local index   -- [itemID] = { [listIndex] = position in the list }
 local outgrownCache = {}   -- ["li:id"] = better owned item id, or false
-function Lists.Invalidate() index = nil; wipe(outgrownCache) end
+local whereCache = {}      -- [itemID] = Lists.Where result (false = not on a list)
+function Lists.Invalidate() index = nil; wipe(outgrownCache); wipe(whereCache) end
 -- Call when bags/gear change: who owns what affects Outgrown().
 local ownedCache          -- { itemID, ... } you own (equipped and bags), see ownedFn
 function Lists.InvalidateOwned() wipe(outgrownCache); ownedCache = nil end
+-- Owned gear list, built once per refresh.
+local function owned()
+  if not ownedCache then ownedCache = Lists.ownedFn() or {} end
+  return ownedCache
+end
 
 -- Set by the addon: function() -> { itemID, ... } of gear you own (equipped
 -- and in bags), and function(itemID) -> item level or nil (not cached yet).
@@ -210,7 +216,7 @@ function Lists.ValorFor(itemID)
     if vslot == slot and Lists.haveFn(vid) then return vid end
   end
   -- Also by name, in case this client numbers the Valor set differently.
-  for _, x in ipairs(Lists.ownedFn() or {}) do
+  for _, x in ipairs(owned()) do
     local n = Lists.nameOf and Lists.nameOf(x)
     if type(n) == "string" and n:find(" of Valor$") and Lists.SlotOf(x) == slot then return x end
   end
@@ -261,6 +267,15 @@ end
 --                       or { slot, others = { ids that list wants in that slot } } }
 -- Returns nil when it's on neither list.
 function Lists.Where(itemID)
+  if not itemID then return nil end
+  local c = whereCache[itemID]
+  if c ~= nil then return c or nil end
+  local res = Lists.WhereUncached(itemID)
+  whereCache[itemID] = res or false
+  return res
+end
+
+function Lists.WhereUncached(itemID)
   local on = Lists.On(itemID)
   if not on then return nil end
   local slot = Lists.SlotOf(itemID)
@@ -327,9 +342,8 @@ end
 local function betterOffList(li, id, slot, out)
   local lvl, q = Lists.levelOf(id), Lists.qualityOf(id)
   if not (lvl and q) then return end
-  if not ownedCache then ownedCache = Lists.ownedFn() or {} end
   if not index then buildIndex() end
-  for _, x in ipairs(ownedCache) do
+  for _, x in ipairs(owned()) do
     if x ~= id and not (index[x] and index[x][li]) and sameSlot(li, x, id, slot) then
       local xl, xq = Lists.levelOf(x), Lists.qualityOf(x)
       local valor = Lists.HEROISM[id] and (Lists.VALOR[x] or (Lists.nameOf and (Lists.nameOf(x) or ""):find(" of Valor$")))
@@ -465,7 +479,7 @@ function Lists.Tag(itemID)
   return "|cff888888[|r" .. table.concat(parts, " |cff888888|||r ") .. "|cff888888]|r"
 end
 
--- "[Fury | Prot]" in the list colors: explains the tags.
+-- "[Prot | Arms]" in the list colors: explains the tags.
 function Lists.Legend()
   local parts = {}
   for li = 1, Lists.COUNT do parts[#parts + 1] = Lists.Colored(li) end
