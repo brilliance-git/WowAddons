@@ -10,7 +10,7 @@ local ADDON, ns = ...
 ns.Seed = ns.Seed or {}
 
 ns.Seed.WARRIOR = {
-  source = "Wowhead WoW: Forever Protection and Fury BiS guides, patch 1.60.1, Nov 2026",
+  source = "Wowhead WoW: Forever Protection, Fury and Arms BiS guides, patch 1.60.1",
   {
     name = "Prot",
     text = [[
@@ -217,7 +217,125 @@ Off Hand: 15806  Mirah's Song ; Good
 280020  Deep Jungle Rifle ; Great
 ]],
   },
+  -- Arms: the Wowhead Arms guide, Phase 1 (2H). Shown in place of Fury when
+  -- you pick Arms (/bis spec arms). Faction pairs are both listed.
+  [3] = {
+    name = "Arms",
+    text = [[
+# Head
+278488  Thaloruun, Crown of the Wild King ; BiS
+12640  Lionheart Helm ; Pre-BiS
+280904  Helm of Glory ; Great
+278258  Greathelm of the Colossus ; Good
+20521  Fury Visor ; Budget Pre-BiS
+# Shoulders
+280903  Shoulders of Glory ; BiS
+278297  Thundercrest Pauldrons ; BiS
+271956  Theramore Epaulets ; Great
+272106  Darkspear Epaulets ; Great
+278421  Spaulders of Lost Paths ; Fine (Great Elementals)
+278410  Spaulders of the King's Hunt ; Fine (Great Beasts)
+22241  Dark Warder's Pauldrons ; Pre-BiS
+# Back
+18204  Eskhandar's Pelt ; BiS
+278215  Drape of the Black Thorn ; Amazing
+278412  Cloak of the Unerring ; Great
+278962  Omenfur Pelt ; Good
+272414  Howler's Furs ; Pre-BIS
+# Chest
+278452  Warplate of Burden ; BiS
+278509  Vest of the Lightless Sky ; Amazing
+252484  Timbermaw Tunic ; Amazing (Pre-BiS)
+11726  Savage Gladiator Chain ; Good (Budget Pre-BiS)
+279486  Dynastic Breastplate ; Good
+278935  Scarletfang Vest ; Good
+280902  Breastplate of Glory ; Decent
+# Wrists
+278977  Nightwarden Bindings ; BiS
+278322  Bearclaw Bracers ; Amazing
+278549  Bracers of Royal Authority ; Great
+13400  Vambraces of the Sadist ; Pre-BiS
+# Hands
+278537  Great-Horn Gauntlets ; BiS
+278239  Grips of Fading Life ; Great
+280209  Gloves of Stolen Divinity ; Good
+280899  Gauntlets of Glory ; Good
+271940  Theramore Gauntlets ; Good
+272095  Raider Gauntlets ; Good
+15063  Devilsaur Gauntlets ; Pre-BiS
+# Waist
+278308  Moonsplitter Cord ; BiS
+279517  Frost Giant Belt ; Amazing
+16482  Marshal's Plate Girdle ; Great
+278303  Shattering Star Girdle ; Great
+278965  Lover's Guile ; Great
+278616  Winterhide Cinch ; Good
+272403  Valiant's Waistguard ; Pre-BiS
+# Legs
+278486  Mortal King Legguards ; BiS
+22672  Sentinel's Plate Legguards ; Amazing
+22651  Outrider's Plate Legguards ; Amazing
+278932  Undertow Legplates ; Good
+280901  Legplates of Glory ; Good
+15062  Devilsaur Leggings ; Pre-BiS
+# Feet
+280900  Greaves of Glory ; BiS
+278459  Direclaw Greaves ; Amazing
+278919  Pulsewalker Boots ; Great (BiS Elemental)
+278930  Stillwater Striders ; Great (BiS Water)
+278961  Earthshaker Sabatons ; Good
+278214  Rootbreaker Boots ; Fine (Great Elemental)
+226857  Battleboots of Heroism ; Pre-BiS
+# Neck
+279498  Locket of Forbidden Love ; BiS
+18205  Eskhandar's Collar ; Great (BiS 2-set Humanoid)
+278933  Riptide Pendant ; Great
+278271  Seed of Unreason ; Great
+278475  Gorget of Remorse ; Great
+18404  Onyxia Tooth Pendant ; Good
+278980  Hunter's Trophy ; Good (Great humanoid)
+278298  Skywarden Pendant ; Good
+15411  Mark of Fordring ; Pre-BiS
+# Rings
+280212  Band of Fallen Ambition ; BiS
+278311  Ring of Last Light ; BiS
+19325  Don Julio's Band ; Great
+278433  Loop of Lingering Echoes ; Great (Amazing Haunted)
+275981  Warden's Signet of Ferocity ; Great
+278945  The Uncertain Circle ; Good
+278426  Gloomrunner's Ring ; Hit option
+272408  Cutthroat's Signet ; Pre-BiS
+# Trinkets
+11815  Hand of Justice ; BiS
+22321  Heart of Wyrmthalak ; BiS
+19289  Darkmoon Card: Maelstrom ; Amazing (BiS Aquatic)
+13965  Blackhand's Breadth ; Amazing (BiS Orcs & Ogres)
+278487  Wild God's Favor ; Situational (BiS Beast)
+13209  Seal of the Dawn ; Situational (BiS Undead)
+13382  Cannonball Runner ; Situational AoE (Undead)
+# Two-handed
+Two Hand: 272851  Premier Grand Marshal's Claymore ; BiS
+Two Hand: 272604  Premier High Warlord's Greatsword ; BiS
+Two Hand: 278478  Temerabor, Greatsword of Reckoning ; Amazing (BiS Humanoid)
+Two Hand: 278217  Wyr'raendor, the Rotcleaver ; Amazing (BiS Undead & Plant)
+Two Hand: 647  Destiny ; Amazing (Pre-BiS)
+Two Hand: 278678  Drazhuul, Harvester of Empires ; Great (Amazing Demon)
+Two Hand: 278661  Hexcalibur ; Decent
+Two Hand: 280206  Abysswalker Greathammer ; Decent (Great Demon, Amazing Undead)
+Two Hand: 278669  Blackmaw Chopper ; Fine
+Two Hand: 19323  The Unstoppable Force ; Fine
+Two Hand: 18520  Barbarous Blade ; Budget Pre-BiS
+# Ranged
+278666  Crystalstring Hornbow ; BiS
+278260  Wraithfang Knives ; Amazing (BiS Undead)
+228165  Dragonslayer's Javelin ; Great (Amazing Dragonkin)
+19107  Bloodseeker ; Pre-BiS
+18323  Satyr's Bow ; Pre-BiS (Hit Option)
+]],
+  },
 }
+-- List 2 is a choice between these seed lists (by index): Fury or Arms.
+ns.Seed.WARRIOR.choices = { [2] = { 2, 3 } }
 
 -- Where each guide item comes from (the guides' Source column), grouped into a
 -- category. Used for items no dungeon boss in ForeverDungeonJournal drops:
@@ -278,4 +396,63 @@ ns.Seed.SOURCES = {
   [1169] = { W, "World drop (BoE)" }, [18696] = { B, "Ras Frostwhisper" }, [18673] = { B, "Avalanchion" },
   [280063] = { B, "Withermaw" }, [18499] = { B, "Mizzle the Crafty" }, [12602] = { B, "General Drakkisath" },
   [280083] = { B, "Sabella No-Eyes" }, [16996] = { B, "The Scarlet Oracle, Demetria" }, [2100] = { W, "World drop (BoE)" },
+  -- Arms
+  [278488] = { B, "The Wild King" },
+  [280904] = { B, "Onyxia" },
+  [278258] = { B, "Vaelorian" },
+  [280903] = { B, "Kathris" },
+  [278297] = { B, "Sylvestris Dusksong" },
+  [271956] = { R, "Exalted with Theramore Expeditionary Force - Darkspear Raiders" },
+  [272106] = { R, "Exalted with Theramore Expeditionary Force - Darkspear Raiders" },
+  [278421] = { B, "Old Gloomlurker" },
+  [278410] = { B, "Tracker Stillwind" },
+  [18204] = { B, "Chillhowl" },
+  [278215] = { B, "Bandalar, Summit Guardian" },
+  [278412] = { B, "Tracker Stillwind" },
+  [278962] = { B, "Elder Tangleclaw" },
+  [278509] = { B, "Bandalar, Summit Guardian" },
+  [279486] = { B, "Ancient of Decay" },
+  [280902] = { B, "The Wild King" },
+  [278322] = { B, "Elder Minderel" },
+  [278549] = { B, "Onyxia" },
+  [278537] = { B, "Sylvestris Dusksong" },
+  [278239] = { B, "Ancient of Decay" },
+  [271940] = { R, "Exalted with Theramore Expeditionary Force - Darkspear Raiders" },
+  [278308] = { B, "Anara Chillwind" },
+  [279517] = { T, "Hyjal Trash" },
+  [278303] = { B, "Anara Chillwind" },
+  [278616] = { B, "Chillhowl" },
+  [278486] = { B, "The Wild King" },
+  [278932] = { B, "Well of Sorrow" },
+  [280900] = { B, "Tracker Stillwind" },
+  [278459] = { B, "Lady Starsong" },
+  [278919] = { B, "Amethrax" },
+  [278930] = { B, "Well of Sorrow" },
+  [278961] = { B, "Elder Tangleclaw" },
+  [278214] = { B, "Bandalar, Summit Guardian" },
+  [18205] = { B, "Onyxia" },
+  [278933] = { B, "Well of Sorrow" },
+  [278271] = { B, "Ancient of Decay" },
+  [278475] = { B, "Nythus the Dreambound" },
+  [18404] = { B, "Onyxia" },
+  [278298] = { B, "Sylvestris Dusksong" },
+  [278311] = { B, "Anara Chillwind" },
+  [278433] = { B, "Gharalis the Abyssal" },
+  [275981] = { R, "Exalted with The Watchers" },
+  [278426] = { B, "Old Gloomlurker" },
+  [278487] = { B, "Valdrus Blackthorne" },
+  [13382] = { B, "Cannon Master Willey" },
+  [272851] = { P, "PVP Rank 14" },
+  [272604] = { P, "PVP Rank 14" },
+  [278478] = { B, "Valdrus Blackthorne" },
+  [278217] = { B, "Ancient of Decay" },
+  [647] = { W, "World Drop" },
+  [278661] = { B, "Well of Sorrow" },
+  [280206] = { B, "Gharalis the Abyssal" },
+  [278669] = { B, "Elder Tangleclaw" },
+  [19323] = { R, "Exalted with Stormpike Guard - Frostwolf Clan" },
+  [18520] = { B, "King Gordok" },
+  [278666] = { B, "Chillhowl" },
+  [278260] = { B, "Vaelorian" },
+  [228165] = { B, "Onyxia" },
 }

@@ -32,7 +32,7 @@ local SLOT_OF_LABEL = {
   hands = "HANDS", hand = "HANDS", waist = "WAIST", legs = "LEGS", feet = "FEET",
   finger = "FINGER", ring = "FINGER", trinket = "TRINKET",
   ["one-hand"] = "MAINHAND", ["two-hand"] = "TWOHAND", ["main hand"] = "MAINHAND", mainhand = "MAINHAND",
-  ["2h"] = "TWOHAND", twohand = "TWOHAND", ["1h"] = "MAINHAND",
+  ["2h"] = "TWOHAND", twohand = "TWOHAND", ["two hand"] = "TWOHAND", ["1h"] = "MAINHAND",
   ["off hand"] = "OFFHAND", offhand = "OFFHAND", ["off-hand"] = "OFFHAND",
   ["held in off-hand"] = "OFFHAND", ["held in off hand"] = "OFFHAND",
   shield = "OFFHAND", ranged = "RANGED", thrown = "RANGED", relic = "RANGED", wand = "RANGED",

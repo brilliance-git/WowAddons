@@ -331,6 +331,9 @@ function UI.Refresh()
   if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
   frame.collapseAll:SetShown(tab == "dungeons")
+  local specs = ns.Core.Specs()
+  frame.spec:SetShown(#specs > 1)
+  for _, n in ipairs(specs) do if n ~= Lists.Name(2) then frame.spec:SetText("Use " .. n) end end
   if tab == "dungeons" then
     for _, c in ipairs(cells) do c.row:Hide() end
     showDungeons()
@@ -479,6 +482,16 @@ function UI.Build()
     tabs[t[1]] = b
     prev = b
   end
+
+  -- Second list: Fury or Arms (/bis spec). Shows the one you'd switch to.
+  frame.spec = smallButton(frame, "Use Fury", 84, 22)
+  frame.spec:SetPoint("LEFT", prev, "RIGHT", 12, 0)
+  frame.spec:SetScript("OnClick", function()
+    local cur = Lists.Name(2)
+    for _, n in ipairs(ns.Core.Specs()) do
+      if n ~= cur then ns.Core.SetSpec(n); return end
+    end
+  end)
 
   local panel = smallButton(frame, "Dungeon panel", 110, 22)
   panel:SetPoint("TOPRIGHT", -14, -30)

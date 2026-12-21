@@ -15,7 +15,12 @@ local DEFAULTS = {
   windowPos = nil,
   tab = "bis",          -- main window tab: "bis", "compare" or "dungeons"
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
+  specLists = {},       -- list 2's choices by name ("Fury", "Arms"), see Core.SetSpec
+  spec = nil,           -- which of them is list 2 now
 }
+
+-- List 2 colour per spec: Fury orange, Arms red.
+local SPEC_COLOR = { Fury = "ff9933", Arms = "ff5a5a" }
 
 local function print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100BiS Tracker|r: " .. msg)
@@ -241,6 +246,96 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
+-- Built-in choices for a list slot: { { name, text }, ... } or nil.
+local function seedChoices(seed, li)
+  local idx = seed and seed.choices and seed.choices[li]
+  if not idx then return nil end
+  local out = {}
+  for _, i in ipairs(idx) do if seed[i] then out[#out + 1] = seed[i] end end
+  return out
+end
+
+local function parsed(s)
+  local ids, _, slots, tiers = Lists.Parse(s.text)
+  return { name = s.name, items = ids, slots = slots, tiers = tiers }
+end
+
+local function applySpecColor()
+  Lists.COLORS[2] = SPEC_COLOR[BisTrackerDB.lists[2].name] or "ff9933"
+end
+
+-- Which specs list 2 can switch between ({ "Fury", "Arms" }), or {}.
+function Core.Specs()
+  local _, class = UnitClass("player")
+  local out = {}
+  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], 2) or {}) do out[#out + 1] = s.name end
+  return out
+end
+
+-- Make list 2 the named spec's list (Fury or Arms). Edits you made to the
+-- current one are kept for when you switch back.
+function Core.SetSpec(name, quiet)
+  local db = BisTrackerDB
+  local want
+  for _, n in ipairs(Core.Specs()) do if n:lower() == (name or ""):lower() then want = n end end
+  if not want then
+    print("pick one of: " .. table.concat(Core.Specs(), ", "))
+    return false
+  end
+  local cur = db.lists[2]
+  if cur and cur.name and cur.name ~= "" then db.specLists[cur.name] = cur end
+  if not db.specLists[want] then
+    local _, class = UnitClass("player")
+    for _, s in ipairs(seedChoices(ns.Seed[class], 2)) do
+      if s.name == want then db.specLists[want] = parsed(s) end
+    end
+  end
+  db.lists[2] = db.specLists[want]
+  db.spec = want
+  Lists.data = db.lists
+  applySpecColor()
+  Lists.Invalidate()
+  Sources.Invalidate()
+  ns.Log.Add("lists", "list 2 is now", want, #db.lists[2].items, "items")
+  if not quiet then
+    Core.Refresh()
+    print("second list is now " .. Lists.Colored(2) .. ". |cffffd100/bis spec " .. (want == "Arms" and "fury" or "arms")
+      .. "|r switches back.")
+  end
+  return true
+end
+
+-- Keep the spec choices in step: the saved list 2 is the truth for the spec
+-- it's named after (saved variables don't keep shared tables), and specs
+-- added in a new version get their built-in list.
+local function syncSpecs()
+  local db = BisTrackerDB
+  local _, class = UnitClass("player")
+  local choices = seedChoices(ns.Seed and ns.Seed[class], 2)
+  if not choices then return end
+  local cur = db.lists[2]
+  if cur and cur.name and cur.name ~= "" and #cur.items > 0 then db.specLists[cur.name] = cur end
+  local firstTime = db.spec == nil
+  for _, s in ipairs(choices) do
+    if not db.specLists[s.name] then db.specLists[s.name] = parsed(s) end
+  end
+  if firstTime then
+    -- 1.6: Arms added; it's the one you're chasing now.
+    if db.specLists.Arms then
+      Core.SetSpec("Arms", true)
+      print("added the " .. Lists.Colored(2) .. " list (Wowhead Arms guide) and switched to it from Fury. "
+        .. "|cffffd100/bis spec fury|r switches back.")
+    else
+      db.spec = cur and cur.name
+    end
+  else
+    db.specLists[db.spec] = db.specLists[db.spec] or cur
+    db.lists[2] = db.specLists[db.spec]
+    Lists.data = db.lists
+  end
+  applySpecColor()
+end
+
 -- Replace both lists with the guide lists in Seed.lua for your class.
 function Core.LoadSeed(quiet)
   local _, class = UnitClass("player")
@@ -249,14 +344,22 @@ function Core.LoadSeed(quiet)
     if not quiet then print("no built-in lists for your class; use Import.") end
     return false
   end
+  local db = BisTrackerDB
   for li = 1, Lists.COUNT do
     local s = seed[li]
-    if s then
-      local ids, _, slots, tiers = Lists.Parse(s.text)
-      BisTrackerDB.lists[li] = { name = s.name, items = ids, slots = slots, tiers = tiers }
-    end
+    if s then db.lists[li] = parsed(s) end
   end
-  Lists.data = BisTrackerDB.lists
+  -- Every spec choice for list 2 goes back to the guide list too.
+  local choices = seedChoices(seed, 2)
+  if choices then
+    db.specLists = {}
+    for _, s in ipairs(choices) do db.specLists[s.name] = parsed(s) end
+    local want = db.spec or "Arms"
+    if not db.specLists[want] then want = choices[1].name end
+    db.lists[2], db.spec = db.specLists[want], want
+  end
+  Lists.data = db.lists
+  if db.lists[2] then Lists.COLORS[2] = SPEC_COLOR[db.lists[2].name] or "ff9933" end
   Lists.Invalidate()
   Sources.Invalidate()
   if not quiet then Core.Refresh() end
@@ -335,6 +438,7 @@ f:SetScript("OnEvent", function(_, event, ...)
     local db = BisTrackerDB
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
+    syncSpecs()
     -- No COMBAT_LOG_EVENT_UNFILTERED: newer clients forbid it for addons
     -- (registering it raised ADDON_ACTION_FORBIDDEN on every login). Boss
     -- deaths come from encounter events, your dead target and looted corpses.
@@ -431,6 +535,7 @@ local HELP = {
   "/bis remove [item] - remove an item from both lists",
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
+  "/bis spec arms|fury - which list is your second list (Prot is always the first)",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
@@ -473,6 +578,8 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.lists[tonumber(li)].name = name
     Core.Refresh()
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+  elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
+    Core.SetSpec(cmd == "spec" and rest or cmd)
   elseif cmd == "wing" then
     ns.Dungeon.ChooseWing(rest)
   elseif cmd == "dungeon" or cmd == "panel" then

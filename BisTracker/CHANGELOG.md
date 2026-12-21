@@ -3,6 +3,11 @@
 ## 1.4.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
+## 1.6.0
+- Arms list: the Wowhead Arms guide (Phase 1, 95 items, two-handers included). Your second list is now a choice between Fury and Arms: `/bis spec arms` / `/bis spec fury`, or the "Use Fury" / "Use Arms" button next to the tabs. Edits you made to one are kept when you switch. Arms shows in red, Fury stays orange; Prot is always the first list.
+- Existing characters switch to Arms once, automatically (your Fury list is kept). `/bis reset confirm` reloads all three guide lists.
+- Guide sources for the new Arms items (bosses, reputation, vendor, PvP, crafted) show in tooltips and the Dungeons tab.
+
 ## 1.5.0
 - Knows which wing you're in. The game calls both halves of Stratholme "Stratholme" and both halves of Blackrock Spire "Blackrock Spire" (same for Scarlet Monastery and Dire Maul), and the addon used to pick one of the journal's wings at random. It now works out the wing from the sub-zone you're standing in and from bosses you target, mouse over, fight or kill, and follows you if you cross into the other wing in the same run. Until it knows, the panel shows every wing's bosses. `/bis wing living|undead|lower|upper|...` picks one by hand, `/bis wing auto` goes back to detecting.
 - Drops you see are now remembered under the wing they came from.
