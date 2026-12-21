@@ -98,6 +98,38 @@ end
 Lists.labelOf = function(id) return Sources.Label(id) end
 Lists.haveFn = Core.Have
 
+-- Everything you have equipped or in your bags (Lists.Outgrown compares gear
+-- that isn't on a list by item level). The bank isn't readable unless open.
+local getBagSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+local getBagItem = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+Lists.ownedFn = function()
+  local out, seen = {}, {}
+  local function add(id) if id and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+  if GetInventoryItemID then
+    for slot = 1, 19 do add(GetInventoryItemID("player", slot)) end
+  end
+  if getBagSlots and getBagItem then
+    for bag = 0, 4 do
+      local ok, n = pcall(getBagSlots, bag)
+      for i = 1, (ok and n or 0) do
+        local ok2, id = pcall(getBagItem, bag, i)
+        if ok2 and id and Lists.equipLocOf(id) then add(id) end
+      end
+    end
+  end
+  return out
+end
+local detailedLevel = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+Lists.levelOf = function(id)
+  if detailedLevel then
+    local ok, lvl = pcall(detailedLevel, id)
+    if ok and type(lvl) == "number" and lvl > 0 then return lvl end
+  end
+  local ok, name, _, _, lvl = pcall(getInfo, id)
+  if ok and name and type(lvl) == "number" and lvl > 0 then return lvl end
+  return nil
+end
+
 local dirty = false
 function Core.Refresh()
   Lists.InvalidateOwned()   -- bags/gear may have changed what you've outgrown

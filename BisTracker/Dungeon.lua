@@ -25,12 +25,12 @@ local norm = function(s) return Sources.Norm(s) end
 -- Are we inside a dungeon?
 function Dungeon.Active() return current ~= nil end
 
--- Leave out items you've outgrown on every list (see Lists.Outgrown).
+-- Only items you still need: not owned, not outgrown (Lists.NeededAny).
 local function relevant(list)
   local out = {}
   for _, b in ipairs(list or {}) do
     local items = {}
-    for _, id in ipairs(b.items) do if Lists.Relevant(id) then items[#items + 1] = id end end
+    for _, id in ipairs(b.items) do if Lists.NeededAny(id) then items[#items + 1] = id end end
     out[#out + 1] = { name = b.name, items = items }
   end
   return out

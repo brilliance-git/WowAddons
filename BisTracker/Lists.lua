@@ -171,7 +171,14 @@ local index   -- [itemID] = { [listIndex] = position in the list }
 local outgrownCache = {}   -- ["li:id"] = better owned item id, or false
 function Lists.Invalidate() index = nil; wipe(outgrownCache) end
 -- Call when bags/gear change: who owns what affects Outgrown().
-function Lists.InvalidateOwned() wipe(outgrownCache) end
+local ownedCache          -- { itemID, ... } you own (equipped and bags), see ownedFn
+function Lists.InvalidateOwned() wipe(outgrownCache); ownedCache = nil end
+
+-- Set by the addon: function() -> { itemID, ... } of gear you own (equipped
+-- and in bags), and function(itemID) -> item level or nil (not cached yet).
+-- Used to count gear that isn't on a list (see Lists.Outgrown).
+Lists.ownedFn = function() return {} end
+Lists.levelOf = function() return nil end
 
 -- Set by the addon: function(itemID) -> true if you own it (equipped, bags, bank).
 Lists.haveFn = function() return false end
@@ -291,10 +298,41 @@ end
 
 local WORN_TWO = { FINGER = true, TRINKET = true }
 
+-- Does owned item x fill the same slot as list item id on list li? Shields
+-- and weapons both sit in the off hand but don't replace each other; a
+-- one-hander you own can fill either hand.
+local function sameSlot(li, x, id, slot)
+  local xs = Lists.SlotOf(x, li)
+  local xloc = Lists.equipLocOf and Lists.equipLocOf(x)
+  if slot == "OFFHAND" then
+    if xs ~= "OFFHAND" and xloc ~= "INVTYPE_WEAPON" then return false end
+    local iloc = Lists.equipLocOf and Lists.equipLocOf(id)
+    return (xloc == "INVTYPE_SHIELD") == (iloc == "INVTYPE_SHIELD")
+  end
+  return xs == slot
+end
+
+-- Owned gear that isn't on list li, in the same slot, with a higher item
+-- level than id: a rough stand-in for "better" (the guide doesn't rank it).
+local function betterOffList(li, id, slot, out)
+  local lvl = Lists.levelOf(id)
+  if not lvl then return end
+  if not ownedCache then ownedCache = Lists.ownedFn() or {} end
+  if not index then buildIndex() end
+  for _, x in ipairs(ownedCache) do
+    if x ~= id and not (index[x] and index[x][li]) and sameSlot(li, x, id, slot) then
+      local xl = Lists.levelOf(x)
+      if xl and xl > lvl then out[#out + 1] = x end
+    end
+  end
+end
+
 -- Have you outgrown this item on list li? True when you don't own it but own
 -- something ranked higher for the same slot on that list (two higher for
 -- rings and trinkets, since you wear two). Items the guide marks plain "BiS"
 -- count as equal, so owning either co-BiS pick covers the other.
+-- Gear you own that isn't on the list counts too when its item level is
+-- higher (the guide doesn't rank it, so item level stands in).
 -- A Heroism piece you can reach from your Valor piece counts as owned here
 -- (Lists.ValorFor), so drops ranked below it drop out too.
 -- Returns the better item you own (or will upgrade into), or false.
@@ -315,6 +353,15 @@ function Lists.Outgrown(li, itemID)
       if x ~= itemID and secured(x) and (i < r.rank or (tiers[x] == "BiS" and r.tier == "BiS")) then
         count = count + 1
         if count == 1 then result = x end
+      end
+    end
+    if count < worn then
+      local off = {}
+      betterOffList(li, itemID, r.slot, off)
+      for _, x in ipairs(off) do
+        count = count + 1
+        if not result then result = x end
+        if count >= worn then break end
       end
     end
     if count < worn then result = false end

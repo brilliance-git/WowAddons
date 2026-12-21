@@ -3,6 +3,11 @@
 ## 1.4.1
 - Listed under a **Custom** category in the in-game AddOns list.
 
+## 1.8.0
+- Gear you own that isn't on a list now counts. If something you have equipped or in your bags sits in the same slot with a higher item level than a list item, that list item is treated as outgrown and stops showing (two such pieces for rings and trinkets; shields and off-hand weapons don't replace each other). Before, only higher-ranked list items you owned did this, so off-list pieces like dungeon blues or quest rewards never hid anything.
+- Items you already own no longer show in the dungeon panel, Dungeons tab, Top dungeons or boss tooltips: those are for what's left to collect. The BiS and Compare tabs still list them with "(have)".
+- `/bis filter` still turns all of this off.
+
 ## 1.7.0
 - PvP gear and battleground reputation rewards are off every list: honor-rank items (Marshal's / General's Plate Girdle, the Premier rank 14 two-handers, Premier Mortarplate Shoulders) and Warsong Gulch, Alterac Valley and Arathi Basin rep items (Berserker Bracers, Sentinel's / Outrider's Plate Legguards, Don Julio's Band, The Immovable Object, The Unstoppable Force, Stormstrike Hammer, Frostbite, Bloodseeker, Talisman of Arathor). Items below them move up a rank. Your saved lists lose them once, automatically; the list is `Seed.EXCLUDE`.
 

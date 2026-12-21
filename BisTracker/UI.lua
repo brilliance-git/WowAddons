@@ -271,7 +271,7 @@ local function showDungeons()
   local seen, groups = {}, {}
   for li = 1, Lists.COUNT do
     for _, id in ipairs(Lists.data[li].items) do
-      if not Sources.For(id) and not seen[id] and Lists.Relevant(id) then
+      if not Sources.For(id) and not seen[id] and Lists.NeededAny(id) then
         seen[id] = true
         local cat = Sources.Guide(id) or "Unknown"
         groups[cat] = groups[cat] or {}
