@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.10.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.11.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -57,6 +57,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
 - **Outgrown items drop out:** once you own an item ranked higher for a slot on a list, everything below it on that list stops showing: in the Dungeons tab, the dungeon panel, boss tooltips, alerts and highlights. Rings and trinkets need two better ones (you wear two), and co-BiS picks count as equal. The BiS and Compare tabs hide them too; **Show hidden** (or `/bis hidden`) shows them dimmed with "(have better)". Item tooltips say which better item you own. `/bis filter` turns this off.
 - **Fury or Arms:** the first list is Prot; the second is Fury or Arms (both from the Wowhead guides). Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
 - **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.
+- **Raids or dungeons:** the Dungeons tab button (or `/bis dungeons`, `/bis raids`, `/bis both`) picks which are listed. `/bis raid <name>` fixes a wrong guess.
 - **Wings:** Stratholme (Living / Undead), Blackrock Spire (Lower / Upper), Scarlet Monastery and Dire Maul are one instance to the game but several dungeons in the journal. The addon tells them apart by your sub-zone and the bosses you meet, shows every wing until it knows, and `/bis wing <name>` or `/bis wing auto` overrides it.
 - **Off-list gear counts too:** gear you own (equipped or in bags) that isn't on a list hides list items in the same slot with a lower item level. Items you already own are left out of the dungeon panel, Dungeons tab and boss tooltips.
 - **`/bis owned`:** what the addon counts as yours (worn, bags, bank as last seen) per slot, and how many list items that hides. Changes are written to `/bis log` under `[owned]`.

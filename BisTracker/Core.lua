@@ -11,6 +11,9 @@ local DEFAULTS = {
   alerts = true,        -- chat line + on-screen text when a list item drops
   filter = true,        -- hide items you've outgrown (own something ranked higher)
   showHidden = false,   -- BiS / Compare tabs: show outgrown items anyway (dimmed)
+  dungeonMode = "all",  -- Dungeons tab and /bis where: "dungeons", "raids" or "all"
+  raids = {},           -- [normalised name] = true for instances the game called a raid
+  raidOverride = {},    -- [normalised name] = true/false, from /bis raid
   panel = true,         -- show the dungeon panel inside dungeons
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
@@ -607,6 +610,7 @@ f:SetScript("OnEvent", function(_, event, ...)
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
     syncSpecs()
+    Sources.DescribeJournal()
     -- What you own, and item levels for every list item (the filter compares
     -- them; the game only knows an item's level once it has loaded it).
     Core.ScanOwned(false)
@@ -736,6 +740,8 @@ local HELP = {
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
+  "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
+  "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
@@ -782,6 +788,15 @@ SlashCmdList.BISTRACKER = function(msg)
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
     Core.SetSpec(cmd == "spec" and rest or cmd)
+  elseif cmd == "raids" or cmd == "dungeons" or cmd == "both" then
+    ns.UI.SetDungeonMode(cmd == "both" and "all" or cmd)
+  elseif cmd == "raid" then
+    local name = Sources.FindDungeon(rest) or rest
+    if name == "" then print("usage: /bis raid <dungeon name> - flips whether it counts as a raid"); return end
+    local n = Sources.Norm(name)
+    BisTrackerDB.raidOverride[n] = not Sources.IsRaid(name)
+    print(name .. " now counts as " .. (BisTrackerDB.raidOverride[n] and "a raid" or "a dungeon") .. ".")
+    Core.Refresh()
   elseif cmd == "hidden" or cmd == "showall" then
     local on = ns.UI.ToggleHidden()
     print(on and "showing items ranked below gear you have (dimmed). |cffffd100/bis hidden|r hides them again."
@@ -799,12 +814,14 @@ SlashCmdList.BISTRACKER = function(msg)
         or "no loot data yet: install ForeverDungeonJournal, or run dungeons so drops get learned.")
       return
     end
-    print("top dungeons for what you still need:")
+    local mode = BisTrackerDB.dungeonMode
+    print("top " .. (mode == "raids" and "raids" or mode == "dungeons" and "dungeons" or "dungeons and raids")
+      .. " for what you still need (|cffffd100/bis dungeons|r, |cffffd100raids|r or |cffffd100both|r to change):")
     for i = 1, math.min(8, #all) do
       local d = all[i]
       local bosses = {}
       for _, b in ipairs(d.bosses) do bosses[#bosses + 1] = b.name end
-      print(string.format("%d. %s%s: %d BiS, %d #2, %d total (%s)", i, d.name, d.level and (" (" .. d.level .. ")") or "",
+      print(string.format("%d. %s%s%s: %d BiS, %d #2, %d total (%s)", i, d.name, d.raid and " |cffff8040[raid]|r" or "", d.level and (" (" .. d.level .. ")") or "",
         d.bis, d.second, d.need, table.concat(bosses, ", ")))
     end
   elseif cmd == "filter" then

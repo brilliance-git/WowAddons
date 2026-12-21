@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.11.0
+- Dungeons tab: a **Showing: Both / Dungeons / Raids** button (top left) picks whether raids, normal dungeons or both are listed, including Top dungeons. `/bis dungeons`, `/bis raids` and `/bis both` do the same and also apply to `/bis where`. Raids are tagged [raid].
+- A dungeon counts as a raid if the journal says so, if it's a known raid (Molten Core, Onyxia's Lair, Blackwing Lair, Zul'Gurub, Ahn'Qiraj, Naxxramas, Hyjal Summit), or once you've been inside and the game called it a raid. `/bis raid <name>` flips one that's guessed wrong.
+- The log records what fields the journal keeps per dungeon, to improve raid detection.
+
 ## 1.10.0
 - The BiS and Compare tabs now hide items ranked below gear you have, instead of dimming them. Each column header says how many are hidden. **Show hidden** (top right, or `/bis hidden`) brings them back dimmed with "(have better)"; **Hide lower** hides them again. The setting is saved.
 

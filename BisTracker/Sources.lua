@@ -378,6 +378,54 @@ end
 -- you need beats one with five lesser upgrades.
 -- Item lists leave out what you've outgrown (Lists.NeededAny: owned and outgrown items are hidden); with
 -- includeDone, dungeons with nothing left to get are kept too.
+---------------------------------------------------------------------------
+-- Raid or dungeon? The journal's own flag when it has one, else raids we
+-- know by name, else instances you've been in that the game called a raid.
+-- /bis raid <name> flips one by hand (saved in BisTrackerDB.raidOverride).
+---------------------------------------------------------------------------
+
+Sources.KNOWN_RAIDS = { "Molten Core", "Onyxia's Lair", "Blackwing Lair", "Zul'Gurub", "Ruins of Ahn'Qiraj",
+  "Temple of Ahn'Qiraj", "Naxxramas", "Hyjal Summit" }
+
+local function entryFlag(e)
+  if type(e) ~= "table" then return nil end
+  if e.raid ~= nil then return e.raid and true or false end
+  for _, k in ipairs({ "type", "kind", "category", "instanceType" }) do
+    local v = e[k]
+    if type(v) == "string" then
+      local l = v:lower()
+      if l:find("raid") then return true end
+      if l:find("dungeon") or l:find("party") then return false end
+    end
+  end
+  for _, k in ipairs({ "size", "players", "maxPlayers", "groupSize" }) do
+    if type(e[k]) == "number" then return e[k] > 5 end
+  end
+  return nil
+end
+
+function Sources.IsRaid(name)
+  if not name then return false end
+  local n = norm(name)
+  local db = BisTrackerDB
+  if db and db.raidOverride and db.raidOverride[n] ~= nil then return db.raidOverride[n] end
+  local f = fdj()
+  local flag = f and entryFlag(f.DB[name])
+  if flag ~= nil then return flag end
+  for _, r in ipairs(Sources.KNOWN_RAIDS) do
+    local k = norm(r)
+    if n == k or n:find(k, 1, true) then return true end
+  end
+  return (db and db.raids and db.raids[n]) and true or false
+end
+
+-- What the Dungeons tab and /bis where show: "dungeons", "raids" or "all".
+function Sources.ShowsKind(name)
+  local mode = (BisTrackerDB and BisTrackerDB.dungeonMode) or "all"
+  if mode == "all" then return true end
+  return (mode == "raids") == Sources.IsRaid(name)
+end
+
 function Sources.AllDungeons(includeDone)
   local names, out = {}, {}
   local f = fdj()
@@ -407,7 +455,8 @@ function Sources.AllDungeons(includeDone)
       end
       if #items > 0 then d.bosses[#d.bosses + 1] = { name = b.name, items = items } end
     end
-    if #d.bosses > 0 and (d.need > 0 or includeDone) then
+    d.raid = Sources.IsRaid(n)
+    if #d.bosses > 0 and (d.need > 0 or includeDone) and Sources.ShowsKind(n) then
       d.level = f and f.DB[n] and f.DB[n].level
       out[#out + 1] = d
     end
@@ -429,7 +478,30 @@ function Sources.CurrentInstance()
   if not (IsInInstance and GetInstanceInfo) then return nil end
   local inInst, kind = IsInInstance()
   if not inInst or (kind ~= "party" and kind ~= "raid") then return nil end
-  return (GetInstanceInfo())
+  local name = GetInstanceInfo()
+  -- Remember raids you've been in (and their journal wings), for IsRaid.
+  if kind == "raid" and name and BisTrackerDB then
+    BisTrackerDB.raids = BisTrackerDB.raids or {}
+    if not BisTrackerDB.raids[norm(name)] then
+      BisTrackerDB.raids[norm(name)] = true
+      for _, w in ipairs(Sources.Wings(name)) do BisTrackerDB.raids[norm(w)] = true end
+    end
+  end
+  return name
+end
+
+-- Log what fields the journal keeps per dungeon (once), so raid detection
+-- can use them.
+function Sources.DescribeJournal()
+  local f = fdj()
+  if not f then return end
+  for n, e in pairs(f.DB) do
+    local keys = {}
+    for k, v in pairs(e) do keys[#keys + 1] = tostring(k) .. "=" .. (type(v) == "table" and "{}" or tostring(v)) end
+    table.sort(keys)
+    ns.Log.Add("init", "journal entry", n, ":", table.concat(keys, " "))
+    return
+  end
 end
 
 local function goodQuality(link)

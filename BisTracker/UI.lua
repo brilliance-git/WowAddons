@@ -264,11 +264,13 @@ local function showDungeons()
   end
   if #all > 0 then
     UI.sections[#UI.sections + 1] = "__top"
-    lines[#lines + 1] = sectionHeader("__top", "|cffffd100Top dungeons for you|r  |cff888888(most BiS drops you need, then #2 picks, then total)|r")
+    local mode = BisTrackerDB.dungeonMode
+    local what = mode == "raids" and "raids" or mode == "dungeons" and "dungeons" or "dungeons and raids"
+    lines[#lines + 1] = sectionHeader("__top", "|cffffd100Top " .. what .. " for you|r  |cff888888(most BiS drops you need, then #2 picks, then total)|r")
     if not BisTrackerDB.collapsed.__top then
       for i = 1, math.min(5, #all) do
         local d = all[i]
-        lines[#lines + 1] = { text = "    |cffffffff" .. i .. ".|r " .. d.name
+        lines[#lines + 1] = { text = "    |cffffffff" .. i .. ".|r " .. d.name .. (d.raid and " |cffff8040[raid]|r" or "")
           .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "") .. "  -  " .. counts(d) }
       end
     end
@@ -277,7 +279,7 @@ local function showDungeons()
 
   for _, d in ipairs(all) do
     UI.sections[#UI.sections + 1] = d.name
-    lines[#lines + 1] = sectionHeader(d.name, "|cffffd100" .. d.name .. "|r" .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
+    lines[#lines + 1] = sectionHeader(d.name, "|cffffd100" .. d.name .. "|r" .. (d.raid and " |cffff8040[raid]|r" or "") .. (d.level and ("  |cff888888(" .. d.level .. ")|r") or "")
       .. "  -  " .. counts(d))
     for _, b in ipairs(BisTrackerDB.collapsed[d.name] and {} or d.bosses) do
       lines[#lines + 1] = { text = "    |cffffffff" .. b.name .. "|r" }
@@ -355,6 +357,9 @@ function UI.Refresh()
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
   frame.collapseAll:SetShown(tab == "dungeons")
   frame.showHidden:SetShown(tab ~= "dungeons")
+  frame.mode:SetShown(tab == "dungeons")
+  local MODE_TEXT = { dungeons = "Showing: Dungeons", raids = "Showing: Raids", all = "Showing: Both" }
+  frame.mode:SetText(MODE_TEXT[BisTrackerDB.dungeonMode] or MODE_TEXT.all)
   local specs = ns.Core.Specs()
   frame.spec:SetShown(#specs > 1)
   for _, n in ipairs(specs) do if n ~= Lists.Name(2) then frame.spec:SetText("Use " .. n) end end
@@ -537,6 +542,14 @@ function UI.Build()
   frame.showHidden:SetPoint("RIGHT", panel, "LEFT", -4, 0)
   frame.showHidden:SetScript("OnClick", function() UI.ToggleHidden() end)
 
+  -- Dungeons tab: dungeons, raids, or both (/bis dungeons | raids | both).
+  frame.mode = smallButton(frame, "Showing: Both", 140, 20)
+  frame.mode:SetPoint("TOPLEFT", 14, -56)
+  frame.mode:SetScript("OnClick", function()
+    local NEXT = { all = "dungeons", dungeons = "raids", raids = "all" }
+    UI.SetDungeonMode(NEXT[BisTrackerDB.dungeonMode] or "dungeons", true)
+  end)
+
   scroll = CreateFrame("ScrollFrame", "BisTrackerScroll", frame, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 14, -80)
   scroll:SetPoint("BOTTOMRIGHT", -34, 30)
@@ -565,6 +578,15 @@ function UI.Show(tab)
   if tab then BisTrackerDB.tab = tab end
   frame:Show()
   UI.Refresh()
+end
+
+function UI.SetDungeonMode(mode, quiet)
+  BisTrackerDB.dungeonMode = mode
+  if not quiet then
+    ns.Core.print("Dungeons tab and /bis where now show " .. (mode == "raids" and "raids only"
+      or mode == "dungeons" and "dungeons only (no raids)" or "dungeons and raids") .. ".")
+  end
+  if frame and frame:IsShown() then UI.Refresh() else ns.UI.Show("dungeons") end
 end
 
 function UI.ToggleHidden()
