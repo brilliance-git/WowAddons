@@ -51,6 +51,22 @@ local function ItemIDFromLink(link)
     return link and tonumber(link:match("|Hitem:(%d+)"))
 end
 
+-- Full item link found in the text, colour included. Forever colours links by name
+-- ("|cnIQ4:|Hitem:..."), older clients by hex ("|cffa335ee|Hitem:..."). Chat
+-- rejects a link without its colour, so look a bare one up to get the full link.
+local function FindItemLink(text)
+    if not text then return end
+    local link = text:match("|c[^|]+|Hitem:[^|]*|h[^|]*|h|r")
+    if link then return link end
+    local bare = text:match("|Hitem:[^|]*|h[^|]*|h")
+    return bare and (GetInfo and select(2, GetInfo(bare)) or bare)
+end
+
+local function PlainText(msg)
+    return (msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|cn[^:|]*:", "")
+        :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
 local function ShortName(name)
     return name and (name:gsub("%-.*$", ""))
 end
@@ -98,7 +114,11 @@ local function Announce(msg, warn)
         channel = "PARTY"
     end
     if channel then
-        SendChatMessage(msg, channel)
+        -- A rejected message must not break the roll: retry without the link
+        if not pcall(SendChatMessage, msg, channel)
+            and not pcall(SendChatMessage, PlainText(msg), channel) then
+            Print("|cffff9933Couldn't send to chat:|r " .. msg)
+        end
     else
         Print(msg) -- solo: just echo locally so you can test
     end
@@ -573,7 +593,7 @@ end
 ------------------------------------------------------------------------
 hooksecurefunc("HandleModifiedItemClick", function(link)
     if not (link and IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()) then return end
-    local itemLink = link:match("|c%x+|Hitem:.-|h.-|h|r") or link:match("|Hitem:.-|h.-|h")
+    local itemLink = FindItemLink(link)
     if itemLink then SetItem(itemLink) end
 end)
 
@@ -660,7 +680,7 @@ SLASH_QUICKROLL1 = "/qr"
 SLASH_QUICKROLL2 = "/quickroll"
 SlashCmdList.QUICKROLL = function(msg)
     msg = strtrim(msg or "")
-    local link = msg:match("|c%x+|Hitem:.-|h.-|h|r")
+    local link = FindItemLink(msg)
     local cmd = msg:lower()
     if link then
         if SetItem(link) then StartRoll() end
