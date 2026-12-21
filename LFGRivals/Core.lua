@@ -35,6 +35,8 @@ local DEFAULTS = {
   sortKey = "rival",    -- Players tab column sort: rival / name / level / zone
   sortDesc = false,
   size = nil,           -- { w, h } of the window
+  classicLook = false,  -- Blizzard frame art instead of the glass look (needs /reload)
+  glassAlpha = 75,      -- glass window opacity, percent
 }
 Core.CONTACT_TTL = 2 * 60 * 60   -- forget who you contacted after 2 hours
 
@@ -308,8 +310,8 @@ end
 -- Groups tab: each listed group with its makeup. Rival = the most any current
 -- member competes with you for gear (unknown classes ignored). Lowest first.
 -- Groups with 0-1 tanks sort above those with 2+.
--- "Needs my role": groups with an open slot for your role float up (one slot
--- pulses in the UI); with the filter on, the rest are greyed at the end (or hidden).
+-- Groups with an open slot for your role come next (one slot pulses in the
+-- UI). "Needs my role": with the filter on, the rest are greyed at the end (or hidden).
 function Core.MyRole()
   local _, spec = Core.Me()
   return spec and spec.role or "DAMAGER"
@@ -318,6 +320,7 @@ end
 function Core.BuildGroups()
   local db = LFGRivalsDB
   local myRole = Core.MyRole()
+  local me = UnitLevel and UnitLevel("player") or 0
   local out = {}
   for _, g in pairs(Sources.groups) do
     local profile = ns.Loot.ProfileFor(g.activity)
@@ -334,11 +337,16 @@ function Core.BuildGroups()
     local social = ns.Social.Info(g.leader)
     if social and social.avoid then avoided = g.leader end
     local needsMe = g.remaining and (g.remaining[myRole] or 0) > 0 or false
+    local lo, hi = ns.Journal.Range(nil, g.activity)
     local filtered
     if db.needsMyRole and g.remaining and not needsMe then
       filtered = "no open " .. (myRole == "DAMAGER" and "DPS" or myRole:lower()) .. " slot"
     elseif avoided then
       filtered = "has " .. avoided .. " (avoid)"
+    elseif g.max and g.size >= g.max then
+      filtered = "full"
+    elseif hi and me > hi then
+      filtered = "outleveled (" .. lo .. "-" .. hi .. ")"
     end
     local drop = filtered and (not db.greyFiltered or (avoided and db.hideAvoided))
     if not drop then
@@ -353,7 +361,7 @@ function Core.BuildGroups()
     -- Groups with 0-1 tanks come first; 2+ tanks sink below them.
     local ka, kb = a.tanks <= 1 and 0 or 1, b.tanks <= 1 and 0 or 1
     if ka ~= kb then return ka < kb end
-    if db.needsMyRole and a.needsMe ~= b.needsMe then return a.needsMe end
+    if a.needsMe ~= b.needsMe then return a.needsMe end
     local ta, tb = a.trusted and 0 or 1, b.trusted and 0 or 1
     if ta ~= tb then return ta < tb end
     local sa, sb = a.score or 999, b.score or 999
@@ -370,6 +378,11 @@ end
 Core.pendingJoin = {}   -- [leader] = GetTime() of the Join click
 local JOIN_WINDOW = 5 * 60
 
+local function inGroup()
+  if IsInGroup then return IsInGroup() end
+  return GetNumGroupMembers and GetNumGroupMembers() > 0 or false
+end
+
 function Core.Join(leader, text)
   if not leader or not SendChatMessage then return end
   ns.Log.Add("ui", "join", leader)
@@ -384,7 +397,9 @@ local function onInvite(inviter)
   local name = Ambiguate and Ambiguate(inviter, "short") or inviter
   local t = Core.pendingJoin[name]
   if not t or GetTime() - t > JOIN_WINDOW then return end
-  Core.pendingJoin[name] = nil
+  if inGroup() then return end   -- already in a group: leave the popup to you
+  -- One group is enough: forget the other Joins too.
+  wipe(Core.pendingJoin)
   ns.Log.Add("ui", "auto-accepting invite from", name)
   if AcceptGroup then AcceptGroup() end
   -- Blizzard closes its own invite popup once we're in the group; hiding it

@@ -53,6 +53,14 @@ local function roleFromText(lower)
   return "DAMAGER"
 end
 
+-- "LFM", "LF2M", "need X": someone recruiting for a group, not looking for one.
+local function isRecruiting(lower)
+  local padded = " " .. lower .. " "
+  return padded:find("%f[%a]lfm%f[%A]") or padded:find("%f[%a]lf%dm%f[%A]")
+    or padded:find("%f[%a]need%f[%A]") or false
+end
+Sources.IsRecruiting = isRecruiting
+
 ---------------------------------------------------------------------------
 -- Group Finder
 ---------------------------------------------------------------------------
@@ -182,6 +190,9 @@ function Sources.ScanGroupFinder()
       local name = info.leaderName or m.name or extra.name
       local class = m.class or extra.classFilename or extra.class
       local comment = info.comment or info.name or ""
+      -- A leader listed alone with "LFM ... need heals" is a group, not a
+      -- solo player (and not a healer because the note says "heal").
+      local recruiting = size <= 1 and isRecruiting(comment:lower())
       -- Solo listers pick the roles they *want* rather than having an assigned one,
       -- so check wanted roles first, then assigned role, then the note text.
       local role = rolesFromTable(extra.lfgRoles) or rolesFromTable(info.lfgRoles)
@@ -211,10 +222,10 @@ function Sources.ScanGroupFinder()
           firstDrop = "noName id=" .. tostring(resultID) .. " info=" .. ns.Log.Fmt(info)
             .. " member1=" .. ns.Log.Fmt(m) .. " leader=" .. ns.Log.Fmt(extra)
         end
-      elseif entry and size <= 1 then
+      elseif entry and size <= 1 and not recruiting then
         Sources.entries["finder:" .. entry.name] = entry
         added = added + 1
-      elseif size > 1 then
+      elseif size > 1 or recruiting then
         local actID = info.activityID or (type(info.activityIDs) == "table" and info.activityIDs[1])
         local actName, maxPlayers = activityInfo(actID)
         -- Roles the group still wants (HEALER_REMAINING etc.), for empty slots.
@@ -476,9 +487,7 @@ local function isLFGMessage(lower)
     return false
   end
   -- "LFM", "need X", "LF1M" are groups recruiting, not players looking.
-  if padded:find("%f[%a]lfm%f[%A]") or padded:find("%f[%a]lf%dm%f[%A]") or padded:find("%f[%a]need%f[%A]") then
-    return false
-  end
+  if isRecruiting(lower) then return false end
   return true
 end
 

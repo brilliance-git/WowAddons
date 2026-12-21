@@ -135,13 +135,166 @@ end
 -- Small widgets
 ---------------------------------------------------------------------------
 
+---------------------------------------------------------------------------
+-- Glass look (default; Options > "Classic Blizzard look" turns it off).
+-- WoW can't blur what's behind a frame, so "glass" is layered: a dark
+-- see-through tint, a soft white sheen at the top, a thin bright edge with a
+-- dark line inside it, and translucent flat buttons.
+---------------------------------------------------------------------------
+
+local GLASS_TINT = { 0.05, 0.07, 0.11 }
+local ACCENT = { 0.45, 0.75, 1 }
+
+local function glassOn() return not (LFGRivalsDB and LFGRivalsDB.classicLook) end
+local function glassAlpha() return ((LFGRivalsDB and LFGRivalsDB.glassAlpha) or 75) / 100 end
+UI.GlassOn = glassOn
+
+-- Two-color gradient on any client: the 10.x+ API takes color objects, older
+-- ones take numbers (SetGradientAlpha). Falls back to a flat average.
+-- VERTICAL goes from the first color at the bottom to the second at the top.
+local function gradient(tex, orient, r1, g1, b1, a1, r2, g2, b2, a2)
+  tex:SetColorTexture(1, 1, 1, 1)
+  if CreateColor and tex.SetGradient then
+    local ok = pcall(tex.SetGradient, tex, orient, CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2))
+    if ok then return end
+  end
+  if tex.SetGradientAlpha then
+    tex:SetGradientAlpha(orient, r1, g1, b1, a1, r2, g2, b2, a2)
+  else
+    tex:SetColorTexture((r1 + r2) / 2, (g1 + g2) / 2, (b1 + b2) / 2, (a1 + a2) / 2)
+  end
+end
+
+-- 1px outline made of four textures, `inset` pixels inside the frame's edge.
+local function outline(f, r, g, b, a, inset, layer)
+  inset = inset or 0
+  local function line()
+    local t = f:CreateTexture(nil, layer or "BORDER")
+    t:SetColorTexture(r, g, b, a)
+    return t
+  end
+  local top, bot, left, right = line(), line(), line(), line()
+  top:SetPoint("TOPLEFT", inset, -inset);      top:SetPoint("TOPRIGHT", -inset, -inset);      top:SetHeight(1)
+  bot:SetPoint("BOTTOMLEFT", inset, inset);    bot:SetPoint("BOTTOMRIGHT", -inset, inset);    bot:SetHeight(1)
+  left:SetPoint("TOPLEFT", inset, -inset);     left:SetPoint("BOTTOMLEFT", inset, inset);     left:SetWidth(1)
+  right:SetPoint("TOPRIGHT", -inset, -inset);  right:SetPoint("BOTTOMRIGHT", -inset, inset);  right:SetWidth(1)
+end
+
+-- Glass panel behind a whole window. Returns the tint texture so its opacity
+-- can follow the Options setting.
+local function glassPanel(f)
+  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  bg:SetAllPoints()
+  bg:SetColorTexture(GLASS_TINT[1], GLASS_TINT[2], GLASS_TINT[3], glassAlpha())
+  local sheen = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  sheen:SetPoint("TOPLEFT", 1, -1)
+  sheen:SetPoint("TOPRIGHT", -1, -1)
+  sheen:SetHeight(110)
+  gradient(sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.09)
+  local glow = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  glow:SetPoint("BOTTOMLEFT", 1, 1)
+  glow:SetPoint("BOTTOMRIGHT", -1, 1)
+  glow:SetHeight(70)
+  gradient(glow, "VERTICAL", ACCENT[1], ACCENT[2], ACCENT[3], 0.07, ACCENT[1], ACCENT[2], ACCENT[3], 0)
+  local bar = f:CreateTexture(nil, "BACKGROUND", nil, -6)   -- title bar
+  bar:SetPoint("TOPLEFT", 1, -1)
+  bar:SetPoint("TOPRIGHT", -1, -1)
+  bar:SetHeight(22)
+  gradient(bar, "VERTICAL", 1, 1, 1, 0.03, 1, 1, 1, 0.10)
+  local sep = f:CreateTexture(nil, "BORDER")
+  sep:SetPoint("TOPLEFT", 1, -23)
+  sep:SetPoint("TOPRIGHT", -1, -23)
+  sep:SetHeight(1)
+  sep:SetColorTexture(1, 1, 1, 0.12)
+  outline(f, 1, 1, 1, 0.24, 0)
+  outline(f, 0, 0, 0, 0.55, 1)
+  return bg
+end
+
+local function glassButton(parent, text, w, h)
+  local b = CreateFrame("Button", nil, parent)
+  w, h = w or 24, h or 18
+  b:SetSize(w, h)
+  b.glassBg = b:CreateTexture(nil, "BACKGROUND")
+  b.glassBg:SetAllPoints()
+  b.glassBg:SetColorTexture(1, 1, 1, 0.07)
+  local sheen = b:CreateTexture(nil, "BORDER")
+  sheen:SetPoint("TOPLEFT", 1, -1)
+  sheen:SetPoint("TOPRIGHT", -1, -1)
+  sheen:SetHeight(math.floor(h / 2))
+  gradient(sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.12)
+  outline(b, 1, 1, 1, 0.26, 0)
+  local hl = b:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.24)
+  b:SetHighlightTexture(hl)
+  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  fs:SetPoint("CENTER", 0, 0)
+  b:SetFontString(fs)
+  b:SetPushedTextOffset(1, -1)
+  if GameFontDisableSmall then b:SetDisabledFontObject(GameFontDisableSmall) end
+  b:SetText(text)
+  return b
+end
+
+-- Tint a glass button (Join gets a green wash). No-op in the classic look.
+local function tintButton(b, r, g, bl, a)
+  if b.glassBg then b.glassBg:SetColorTexture(r, g, bl, a) end
+end
+
 local function smallButton(parent, text, w, h)
+  if glassOn() then return glassButton(parent, text, w, h) end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 24, h or 18)
   b:SetText(text)
   return b
 end
 UI.SmallButton = smallButton
+
+-- A window frame: glass (plain frame + glass panel + flat close button) or the
+-- classic Blizzard BasicFrameTemplateWithInset.
+function UI.MakeWindow(name, parent)
+  if not glassOn() then
+    return CreateFrame("Frame", name, parent, "BasicFrameTemplateWithInset")
+  end
+  local f = CreateFrame("Frame", name, parent)
+  f.glassBg = glassPanel(f)
+  local close = CreateFrame("Button", nil, f)
+  close:SetSize(20, 20)
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
+  local x = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  x:SetPoint("CENTER", 0, 1)
+  x:SetText("x")
+  local hl = close:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetColorTexture(1, 0.3, 0.3, 0.35)
+  close:SetScript("OnClick", function() f:Hide() end)
+  return f
+end
+
+-- Follow the opacity setting (Options).
+function UI.ApplyGlassAlpha(f)
+  if f and f.glassBg then
+    f.glassBg:SetColorTexture(GLASS_TINT[1], GLASS_TINT[2], GLASS_TINT[3], glassAlpha())
+  end
+end
+
+-- Dropdowns: hide the Blizzard art and put a glass box in its place.
+local function glassDropdown(dd, name)
+  if not glassOn() then return end
+  for _, part in ipairs({ "Left", "Middle", "Right" }) do
+    local t = _G[name .. part] or dd[part]
+    if t then t:SetAlpha(0) end
+  end
+  local box = CreateFrame("Frame", nil, dd)
+  box:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
+  box:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
+  box:SetFrameLevel(math.max(0, dd:GetFrameLevel() - 1))
+  local bg = box:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  bg:SetColorTexture(1, 1, 1, 0.06)
+  outline(box, 1, 1, 1, 0.22, 0)
+end
 
 -- Round role icon (tank shield / healer cross / dps swords).
 local ROLE_TEX = "Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES"
@@ -200,6 +353,7 @@ local function makePicker(name, parent, width, getItems, getSelected, onPick)
         UIDropDownMenu_AddButton(info, level)
       end
     end)
+    glassDropdown(dd, name)
     p.frame = dd
     p.Update = function() UIDropDownMenu_SetText(dd, labelFor(getSelected())) end
   else
@@ -355,6 +509,12 @@ local function makeRow(i)
   hl:SetAllPoints()
   hl:SetColorTexture(1, 1, 1, 0.08)
 
+  if glassOn() then
+    r.card = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+    r.card:SetPoint("TOPLEFT", 0, -1)
+    r.card:SetPoint("BOTTOMRIGHT", 0, 1)
+    r.card:SetColorTexture(1, 1, 1, 0.035)
+  end
   r.bg = r:CreateTexture(nil, "BACKGROUND")
   r.bg:SetAllPoints()
   r.bg:SetColorTexture(1, 0.82, 0, 0.07)
@@ -406,6 +566,7 @@ local function setRow(r, d)
   r.action2:SetShown(isHeader and d.action2 ~= nil)
   if isHeader and d.action2 then r.action2:SetText(d.action2.text) end
   r.bg:SetShown(d.plan == true)
+  if r.card then r.card:SetShown(not isHeader) end
   r:SetAlpha(1)
   if isHeader then
     r.header:SetText(d.section)
@@ -462,6 +623,14 @@ local function showGroupTooltip(row)
   if d.score then
     GameTooltip:AddLine("Worst gear rival in group: " .. scoreColor(d.score) .. d.score .. "/100|r", 1, 1, 1)
   end
+  if g.remaining then
+    local need = {}
+    for _, role in ipairs({ "TANK", "HEALER", "DAMAGER" }) do
+      local n = g.remaining[role] or 0
+      if n > 0 then need[#need + 1] = n .. " " .. ROLE_WORD[role] end
+    end
+    if #need > 0 then GameTooltip:AddLine("Needs: " .. table.concat(need, ", "), 1, 1, 1) end
+  end
   if d.needsMe then GameTooltip:AddLine("Has an open slot for your role", 0.25, 1, 0.25) end
   if d.contacted then
     GameTooltip:AddLine("You " .. CONTACT_VERB[d.contacted.how] .. " the leader " .. ago(d.contacted.t), 1, 0.6, 0.2)
@@ -499,6 +668,9 @@ local function showIconTooltip(icon)
     local s = ns.Core.MemberScore(m, row.data.profile)
     if s then GameTooltip:AddLine("Gear competition: " .. scoreColor(s) .. s .. "/100|r", 1, 1, 1) end
     ns.Social.AddTooltip(m.name and ns.Social.Info(m.name))
+  elseif icon.unknown then
+    GameTooltip:AddLine("Member")
+    GameTooltip:AddLine("In the group - details not loaded yet", 0.7, 0.7, 0.7)
   else
     GameTooltip:AddLine("Open slot")
     GameTooltip:AddLine(icon.wants and ("Looking for: " .. ROLE_WORD[icon.wants]) or "Any role", 1, 1, 1)
@@ -517,12 +689,33 @@ local function makeGroupRow(i)
   hl:SetAllPoints()
   hl:SetColorTexture(1, 1, 1, 0.08)
 
-  -- Green edge: this group has an open slot for your role.
+  if glassOn() then
+    -- Each group is a faint glass card with a 2px gap to the next.
+    local card = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+    card:SetPoint("TOPLEFT", 0, -1)
+    card:SetPoint("BOTTOMRIGHT", 0, 1)
+    card:SetColorTexture(1, 1, 1, 0.04)
+    local top = r:CreateTexture(nil, "BORDER")
+    top:SetPoint("TOPLEFT", 0, -1)
+    top:SetPoint("TOPRIGHT", 0, -1)
+    top:SetHeight(1)
+    top:SetColorTexture(1, 1, 1, 0.08)
+  end
+
+  -- Green edge: this group has an open slot for your role. Glass adds a soft
+  -- glow fading in from the edge.
   r.edge = r:CreateTexture(nil, "ARTWORK")
   r.edge:SetColorTexture(0.25, 1, 0.25, 0.9)
   r.edge:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -2)
   r.edge:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 2)
-  r.edge:SetWidth(3)
+  r.edge:SetWidth(glassOn() and 2 or 3)
+  if glassOn() then
+    r.edgeGlow = r:CreateTexture(nil, "BACKGROUND")
+    r.edgeGlow:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -1)
+    r.edgeGlow:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 2, 1)
+    r.edgeGlow:SetWidth(60)
+    gradient(r.edgeGlow, "HORIZONTAL", 0.25, 1, 0.25, 0.16, 0.25, 1, 0.25, 0)
+  end
 
   r.crown = r:CreateTexture(nil, "ARTWORK")
   r.crown:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
@@ -540,6 +733,7 @@ local function makeGroupRow(i)
   r.sub:SetWordWrap(false)
 
   r.joinBtn = smallButton(r, "Join", 44, 22)
+  tintButton(r.joinBtn, 0.25, 0.85, 0.45, 0.22)
   r.joinBtn:SetPoint("RIGHT", r, "RIGHT", -4, 0)
   r.joinBtn:SetScript("OnClick", function() joinGroup(r.data.group) end)
   r.joinBtn:SetScript("OnEnter", function(self)
@@ -567,6 +761,15 @@ local function makeGroupRow(i)
     b.bar = b:CreateTexture(nil, "OVERLAY")
     b.bar:SetSize(16, 3)
     b.bar:SetPoint("TOP", b, "BOTTOM", 0, -1)
+    -- Gold ring around the one open slot for your role (alpha alone is hard
+    -- to see on the faded role art).
+    b.ring = b:CreateTexture(nil, "OVERLAY")
+    b.ring:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    b.ring:SetBlendMode("ADD")
+    b.ring:SetVertexColor(1, 0.82, 0.2)
+    b.ring:SetSize(38, 38)
+    b.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.ring:Hide()
     b.row = r
     b:SetScript("OnEnter", showIconTooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -590,18 +793,22 @@ local function makeGroupRow(i)
   return r
 end
 
--- Column positions for the current width (window is resizable).
-local function groupColumns()
+-- Column positions for the current width (window is resizable). The icon
+-- area is sized for `slots` icons (default 10), so 5-player rows give the
+-- leader and note text the room they don't need for icons.
+local RIGHT_W = 4 + 44 + 4 + 28 + 8 + 30 + 12   -- Join, W, score, gap
+local RAID_SLOTS = 9                             -- width of the raid "count" text
+local function iconSlots(g) return g.max <= MAX_ICONS and g.max or RAID_SLOTS end
+local function groupColumns(slots)
   local w = content:GetWidth()
-  local right = 4 + 44 + 4 + 28 + 8 + 30 + 12   -- Join, W, score, gap
-  local iconsX = w - right - MAX_ICONS * ICON_STEP
+  local iconsX = w - RIGHT_W - (slots or MAX_ICONS) * ICON_STEP
   return iconsX, iconsX - 22 - 8                 -- icons start, leader/sub width
 end
 
 local function setGroupRow(r, d)
   r.data = d
   local g = d.group
-  local iconsX, textW = groupColumns()
+  local iconsX, textW = groupColumns(iconSlots(g))
   r.leader:SetWidth(textW)
   r.sub:SetWidth(textW)
   local tags = ns.Social.Tags(d.social)
@@ -611,22 +818,26 @@ local function setGroupRow(r, d)
     .. (g.leaderZone and ("  " .. zoneText(g.leaderZone, ns.Journal.Proximity(g.leaderZone, g.activity))) or "")
     .. (tags ~= "" and ("  " .. tags) or "") .. (ct ~= "" and ("  " .. ct) or ""))
   local sub = "|cffaaaaaa" .. g.activity .. "|r" .. rangeText(ns.Journal.Range(nil, g.activity))
-  if g.comment ~= "" then sub = sub .. "  |cff40ff40" .. g.comment .. "|r" end
+  if g.comment ~= "" then sub = sub .. "  |cffffffcc" .. g.comment .. "|r" end
   if d.filtered then sub = "|cffff7f7f" .. d.filtered .. "|r  " .. sub end
   r.sub:SetText(sub)
   r:SetAlpha((d.filtered and 0.4) or (d.contacted and 0.6) or 1)
   r.edge:SetShown(d.needsMe and not d.filtered)
+  if r.edgeGlow then r.edgeGlow:SetShown(d.needsMe and not d.filtered) end
 
   local myRole = ns.Core.MyRole()
   local members = sortedMembers(g)
   if g.max <= MAX_ICONS then
     r.count:Hide()
-    local open = openSlots(g, #members)
+    -- Members whose info hasn't loaded still fill a slot (g.size counts them).
+    local filled = math.max(#members, math.min(g.size or 0, g.max))
+    local open = openSlots(g, filled)
     local pulsed = false   -- only one open slot for your role pulses
     for k = 1, MAX_ICONS do
       local b = r.icons[k]
       b:ClearAllPoints()
       b:SetPoint("LEFT", r, "LEFT", iconsX + (k - 1) * ICON_STEP, 2)
+      b.ring:Hide()
       local m = members[k]
       if m and (m.role or m.class) then
         setRoleIcon(b.tex, m.role or "DAMAGER")
@@ -634,15 +845,24 @@ local function setGroupRow(r, d)
         b.tex:SetAlpha(1)
         local c = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
         if c then b.bar:SetColorTexture(c.r, c.g, c.b, 1); b.bar:Show() else b.bar:Hide() end
-        b.member, b.wants, b.pulse = m, nil, false
+        b.member, b.wants, b.pulse, b.unknown = m, nil, false, nil
+        b:Show()
+      elseif k <= filled then
+        -- In the group, but the client hasn't sent who yet.
+        setRoleIcon(b.tex, "DAMAGER")
+        b.tex:SetDesaturated(true)
+        b.tex:SetAlpha(0.7)
+        b.bar:Hide()
+        b.member, b.wants, b.pulse, b.unknown = nil, nil, false, true
         b:Show()
       elseif k <= g.max then
-        local wants = open[k - #members]
+        b.unknown = nil
+        local wants = open[k - filled]
         setRoleIcon(b.tex, wants or "DAMAGER")   -- empty slot: faded, shows the role wanted
         -- Your role: the first such slot is full color and pulsing (see the
         -- frame's OnUpdate); any others stay faded like the rest.
         b.pulse = wants == myRole and not d.filtered and not pulsed
-        if b.pulse then pulsed = true end
+        if b.pulse then pulsed = true; b.ring:Show() end
         b.tex:SetDesaturated(not b.pulse)
         b.tex:SetAlpha(b.pulse and 1 or (wants and 0.35 or 0.15))
         b.bar:Hide()
@@ -769,7 +989,7 @@ end
 
 local function build()
   local db = LFGRivalsDB
-  frame = CreateFrame("Frame", "LFGRivalsFrame", UIParent, "BasicFrameTemplateWithInset")
+  frame = UI.MakeWindow("LFGRivalsFrame", UIParent)
   local w = db.size and db.size[1] or DEFAULT_W
   local h = db.size and db.size[2] or DEFAULT_H
   frame:SetSize(math.max(MIN_W, math.min(MAX_W, w)), math.max(MIN_H, math.min(MAX_H, h)))
@@ -786,7 +1006,7 @@ local function build()
   tinsert(UISpecialFrames, "LFGRivalsFrame")
 
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  title:SetPoint("TOP", frame, "TOP", 0, -5)
+  title:SetPoint("TOP", frame, "TOP", 0, glassOn() and -6 or -5)
   title:SetText("LFG Rivals")
 
   -- Row 1: me + refresh
@@ -902,6 +1122,17 @@ local function build()
   wheel(scroll)
   scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, ROW3 - 44)
   scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -32, 46)
+  if glassOn() then
+    -- A slightly darker well behind the list.
+    local well = CreateFrame("Frame", nil, frame)
+    well:SetPoint("TOPLEFT", scroll, "TOPLEFT", -3, 3)
+    well:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 3, -3)
+    well:SetFrameLevel(math.max(0, scroll:GetFrameLevel() - 1))
+    local wb = well:CreateTexture(nil, "BACKGROUND")
+    wb:SetAllPoints()
+    wb:SetColorTexture(0, 0, 0, 0.22)
+    outline(well, 1, 1, 1, 0.08, 0)
+  end
   content = CreateFrame("Frame", nil, scroll)
   content:SetSize(frame:GetWidth() - 44, 1)
   scroll:SetScrollChild(content)
@@ -945,7 +1176,7 @@ local function build()
       for _, r in ipairs(gRows) do
         if r:IsShown() then
           for _, b in ipairs(r.icons) do
-            if b.pulse and b:IsShown() then b.tex:SetAlpha(a) end
+            if b.pulse and b:IsShown() then b.tex:SetAlpha(a); b.ring:SetAlpha(a) end
           end
         end
       end
@@ -1046,9 +1277,7 @@ function UI.Refresh()
     for _, h in ipairs(list) do h:SetShown(set == tab) end
   end
   updateSortHeaders()
-  local iconsX = groupColumns()
-  hMakeup:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + iconsX, ROW3 - 30)
-  hRival:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + content:GetWidth() - 4 - 44 - 4 - 28 - 8 - 34, ROW3 - 30)
+  UI.ApplyGlassAlpha(frame)
 
   local height
   if tab == "players" then
@@ -1057,6 +1286,15 @@ function UI.Refresh()
   else
     for _, r in ipairs(rows) do r:Hide() end
     local groups = ns.Core.BuildGroups()
+    -- Makeup header over the widest icon area in the list; Rival header
+    -- right-aligned over the score column.
+    local slots = 1
+    for _, d in ipairs(groups) do slots = math.max(slots, iconSlots(d.group)) end
+    local iconsX = groupColumns(#groups > 0 and slots or MAX_ICONS)
+    hMakeup:ClearAllPoints()
+    hMakeup:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + iconsX, ROW3 - 30)
+    hRival:ClearAllPoints()
+    hRival:SetPoint("TOPRIGHT", frame, "TOPLEFT", 12 + content:GetWidth() - (4 + 44 + 4 + 28 + 8), ROW3 - 30)
     if #groups == 0 then
       for _, r in ipairs(gRows) do r:Hide() end
       local d = { section = "|cff888888No groups listed for this search - press Refresh.|r" }
