@@ -144,17 +144,40 @@ local function allBiS(li)
 end
 
 -- Compare (every item) and BiS (only the BiS picks) share this layout.
+-- Leave out items ranked below something you have (Lists.Outgrown), unless
+-- "Show hidden" is on. Returns the kept items and how many were left out.
+local function visible(li, ids)
+  if BisTrackerDB.showHidden then return ids, 0 end
+  local out, hidden = {}, 0
+  for _, id in ipairs(ids) do
+    if Lists.Outgrown(li, id) then hidden = hidden + 1 else out[#out + 1] = id end
+  end
+  return out, hidden
+end
+
 local function showSlots(bisOnly)
   local width = content:GetWidth()
   local colW = (width - SLOT_W) / 2
+  local hiddenTotal = 0
   for li = 1, Lists.COUNT do
     local ids = bisOnly and allBiS(li) or Lists.data[li].items
-    colHead[li]:SetText(Lists.Colored(li) .. (bisOnly and " BiS" or "") .. "  |cff888888" .. haveCount(ids) .. " have|r")
+    local _, hidden = visible(li, ids)
+    hiddenTotal = hiddenTotal + hidden
+    colHead[li]:SetText(Lists.Colored(li) .. (bisOnly and " BiS" or "") .. "  |cff888888" .. haveCount(ids) .. " have"
+      .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
   end
+  local anyOutgrown = hiddenTotal > 0
+  if BisTrackerDB.showHidden then
+    for li = 1, Lists.COUNT do
+      for _, id in ipairs(Lists.data[li].items) do if Lists.Outgrown(li, id) then anyOutgrown = true; break end end
+    end
+  end
+  frame.showHidden:SetText(BisTrackerDB.showHidden and "Hide lower" or ("Show hidden" .. (hiddenTotal > 0 and (" (" .. hiddenTotal .. ")") or "")))
+  frame.showHidden:SetEnabled(anyOutgrown or BisTrackerDB.showHidden)
   local n, y = 0, 0
   for _, slot in ipairs(Lists.SLOT_ORDER) do
-    local a = bisOnly and bisInSlot(1, slot) or Lists.InSlot(1, slot)
-    local b = bisOnly and bisInSlot(2, slot) or Lists.InSlot(2, slot)
+    local a = visible(1, bisOnly and bisInSlot(1, slot) or Lists.InSlot(1, slot))
+    local b = visible(2, bisOnly and bisInSlot(2, slot) or Lists.InSlot(2, slot))
     local full = { Lists.InSlot(1, slot), Lists.InSlot(2, slot) }
     local count = math.max(#a, #b)
     for i = 1, count do
@@ -331,6 +354,7 @@ function UI.Refresh()
   if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
   frame.collapseAll:SetShown(tab == "dungeons")
+  frame.showHidden:SetShown(tab ~= "dungeons")
   local specs = ns.Core.Specs()
   frame.spec:SetShown(#specs > 1)
   for _, n in ipairs(specs) do if n ~= Lists.Name(2) then frame.spec:SetText("Use " .. n) end end
@@ -507,6 +531,12 @@ function UI.Build()
     UI.Refresh()
   end)
 
+  -- BiS and Compare tabs: items ranked below gear you have are hidden; this
+  -- brings them back (dimmed, "(have better)"). Same as /bis hidden.
+  frame.showHidden = smallButton(frame, "Show hidden", 112, 22)
+  frame.showHidden:SetPoint("RIGHT", panel, "LEFT", -4, 0)
+  frame.showHidden:SetScript("OnClick", function() UI.ToggleHidden() end)
+
   scroll = CreateFrame("ScrollFrame", "BisTrackerScroll", frame, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 14, -80)
   scroll:SetPoint("BOTTOMRIGHT", -34, 30)
@@ -535,6 +565,12 @@ function UI.Show(tab)
   if tab then BisTrackerDB.tab = tab end
   frame:Show()
   UI.Refresh()
+end
+
+function UI.ToggleHidden()
+  BisTrackerDB.showHidden = not BisTrackerDB.showHidden
+  UI.Refresh()
+  return BisTrackerDB.showHidden
 end
 
 function UI.Toggle()

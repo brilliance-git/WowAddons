@@ -10,6 +10,7 @@ local DEFAULTS = {
   drops = {},           -- [dungeon] = { [itemID] = boss name or "" }, see Sources.lua
   alerts = true,        -- chat line + on-screen text when a list item drops
   filter = true,        -- hide items you've outgrown (own something ranked higher)
+  showHidden = false,   -- BiS / Compare tabs: show outgrown items anyway (dimmed)
   panel = true,         -- show the dungeon panel inside dungeons
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
@@ -735,6 +736,7 @@ local HELP = {
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
+  "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
@@ -780,6 +782,10 @@ SlashCmdList.BISTRACKER = function(msg)
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
     Core.SetSpec(cmd == "spec" and rest or cmd)
+  elseif cmd == "hidden" or cmd == "showall" then
+    local on = ns.UI.ToggleHidden()
+    print(on and "showing items ranked below gear you have (dimmed). |cffffd100/bis hidden|r hides them again."
+      or "hiding items ranked below gear you have. |cffffd100/bis hidden|r shows them.")
   elseif cmd == "owned" or cmd == "have" then
     Core.ShowOwned()
   elseif cmd == "wing" then

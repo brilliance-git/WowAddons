@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.10.0
+- The BiS and Compare tabs now hide items ranked below gear you have, instead of dimming them. Each column header says how many are hidden. **Show hidden** (top right, or `/bis hidden`) brings them back dimmed with "(have better)"; **Hide lower** hides them again. The setting is saved.
+
 ## 1.9.1
 - Fixed: nothing you owned was counted as yours ("0/87 have"), so ranked items below your gear were never hidden and nothing showed "(have)". This client moved the item-count and equipped checks under `C_Item`; the addon now uses its own ownership record first, then those.
 - Fixed: gear that isn't on a list hid epics with a lower item level, e.g. Helm of Valor (blue, 62) hid Lionheart Helm. That rule now needs at least the list item's quality, and a Valor piece never hides the Heroism piece it upgrades into.
