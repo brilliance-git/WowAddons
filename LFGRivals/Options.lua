@@ -70,7 +70,7 @@ end
 
 local function build()
   local main = ns.UI.Frame()
-  panel = CreateFrame("Frame", "LFGRivalsOptionsFrame", main, "BasicFrameTemplateWithInset")
+  panel = ns.UI.MakeWindow("LFGRivalsOptionsFrame", main)
   panel:SetSize(W, 440)
   panel:SetPoint("TOPLEFT", main, "TOPRIGHT", 2, 0)
   panel:EnableMouse(true)
@@ -110,6 +110,10 @@ local function build()
   end)
   y = y - 32
 
+  label(panel, "Look", y, "GameFontNormal"); y = y - 18
+  numberRow(panel, "Glass window opacity (20-100%)", "glassAlpha", y, 20, 100); y = y - 28
+  check(panel, "Classic Blizzard look (takes effect after /reload)", "classicLook", y); y = y - 32
+
   label(panel, "Loot data and level ranges", y, "GameFontNormal"); y = y - 18
   controls.journal = label(panel, "", y); y = y - 28
   controls.loot = label(panel, "", y); y = y - 30
@@ -128,6 +132,7 @@ end
 function Options.Refresh()
   if not (panel and panel:IsShown()) then return end
   for _, f in ipairs(controls) do f() end
+  ns.UI.ApplyGlassAlpha(panel)
   local p, name = ns.Core.CurrentProfile()
   controls.loot:SetText(ns.Loot.Describe(p, name))
   controls.journal:SetText(ns.Journal.Available()

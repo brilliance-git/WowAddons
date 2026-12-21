@@ -1,5 +1,15 @@
 # LFG Rivals changelog
 
+## 0.7.0
+- Glass look: see-through dark window with a soft sheen, thin bright edges, flat translucent buttons and card-style rows. Opacity is in Options; "Classic Blizzard look" switches back (after /reload).
+- The open slot for your role gets a pulsing gold ring.
+- Groups with an open slot for your role sort above the rest (after the 0-1 tank rule), with or without the "Needs my role" filter.
+- Full groups and groups for dungeons you've outleveled are greyed with the reason.
+- A leader listed alone with "LFM ... need heals" shows as a group, not as a solo healer.
+- Members whose details haven't loaded show as grey icons instead of empty slots.
+- 5-player rows give the note more room; group notes are pale yellow; the group tooltip says what roles are still needed.
+- Join's auto-accept skips the invite if you're already in a group, and forgets your other Joins once one is accepted.
+
 ## 0.6.6
 - Listed under a **Custom** category in the in-game AddOns list.
 
