@@ -23,6 +23,7 @@ Each character has its own list (`CharacterToDoDB`, saved per character). The wi
 - `/todo add <text>`: add a task without opening the window
 - `/todo done`: open the Done list
 - `/todo clear`: empty the Done list
+- `/todo opacity <20-100>`: how solid the glass window is (default 80)
 - `/todo errors`: open the error log (Ctrl+A, Ctrl+C to copy it)
 - `/todo errors clear`: empty the error log
 
