@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.1.0
+- **Converts to a raid** when a sixth player whispers the keyword (you must be the party leader). Anyone who does not fit yet waits and is invited once the group is a raid. `/si raid` turns this off.
 - **Raid groups window** (`/si groups`, or right-click the minimap button): sorts the raid by spec and by the buffs that still reach only your own group on Forever. Tremor Totem comes first for fear fights (Onyxia), then Mana Spring, Blood Pact, paladin auras and Vampiric Embrace.
 - Reads specs by inspecting raid members out of combat; you can change a spec or lock a player in the window.
 - Shows the proposed groups and what changes before anything moves; Apply moves players one at a time (leader or assistant, out of combat).

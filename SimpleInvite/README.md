@@ -12,6 +12,7 @@ Run `.\scripts\deploy.ps1 SimpleInvite` from the repo root (see the [repo README
 
 - Starts **off**. The on/off state and keyword are saved account-wide.
 - A whisper must be just the keyword. Case and surrounding spaces are ignored, so `INV` works but `inv pls` doesn't.
+- When the party is full (5, counting unanswered invites) and someone else whispers, it converts the party to a raid and then invites them. You must be the leader and out of combat. The game can't convert while you're alone, so if nobody has accepted yet, the extra players wait until the first one does. `/si raid` turns this off, for example for dungeons.
 
 ## Raid groups
 
@@ -55,12 +56,13 @@ The rules (who gets how much from which buff) are in the table at the top of `Op
 - `/si on` / `/si off`
 - `/si <word>`: set the keyword and turn on
 - `/si status`: show state and keyword
+- `/si raid`: turn converting to a raid on/off
 - `/si groups`: raid groups window
 - `/si test`: raid groups window with an example raid
 - `/si button`: show/hide the minimap button
 - `/si help`
 
-`/simpleinvite` works too. The words `on`, `off`, `toggle`, `status`, `groups`, `test`, `help` and `button` can't be keywords.
+`/simpleinvite` works too. The words `on`, `off`, `toggle`, `status`, `raid`, `groups`, `test`, `help` and `button` can't be keywords.
 
 ## Thanks
 
