@@ -16,12 +16,8 @@ local frame, scroll, content, tabs, colHead, emptyText
 local cells, textRows = {}, {}
 local importFrame
 
-local function smallButton(parent, text, w, h)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w or 80, h or 22)
-  b:SetText(text)
-  return b
-end
+local Glass = ns.Glass
+local function smallButton(parent, text, w, h) return Glass.SmallButton(parent, text, w, h) end
 
 local function itemTooltip(self)
   if not self.itemID then return end
@@ -67,6 +63,9 @@ local function makeCell(i)
   c.line:SetPoint("TOPLEFT")
   c.line:SetPoint("TOPRIGHT")
   c.line:SetHeight(1)
+  c.band = row:CreateTexture(nil, "BACKGROUND", nil, -1)   -- zebra stripe per slot
+  c.band:SetAllPoints()
+  c.band:SetColorTexture(1, 1, 1, 0.025)
   c.side = {}
   for li = 1, Lists.COUNT do
     local b = CreateFrame("Button", nil, row)
@@ -85,7 +84,7 @@ local function makeCell(i)
     b.sub:SetPoint("RIGHT", b, "RIGHT", -2, 0)
     b.sub:SetJustifyH("LEFT")
     b.sub:SetWordWrap(false)
-    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    if Glass.On() then Glass.RowHighlight(b) else b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD") end
     b:SetScript("OnEnter", itemTooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", itemClick)
@@ -230,6 +229,7 @@ local function makeTextRow(i)
   r.text:SetPoint("RIGHT")
   r.text:SetJustifyH("LEFT")
   r.text:SetWordWrap(false)
+  if Glass.On() then Glass.RowHighlight(r) end
   r:SetScript("OnEnter", itemTooltip)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self, button)
@@ -351,7 +351,7 @@ function UI.Refresh()
   if not (frame and frame:IsShown()) then return end
   local tab = BisTrackerDB.tab
   for k, t in pairs(tabs) do
-    if k == tab then t:LockHighlight() else t:UnlockHighlight() end
+    Glass.Select(t, k == tab)
   end
   if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
@@ -385,7 +385,7 @@ end
 ---------------------------------------------------------------------------
 
 local function buildImport()
-  local f = CreateFrame("Frame", "BisTrackerImportFrame", UIParent, "BasicFrameTemplateWithInset")
+  local f = Glass.Window("BisTrackerImportFrame", UIParent, "")
   f:SetSize(460, 440)
   f:SetPoint("CENTER")
   f:SetFrameStrata("DIALOG")
@@ -394,8 +394,6 @@ local function buildImport()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.title:SetPoint("TOP", 0, -5)
 
   local nameLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   nameLabel:SetPoint("TOPLEFT", 14, -34)
@@ -482,7 +480,7 @@ end
 
 function UI.Build()
   if frame then return end
-  frame = CreateFrame("Frame", "BisTrackerFrame", UIParent, "BasicFrameTemplateWithInset")
+  frame = Glass.Window("BisTrackerFrame", UIParent, "BiS Tracker")
   frame:SetSize(W, H)
   local pos = BisTrackerDB.windowPos
   if pos then frame:SetPoint(pos[1], UIParent, pos[1], pos[2], pos[3]) else frame:SetPoint("CENTER") end
@@ -497,9 +495,10 @@ function UI.Build()
     BisTrackerDB.windowPos = { point, x, y }
   end)
   tinsert(UISpecialFrames, "BisTrackerFrame")   -- Escape closes it
-  local t = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  t:SetPoint("TOP", 0, -5)
-  t:SetText("BiS Tracker")
+  frame.version = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  frame.version:SetPoint("LEFT", frame.title, "RIGHT", 6, 0)
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  frame.version:SetText(meta and ("v" .. (meta(ADDON, "Version") or "")) or "")
 
   -- Tabs on the left, window actions on the right.
   tabs = {}

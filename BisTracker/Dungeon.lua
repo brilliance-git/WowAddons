@@ -138,6 +138,7 @@ local function makeRow(i)
   r.text:SetPoint("RIGHT")
   r.text:SetJustifyH("LEFT")
   r.text:SetWordWrap(false)
+  if ns.Glass.On() then ns.Glass.RowHighlight(r) end
   r:SetScript("OnEnter", function(self)
     if not self.itemID then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -201,10 +202,13 @@ end
 
 function Dungeon.Build()
   if frame then return end
-  frame = CreateFrame("Frame", "BisTrackerDungeonFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local glass = ns.Glass.On()
+  frame = CreateFrame("Frame", "BisTrackerDungeonFrame", UIParent, (not glass and BackdropTemplateMixin) and "BackdropTemplate" or nil)
   frame:SetSize(WIDTH, 80)
   frame:SetFrameStrata("MEDIUM")
-  if frame.SetBackdrop then
+  if glass then
+    ns.Glass.Panel(frame, 22)
+  elseif frame.SetBackdrop then
     frame:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
       edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14,
       insets = { left = 3, right = 3, top = 3, bottom = 3 } })
@@ -225,13 +229,17 @@ function Dungeon.Build()
     BisTrackerDB.panelPos = { point, x, y }
   end)
   title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  title:SetPoint("TOPLEFT", 10, -8)
+  title:SetPoint("TOPLEFT", 10, glass and -5 or -8)
   title:SetPoint("RIGHT", -24, 0)
   title:SetJustifyH("LEFT")
-  local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-  close:SetSize(22, 22)
-  close:SetPoint("TOPRIGHT", 0, 0)
-  close:SetScript("OnClick", function() frame:Hide() end)
+  if glass then
+    ns.Glass.CloseButton(frame):SetSize(18, 18)
+  else
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", function() frame:Hide() end)
+  end
   footer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   footer:SetPoint("BOTTOMLEFT", 10, 8)
   frame:SetScript("OnShow", Dungeon.Refresh)

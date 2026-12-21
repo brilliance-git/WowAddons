@@ -11,6 +11,8 @@ local DEFAULTS = {
   alerts = true,        -- chat line + on-screen text when a list item drops
   filter = true,        -- hide items you've outgrown (own something ranked higher)
   showHidden = false,   -- BiS / Compare tabs: show outgrown items anyway (dimmed)
+  classicLook = false,  -- Blizzard frame art instead of the glass look (needs /reload)
+  glassAlpha = 80,      -- glass opacity, percent
   dungeonMode = "all",  -- Dungeons tab and /bis where: "dungeons", "raids" or "all"
   raids = {},           -- [normalised name] = true for instances the game called a raid
   raidOverride = {},    -- [normalised name] = true/false, from /bis raid
@@ -742,6 +744,7 @@ local HELP = {
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
+  "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
@@ -797,6 +800,15 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.raidOverride[n] = not Sources.IsRaid(name)
     print(name .. " now counts as " .. (BisTrackerDB.raidOverride[n] and "a raid" or "a dungeon") .. ".")
     Core.Refresh()
+  elseif cmd == "classic" or cmd == "glass" then
+    BisTrackerDB.classicLook = (cmd == "classic")
+    print((BisTrackerDB.classicLook and "Blizzard frame look" or "glass look") .. " after |cffffd100/reload|r.")
+  elseif cmd == "opacity" then
+    local n = tonumber(rest)
+    if not n then print("usage: /bis opacity 20-100 (now " .. BisTrackerDB.glassAlpha .. ")"); return end
+    BisTrackerDB.glassAlpha = math.max(20, math.min(100, math.floor(n)))
+    ns.Glass.ApplyAlpha(_G.BisTrackerFrame); ns.Glass.ApplyAlpha(_G.BisTrackerDungeonFrame); ns.Glass.ApplyAlpha(_G.BisTrackerImportFrame)
+    print("glass opacity " .. BisTrackerDB.glassAlpha .. "%.")
   elseif cmd == "hidden" or cmd == "showall" then
     local on = ns.UI.ToggleHidden()
     print(on and "showing items ranked below gear you have (dimmed). |cffffd100/bis hidden|r hides them again."
