@@ -1,5 +1,9 @@
 # Character To-Do changelog
 
+## 1.4.0
+- Glass look to match BiS Tracker and LFG Rivals: see-through dark window with a soft sheen and thin bright edges, flat buttons and checkboxes, an ice-blue accent, and a slim scroll bar that only shows when the list is long. The error log window matches.
+- `/todo opacity 20-100` sets how solid the glass is (default 80, saved per character).
+
 ## 1.3.0
 - Ticking a task off moves it to a separate **Done** list, newest first with the time you finished it. The **Show done** / **Show to-do** button switches lists, and `/todo done` opens the Done list. Tasks already ticked off are moved over automatically.
 - Un-ticking a task on the Done list puts it back at its old spot.
