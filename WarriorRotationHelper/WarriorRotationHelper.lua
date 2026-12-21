@@ -14,13 +14,11 @@
 --   Berserker Rage (when you can't Execute)
 --
 -- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
---   Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giant /
---   Dragonkin) > Mortal Strike > Overpower > Rend > Slam > Spearing Strike
---   (filler, not while Sweeping Strikes has charges) > Sunder to 5 (if on) >
+--   Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike
+--   (<85 rage) > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) >
 --   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings >
 --   Thunder Clap / Demoralizing Shout (off by default)
---   Execute (<20%): Battle Shout > Sweeping Strikes (cleave mode) > Spearing
---   Strike (Giant / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings
+--   Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
 --   Out of combat with a target: Reckless Swings (pre-pull, with /wrh ooc).
 --
 -- Death Wish and potions are left to you. The helper only reacts to an active
@@ -721,9 +719,9 @@ local function CleaveQueued()
     return id ~= nil and Safe(IsCurrentSpell, id) == true
 end
 
--- Spearing Strike deals double damage to Giants and Dragonkin. Uses the cached
--- type for this mob; an unknown type (never readable) counts as a normal mob,
--- so it never defaults to the high priority.
+-- Spearing Strike deals double damage to Giants and Dragonkin, so there it is
+-- worth a Sweeping Strikes charge. Uses the cached type for this mob; an
+-- unknown type (never readable) counts as a normal mob.
 local SPEAR_BONUS = { Dragonkin = true, Giant = true }
 
 local function SpearBonusTarget()
@@ -732,12 +730,10 @@ local function SpearBonusTarget()
 end
 
 -- Arms (Battle Stance, no swapping):
---   Battle Shout > Sweeping Strikes (cleave) > Spearing Strike (Giant/Dragonkin)
---   > Mortal Strike > Overpower > Rend > Slam > Spearing Strike (filler, not
---   while Sweeping Strikes has charges) > Sunder to 5 (if on) > Cleave (cleave,
+--   Battle Shout > Sweeping Strikes (cleave) > Rend > Spearing Strike (<85 rage)
+--   > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) > Cleave (cleave,
 --   75+) / Heroic Strike (80+) > Reckless Swings > Thunder Clap / Demo Shout (if on)
--- Execute (<20%): Battle Shout > Sweeping Strikes (cleave) > Spearing Strike
---   (Giant/Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings
+-- Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
 local function ArmsNextAction()
     local pct     = TargetHealthPct()
     local execute = IsExecutePhase()
@@ -765,16 +761,21 @@ local function ArmsNextAction()
         return S.SweepingStrikes, "cleave"
     end
 
-    -- Spearing Strike high on Giants / Dragonkin (double damage), Sweeping
-    -- Strikes charges or not (a cleaved 150% hit is a good use of one); below
-    -- 85 rage (with rage hidden, assumed below). Reading the type every update
-    -- also keeps this mob's cached type fresh.
+    -- Rend first, in execute phase too: Bloodthrill only gives Overpower procs
+    -- while your Rend is on the target.
+    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
+
+    -- Spearing Strike on cooldown while there is room for the 15 rage it
+    -- generates (with rage hidden, assumed so). It doesn't spend a Sweeping
+    -- Strikes charge, except on Giants / Dragonkin (double damage). Reading the
+    -- type every update also keeps this mob's cached type fresh.
     local spearBonus = SpearBonusTarget()
-    local spearOK = RageAtLeast(85) ~= true and Ready(S.SpearingStrike)
-    if spearOK and spearBonus then return S.SpearingStrike, "double damage" end
+    if (spearBonus or SweepingCharges() == 0) and RageAtLeast(85) ~= true and Ready(S.SpearingStrike) then
+        return S.SpearingStrike, spearBonus and "double damage" or "rage"
+    end
 
     if Ready(S.MortalStrike) then return S.MortalStrike end
-    if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "dodge" end
+    if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "proc" end
 
     if execute then
         if Ready(S.Execute) then return S.Execute end
@@ -782,11 +783,7 @@ local function ArmsNextAction()
         return nil
     end
 
-    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
     if Ready(S.Slam) then return S.Slam end
-
-    -- Spearing Strike as filler, but don't spend a Sweeping Strikes charge on it
-    if spearOK and SweepingCharges() == 0 then return S.SpearingStrike, "filler" end
 
     -- Sunder Armor to 5 (off by default, /wrh sunder)
     if db.sunder and Known(S.Sunder) then

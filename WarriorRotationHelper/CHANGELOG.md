@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.9
+- Arms order changed: Rend now comes first whenever it's missing, including in execute phase, because Bloodthrill only gives Overpower procs while your Rend is on the target.
+- Arms: Spearing Strike is used on cooldown under 85 rage, ahead of Mortal Strike, since it generates 15 rage. It still doesn't spend a Sweeping Strikes charge, except on Giants / Dragonkin.
+
 ## 1.8.1
 - Fixed: Rend kept being suggested while it was still up. In some fights (instances) the game hides the target's GUID, and since 1.8 casts were only recorded by GUID, so none were. Casts are now also recorded by the mob's nameplate and by "same target since you last switched". The same fix covers Sunder Armor, Thunder Clap, Demoralizing Shout and the remembered creature type.
 - Rend is suggested once it has run out (21s), not 2s early, which wasted its last tick.
