@@ -1,5 +1,10 @@
 # Warrior Rotation Helper changelog
 
+## 1.8.1
+- Fixed: Rend kept being suggested while it was still up. In some fights (instances) the game hides the target's GUID, and since 1.8 casts were only recorded by GUID, so none were. Casts are now also recorded by the mob's nameplate and by "same target since you last switched". The same fix covers Sunder Armor, Thunder Clap, Demoralizing Shout and the remembered creature type.
+- Rend is suggested once it has run out (21s), not 2s early, which wasted its last tick.
+- `/wrh probe` logs `targetGUID` (readable or SECRET) and `targetPlate`.
+
 ## 1.8
 - Arms priority reworked: Battle Shout > Sweeping Strikes (cleave mode) > Spearing Strike (Giants / Dragonkin, double damage) > Mortal Strike > Overpower > Rend > Slam > Spearing Strike (filler, not while Sweeping Strikes has charges) > Sunder to 5 (if on) > Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings > Thunder Clap / Demo Shout (if on).
 - Arms execute phase (<20%) has its own list: Battle Shout > Sweeping Strikes > Spearing Strike (Giants / Dragonkin) > Mortal Strike > Overpower > Execute > Reckless Swings. No Rend, Slam or filler Spearing Strike.
