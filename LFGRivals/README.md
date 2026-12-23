@@ -2,7 +2,7 @@
 
 A WoW Forever addon that turns Looking-For-Group into a recruiting list: **healers first, then DPS sorted by how little they'd compete with you for loot.** Inspired by LFG Forever's role/class filters.
 
-Version 0.7.0 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
+Version 0.8.1 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
 
 ## Install
 
@@ -105,7 +105,7 @@ Loot comes from up to three places:
 
 ## Troubleshooting
 
-- `/rivals log` opens a copyable log (Ctrl+A, Ctrl+C) of every search attempt, blocked action, Group Finder event and scan. `/rivals verbose` echoes it to chat as it happens.
+- `/rivals log` opens the copyable log window shared by all these addons (Ctrl+A, Ctrl+C) of every search attempt, blocked action, Group Finder event and scan. `/rivals verbose` echoes it to chat as it happens.
 - The log also records every `C_LFGList.Search` call, including Blizzard's own, so running one search in Blizzard's LFG window shows the arguments this client uses.
 - The log is saved in `WTF/Account/<account>/SavedVariables/LFGRivals.lua` (`log` = this session, `logPrev` = last session).
 - If the game blocks one of the addon's searches ("Interface action failed because of an AddOn"), it's logged and the next key press or Refresh click tries again. Searching in Blizzard's LFG window also fills this window.

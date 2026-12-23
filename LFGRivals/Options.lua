@@ -2,6 +2,7 @@
 --   Alerts, level filter, score cut-offs, whisper messages, contacted list, loot data.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Options = {}
 ns.Options = Options
 

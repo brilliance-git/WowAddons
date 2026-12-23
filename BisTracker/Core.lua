@@ -1,6 +1,8 @@
 -- BiS Tracker: settings, events, slash commands, loot alerts.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = ns.Log.Timer
 local Lists, Sources = ns.Lists, ns.Sources
 local Core = {}
 ns.Core = Core
@@ -679,11 +681,10 @@ local function initDB()
   Lists.data = db.lists
   Lists.filterEnabled = db.filter ~= false
   Lists.Invalidate()
-  ns.Log.Attach(db)
+  ns.Log.ownsBlocked = true          -- onEvent below records blocked actions itself
+  ns.Log.snapshot = Core.Snapshot
+  ns.Log.Attach(db, "/bis")
   if db.swappedLists then ns.Log.Add("init", "swapped lists: Prot is now list 1, Fury list 2"); db.swappedLists = nil end
-  local version, build, _, iface = GetBuildInfo()
-  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  ns.Log.Add("init", "client", version, "build", build, "interface", iface, "| addon", meta and meta(ADDON, "Version"))
 end
 
 -- One block of "what state is everything in" lines in the log.
@@ -698,7 +699,7 @@ function Core.Snapshot()
   local inst = Sources.CurrentInstance()
   L("snapshot", "instance:", inst or "(none)", "| journal match:", inst and Sources.FindDungeon(inst) or "-",
     "| in combat:", InCombatLockdown and InCombatLockdown() or false)
-  L("snapshot", "alerts", db.alerts, "panel", db.panel, "verbose", db.verbose)
+  L("snapshot", "alerts", db.alerts, "panel", db.panel, "log chat", db.logChat, "verbose", db.logVerbose)
   local marks = {}
   for name, m in pairs(ns.Log.marks) do marks[#marks + 1] = name .. " x" .. m.n end
   table.sort(marks)
@@ -795,7 +796,7 @@ local function onEvent(_, event, ...)
         .. " | our hooks in the last 2s: " .. ns.Log.RecentMarks(2)
       table.insert(db.blocked, 1, entry)
       for i = #db.blocked, 11, -1 do db.blocked[i] = nil end
-      ns.Log.Add("blocked", entry)
+      ns.Log.Error("blocked", entry)
       print("|cffff4040the game blocked an action:|r " .. tostring(func)
         .. ". Type |cffffd100/bis log|r and copy the log to report it.")
     else
@@ -876,7 +877,7 @@ local HELP = {
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
   "/bis filter - hide/show items you've outgrown (you own something ranked higher for that slot)",
-  "/bis log - troubleshooting log (copyable); /bis verbose echoes it to chat; /bis snapshot adds a state dump",
+  "/bis log - troubleshooting log (copyable; also log clear / verbose / chat); /bis snapshot adds a state dump",
   "/bis blocked - the last blocked actions the game blamed on this addon",
   "/bis reset confirm - replace both lists with the built-in guide lists for your class",
 }
@@ -991,10 +992,9 @@ SlashCmdList.BISTRACKER = function(msg)
     end
     ns.UI.Import(li)
   elseif cmd == "log" then
-    ns.Log.Show()
+    ns.Log.Command(rest)
   elseif cmd == "verbose" then
-    BisTrackerDB.verbose = not BisTrackerDB.verbose
-    print("log lines in chat " .. (BisTrackerDB.verbose and "on" or "off"))
+    print("log lines in chat " .. (ns.Log.ToggleChat() and "on" or "off"))
   elseif cmd == "snapshot" then
     Core.Snapshot()
     print("snapshot added to the log (/bis log).")

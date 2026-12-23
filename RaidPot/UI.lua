@@ -1,4 +1,5 @@
 local _, RP = ...
+local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
 
 ---------------------------------------------------------------------------
 -- Widget helpers (shared with MailUI.lua)
@@ -110,7 +111,7 @@ local nextBtn = W.Button(f, ">", 24)
 nextBtn:SetPoint("LEFT", prevBtn, "RIGHT", 2, 0)
 local ledgerName = W.Label(f, "", "GameFontNormalLarge")
 ledgerName:SetPoint("LEFT", nextBtn, "RIGHT", 8, 0)
-ledgerName:SetWidth(300)
+ledgerName:SetWidth(250)
 ledgerName:SetWordWrap(false)
 prevBtn:SetScript("OnClick", function() RP.CycleLedger(-1) end)
 nextBtn:SetScript("OnClick", function() RP.CycleLedger(1) end)
@@ -121,6 +122,75 @@ local archiveBtn = W.Button(f, "Archive", 80)
 archiveBtn:SetPoint("RIGHT", deleteBtn, "LEFT", -4, 0)
 local newBtn = W.Button(f, "New week", 90)
 newBtn:SetPoint("RIGHT", archiveBtn, "LEFT", -4, 0)
+local editBtn = W.Button(f, "Edit", 54)
+editBtn:SetPoint("RIGHT", newBtn, "LEFT", -4, 0)
+
+-- Edit dialog: group name + raid date
+local edit = CreateFrame("Frame", "RaidPotEditDialog", UIParent, "BasicFrameTemplateWithInset")
+edit:SetSize(320, 160)
+edit:SetPoint("CENTER", 0, 80)
+edit:SetFrameStrata("DIALOG")
+edit:EnableMouse(true)
+edit:Hide()
+tinsert(UISpecialFrames, "RaidPotEditDialog")
+do
+  local t = edit.TitleText or W.Label(edit, "", "GameFontNormal")
+  if not edit.TitleText then t:SetPoint("TOP", 0, -5) end
+  t:SetText("Edit ledger")
+end
+local gLabel = W.Label(edit, "Group name", "GameFontNormalSmall")
+gLabel:SetPoint("TOPLEFT", 18, -36)
+local groupBox = W.EditBox(edit, 280)
+groupBox:SetPoint("TOPLEFT", 22, -50)
+local dLabel = W.Label(edit, "Raid date", "GameFontNormalSmall")
+dLabel:SetPoint("TOPLEFT", 18, -78)
+local dateBox = W.EditBox(edit, 110)
+dateBox:SetPoint("TOPLEFT", 22, -92)
+local dHint = W.Label(edit, "e.g. 12/18, 2026-12-18, Dec 18", "GameFontDisableSmall")
+dHint:SetPoint("LEFT", dateBox, "RIGHT", 10, 0)
+local preview = W.Label(edit, "", "GameFontHighlightSmall")
+preview:SetPoint("TOPLEFT", 18, -118)
+preview:SetWidth(200)
+local saveBtn = W.Button(edit, "Save", 80)
+saveBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+
+local function EditPreview()
+  local ts = RP.ParseDate(dateBox:GetText())
+  local g = strtrim(groupBox:GetText())
+  if not ts then
+    preview:SetText("|cffff5555Can't read that date.|r")
+  elseif g == "" then
+    preview:SetText("|cffff5555Enter a group name.|r")
+  else
+    preview:SetText("|cff888888Becomes:|r " .. g .. " - " .. date("%b %d", ts))
+  end
+  saveBtn:SetEnabled(ts ~= nil and g ~= "")
+end
+groupBox:SetScript("OnTextChanged", EditPreview)
+dateBox:SetScript("OnTextChanged", EditPreview)
+
+local function EditSave()
+  local ts = RP.ParseDate(dateBox:GetText())
+  if not ts then return RP.Error("Can't read that date. Try 12/18 or 2026-12-18.") end
+  if RP.EditLedger(edit.ledger, groupBox:GetText(), ts) then edit:Hide() end
+end
+saveBtn:SetScript("OnClick", EditSave)
+groupBox:SetScript("OnEnterPressed", EditSave)
+dateBox:SetScript("OnEnterPressed", EditSave)
+groupBox:SetScript("OnTabPressed", function() dateBox:SetFocus() dateBox:HighlightText() end)
+dateBox:SetScript("OnTabPressed", function() groupBox:SetFocus() groupBox:HighlightText() end)
+
+editBtn:SetScript("OnClick", function()
+  local L = RP.Current()
+  if not L then return end
+  edit.ledger = L
+  groupBox:SetText(L.group or L.name)
+  dateBox:SetText(date("%Y-%m-%d", RP.RaidDate(L)))
+  edit:Show()
+  groupBox:SetFocus()
+  groupBox:HighlightText()
+  EditPreview()
+end)
 
 StaticPopupDialogs["RAIDPOT_NEW"] = {
   text = "Group name for this week's ledger\n(the date is added for you):",
@@ -245,7 +315,7 @@ do
     qtyBox:HighlightText()
   end
   local function DoAdd()
-    local link = pendingLink or linkBox:GetText():match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
+    local link = pendingLink or RP.FindItemLink(linkBox:GetText())
     if not link then return RP.Error("Shift-click or drag an item into the box first.") end
     RP.AddItem(RP.Current(), link, tonumber(qtyBox:GetText()) or 1)
     pendingLink = nil
@@ -264,14 +334,14 @@ do
     if not (c:IsVisible() and type(text) == "string" and text:find("|Hitem:", 1, true)) then return end
     local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
     if chat and chat:HasFocus() and not linkBox:HasFocus() then return end
-    local link = text:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
+    local link = RP.FindItemLink(text)
     if link then SetLink(link) end
   end
-  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", TakeLink) end
+  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", RP.Log.Guard("insertLink", TakeLink)) end
   if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
+    hooksecurefunc("HandleModifiedItemClick", RP.Log.Guard("itemClick", function(link)
       if IsModifiedClick and IsModifiedClick("CHATLINK") then TakeLink(link) end
-    end)
+    end))
   end
 
   -- Drag and drop from bags
@@ -420,7 +490,7 @@ do
     if L then
       for i, s in ipairs(L.sales) do
         rows[#rows + 1] = { ts = s.ts, kind = "sale", i = i,
-          what = "Sold " .. (s.link or s.item) .. (s.count and (" x" .. s.count) or "") .. (s.char and ("  |cff888888(" .. s.char .. ")|r") or ""),
+          what = (s.source == "vendor" and "Vendored " or "Sold on AH ") .. (s.link or s.item) .. (s.count and (" x" .. s.count) or "") .. (s.char and ("  |cff888888(" .. s.char .. ")|r") or ""),
           amount = "|cff33ff33+" .. RP.Money(s.net) .. "|r" }
       end
       for i, a in ipairs(L.adjust) do
@@ -444,7 +514,7 @@ do
         if e.kind == "sale" then RP.Sales.RemoveSale(L, e.i)
         elseif e.kind == "adjust" then table.remove(L.adjust, e.i) RP.Refresh() end
       end)
-    end, L and "Sales appear here when you take the gold from 'Auction successful' mails." or "")
+    end, L and "Sales appear here when you take gold from 'Auction successful' mails or sell a ledger item to a vendor." or "")
   end
 end
 
@@ -461,8 +531,10 @@ function RP.ExportText(L)
       (it.net or 0) > 0 and (" - " .. RP.MoneyPlain(it.net)) or "")
   end
   out[#out + 1] = ""
-  out[#out + 1] = ("AH sales: %s   Income: %s   Expenses: %s"):format(
-    RP.MoneyPlain(t.sales), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses))
+  local vendor = 0
+  for _, s in ipairs(L.sales) do if s.source == "vendor" then vendor = vendor + (s.net or 0) end end
+  out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s"):format(
+    RP.MoneyPlain(t.sales - vendor), RP.MoneyPlain(vendor), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses))
   out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(RP.MoneyPlain(t.pot), t.members, RP.MoneyPlain(t.each))
   out[#out + 1] = ""
   out[#out + 1] = "Payouts:"
@@ -520,6 +592,7 @@ local function Update()
   archiveBtn:SetText(L and L.archived and "Unarchive" or "Archive")
   archiveBtn:SetEnabled(L ~= nil)
   deleteBtn:SetEnabled(L ~= nil)
+  editBtn:SetEnabled(L ~= nil)
   local c = tabs[activeTab]
   if c and c.Update then c.Update(L, t) end
 end

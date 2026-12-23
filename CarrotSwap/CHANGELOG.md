@@ -1,5 +1,10 @@
 # CarrotSwap changelog
 
+## 1.3.0
+- Shared log: `/carrot log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- Logs each swap, and why a swap waited or didn't happen.
+- `/carrot log clear | verbose | chat`.
+
 ## 1.2.2
 - Fixed the "attempt to call a nil value" error that repeated every half second while mounted, and the carrot never going on. The Forever client has `GetItemCount` (and possibly `EquipItemByName`) only under `C_Item`, so the addon now uses those, falling back to the old globals.
 

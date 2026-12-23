@@ -12,6 +12,25 @@ Sources.entries = {}
 
 local CHAT_TTL = 15 * 60
 
+-- Forever hides some values from addons ("secret"): testing or comparing one
+-- throws. issecretvalue is the only safe thing to ask about it.
+local function isSecret(v)
+  return issecretvalue ~= nil and issecretvalue(v) == true
+end
+
+-- The value if it can be used, nil if it's secret. Tables come back as a copy
+-- without their secret fields, so the caller can test any field it reads.
+local function plain(v)
+  if isSecret(v) then return nil end
+  if type(v) ~= "table" then return v end
+  local out = {}
+  for k, x in pairs(v) do
+    if not isSecret(k) then out[k] = plain(x) end
+  end
+  return out
+end
+Sources.Plain = plain
+
 local function shortName(name)
   if not name then return nil end
   if Ambiguate then return Ambiguate(name, "short") end
@@ -69,6 +88,7 @@ local function memberInfo(resultID, idx)
   -- Newer clients: table-returning GetSearchResultPlayerInfo.
   if C_LFGList.GetSearchResultPlayerInfo then
     local ok, info = pcall(C_LFGList.GetSearchResultPlayerInfo, resultID, idx)
+    info = plain(info)
     if ok and type(info) == "table" then
       return {
         role = info.assignedRole or info.role,
@@ -84,6 +104,7 @@ local function memberInfo(resultID, idx)
   if C_LFGList.GetSearchResultMemberInfo then
     local ok, a, b, c, d, e = pcall(C_LFGList.GetSearchResultMemberInfo, resultID, idx)
     if ok then
+      a, b, d, e = plain(a), plain(b), plain(d), plain(e)
       if type(a) == "table" then
         return { role = a.assignedRole or a.role, class = a.classFilename or a.class,
                  specName = a.specName or a.specLocalized, level = a.level, isLeader = a.isLeader, name = a.name }
@@ -97,6 +118,7 @@ end
 local function leaderExtra(resultID)
   if not C_LFGList.GetSearchResultLeaderInfo then return nil end
   local ok, info = pcall(C_LFGList.GetSearchResultLeaderInfo, resultID)
+  info = plain(info)
   if ok and type(info) == "table" then return info end
   return nil
 end
@@ -136,6 +158,7 @@ local function groupMembers(resultID, size)
   end
   if #members == 0 and C_LFGList.GetSearchResultMemberCounts then
     local ok, c = pcall(C_LFGList.GetSearchResultMemberCounts, resultID)
+    c = plain(c)
     if ok and type(c) == "table" then
       for role, key in pairs({ TANK = "TANK", HEALER = "HEALER", DAMAGER = "DAMAGER" }) do
         for _ = 1, (tonumber(c[key]) or 0) do members[#members + 1] = { role = role } end
@@ -170,16 +193,19 @@ function Sources.ScanGroupFinder()
   wipe(Sources.groups)
 
   local ok, _, results = pcall(C_LFGList.GetSearchResults)
-  if not ok or type(results) ~= "table" then return 0 end
+  if not ok or isSecret(results) or type(results) ~= "table" then return 0 end
 
   local added = 0
   local drop = { noInfo = 0, delisted = 0, noName = 0 }
+  local hidden = 0   -- listings whose isDelisted is secret; kept, since we can't tell
   local firstDrop
   for _, resultID in ipairs(results) do
-    local okInfo, info = pcall(C_LFGList.GetSearchResultInfo, resultID)
+    local okInfo, rawInfo = pcall(C_LFGList.GetSearchResultInfo, resultID)
+    local info = plain(rawInfo)
+    if okInfo and type(info) == "table" and isSecret(rawInfo.isDelisted) then hidden = hidden + 1 end
     if not okInfo or type(info) ~= "table" then
       drop.noInfo = drop.noInfo + 1
-      firstDrop = firstDrop or ("noInfo id=" .. tostring(resultID) .. " " .. tostring(info))
+      firstDrop = firstDrop or ("noInfo id=" .. tostring(resultID) .. " " .. ns.Log.Fmt(rawInfo))
     elseif info.isDelisted then
       drop.delisted = drop.delisted + 1
     end
@@ -199,7 +225,7 @@ function Sources.ScanGroupFinder()
         or rolesFromTable(m.lfgRoles) or normRole(m.role or extra.assignedRole or extra.role)
       if not role and size <= 1 and C_LFGList.GetSearchResultMemberCounts then
         local okC, counts = pcall(C_LFGList.GetSearchResultMemberCounts, resultID)
-        if okC then role = rolesFromTable(counts) end
+        if okC then role = rolesFromTable(plain(counts)) end
       end
       role = role or roleFromText(comment:lower())
       if class and #ns.Data.SpecsForRole(class, role) == 0 then role = "DAMAGER" end
@@ -219,7 +245,7 @@ function Sources.ScanGroupFinder()
       if not entry and size <= 1 then
         drop.noName = drop.noName + 1
         if not firstDrop then
-          firstDrop = "noName id=" .. tostring(resultID) .. " info=" .. ns.Log.Fmt(info)
+          firstDrop = "noName id=" .. tostring(resultID) .. " info=" .. ns.Log.Fmt(rawInfo)
             .. " member1=" .. ns.Log.Fmt(m) .. " leader=" .. ns.Log.Fmt(extra)
         end
       elseif entry and size <= 1 and not recruiting then
@@ -232,6 +258,7 @@ function Sources.ScanGroupFinder()
         local remaining
         if C_LFGList.GetSearchResultMemberCounts then
           local okC, c = pcall(C_LFGList.GetSearchResultMemberCounts, resultID)
+          c = plain(c)
           if okC and type(c) == "table" then
             remaining = { TANK = tonumber(c.TANK_REMAINING) or 0, HEALER = tonumber(c.HEALER_REMAINING) or 0,
                           DAMAGER = tonumber(c.DAMAGER_REMAINING) or 0 }
@@ -259,7 +286,8 @@ function Sources.ScanGroupFinder()
   for _ in pairs(Sources.groups) do nGroups = nGroups + 1 end
   -- Only log when the summary changes (updates arrive one listing at a time).
   local summary = ns.Log.Fmt(#results, "results from client,", added - nGroups, "solo players,", nGroups,
-    "groups; dropped: noInfo", drop.noInfo, "delisted", drop.delisted, "noName (name not loaded yet)", drop.noName)
+    "groups; dropped: noInfo", drop.noInfo, "delisted", drop.delisted, "noName (name not loaded yet)", drop.noName,
+    "secret isDelisted", hidden)
   if summary ~= Sources.lastSummary then
     Sources.lastSummary = summary
     ns.Log.Add("scan", summary)

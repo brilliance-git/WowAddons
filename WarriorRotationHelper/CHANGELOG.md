@@ -1,5 +1,10 @@
 # Warrior Rotation Helper changelog
 
+## 1.10
+- Shared log: `/wrh log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- `/wrh log verbose` still records every decision change. The log now starts fresh each session, with the last one kept.
+- `/wrh log clear | verbose | chat`.
+
 ## 1.9
 - Arms order changed: Rend now comes first whenever it's missing, including in execute phase, because Bloodthrill only gives Overpower procs while your Rend is on the target.
 - Arms: Spearing Strike is used on cooldown under 85 rage, ahead of Mortal Strike, since it generates 15 rage. It still doesn't spend a Sweeping Strikes charge, except on Giants / Dragonkin.

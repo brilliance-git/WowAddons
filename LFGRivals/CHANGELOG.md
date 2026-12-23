@@ -1,5 +1,14 @@
 # LFG Rivals changelog
 
+## 0.8.1
+- Fix: a Group Finder scan stopped with an error when the game hid a listing's `isDelisted` value from addons. Hidden ("secret") listing, leader and member fields now count as unknown. A listing whose delisted state is hidden stays in the list, and the scan log counts them.
+- Fix: drops were not learned from item links coloured by name (`|cnIQ4:`), as this client writes them, neither from loot chat nor the loot window. Both link forms work now.
+
+## 0.8.0
+- Shared log: `/rivals log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- Errors in events, buttons and timers are now caught and logged. `/rivals verbose` still prints log lines in chat (same as `/rivals log chat`).
+- `/rivals log clear | verbose | chat`.
+
 ## 0.7.0
 - Glass look: see-through dark window with a soft sheen, thin bright edges, flat translucent buttons and card-style rows. Opacity is in Options; "Classic Blizzard look" switches back (after /reload).
 - The open slot for your role gets a pulsing gold ring.

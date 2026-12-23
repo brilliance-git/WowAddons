@@ -1,6 +1,8 @@
 -- LFG Rivals: settings, ranking, events, slash commands.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = ns.Log.Timer
 local Data, Sources = ns.Data, ns.Sources
 local Core = {}
 ns.Core = Core
@@ -621,11 +623,9 @@ f:SetScript("OnEvent", function(_, event, ...)
     for k, v in pairs(DEFAULTS) do
       if LFGRivalsDB[k] == nil then LFGRivalsDB[k] = v end
     end
-    ns.Log.Attach(LFGRivalsDB)
-    local version, build, _, iface = GetBuildInfo()
-    ns.Log.Add("init", "client", version, "build", build, "interface", iface,
-      "addon", C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")
-        or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")))
+    ns.Log.ownsBlocked = true   -- handled below
+    ns.Log.snapshot = function() Sources.Debug(function(s) ns.Log.Add("debug", s) end) end
+    ns.Log.Attach(LFGRivalsDB, "/rivals")
   elseif event == "PLAYER_LOGIN" then
     Core.DetectMe()
     ns.Log.Add("init", "me:", LFGRivalsDB.class, LFGRivalsDB.spec, "poll:", LFGRivalsDB.pollInterval,
@@ -692,9 +692,10 @@ f:SetScript("OnEvent", function(_, event, ...)
     end
   elseif event == "CHAT_MSG_LOOT" then
     -- "X receives loot: [item]" / "You receive loot: [item]" - one or more links.
-    local text = ...
+    -- Links are coloured by name ("|cnIQ4:") or, on older clients, by hex.
+    local text = Sources.Plain((...))
     if type(text) == "string" then
-      for link in text:gmatch("|c%x+|Hitem:.-|h.-|h|r") do ns.Loot.Record(link) end
+      for link in text:gmatch("|c[^|]+|Hitem:[^|]*|h[^|]*|h|r") do ns.Loot.Record(link) end
     end
   elseif event == "LOOT_OPENED" then
     if GetNumLootItems and GetLootSlotLink then
@@ -751,11 +752,10 @@ SlashCmdList.LFGRIVALS = function(msg)
     db.blockedBuild, Sources.searchBlocked = nil, false
     print("will try direct searches again (expect the 'Interface action failed' popup if still blocked).")
     markDirty()
-  elseif msg == "log" then
-    ns.Log.Show()
+  elseif msg == "log" or msg:match("^log%s") then
+    ns.Log.Command(msg:sub(4))
   elseif msg == "verbose" then
-    db.verbose = not db.verbose
-    print("verbose logging to chat " .. (db.verbose and "on." or "off."))
+    print("log lines in chat " .. (ns.Log.ToggleChat() and "on." or "off."))
   elseif msg == "minimap" then
     print(ns.Minimap.Toggle() and "minimap button shown." or "minimap button hidden (/rivals minimap to bring it back).")
   elseif msg:match("^level%s+%d+$") then

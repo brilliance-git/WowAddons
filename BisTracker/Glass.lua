@@ -5,6 +5,7 @@
 -- to Blizzard's frame art (after /reload); /bis opacity sets the tint.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Glass = {}
 ns.Glass = Glass
 

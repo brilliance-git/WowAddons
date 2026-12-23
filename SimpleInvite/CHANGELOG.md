@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- Shared log: `/si log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- Logs keyword whispers, invites, who is waiting and raid conversion. `log` can no longer be used as a keyword through `/si log`.
+- `/si log clear | verbose | chat`.
+
 ## 1.1.0
 - **Converts to a raid** when a sixth player whispers the keyword (you must be the party leader). Anyone who does not fit yet waits and is invited once the group is a raid. `/si raid` turns this off.
 - **Raid groups window** (`/si groups`, or right-click the minimap button): sorts the raid by spec and by the buffs that still reach only your own group on Forever. Tremor Totem comes first for fear fights (Onyxia), then Mana Spring, Blood Pact, paladin auras and Vampiric Embrace.

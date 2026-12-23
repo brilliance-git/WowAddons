@@ -48,7 +48,7 @@
 -- /wrh ooc        toggle showing the icon out of combat
 -- /wrh minimap    show/hide the minimap button
 -- /wrh probe      log which game values are readable right now (use in combat)
--- /wrh log        open the log window (log verbose / log clear)
+-- /wrh log        open the log window (log verbose / log chat / log clear)
 -- /wrh debug      list which spells were found, print decisions to chat
 
 -- Tunables ---------------------------------------------------------------
@@ -99,43 +99,18 @@ local debug = false
 local specMode = "fury"   -- "fury" or "arms", set by the spec check
 
 -- Logging ----------------------------------------------------------------
--- Entries are kept in WarriorRotationHelperDB.log (saved on logout/reload) at
---   WTF\Account\<account>\SavedVariables\WarriorRotationHelper.lua
--- ERROR/WARN/INFO are always kept. DEBUG (every decision change) only while
--- "/wrh log verbose" is on. Repeated identical errors are counted, not re-added.
+-- Shared Log.lua: saved in WarriorRotationHelperDB (log, logPrev, logErrors).
+-- DEBUG (every decision change) is only kept while "/wrh log verbose" is on.
 
-local LOG_MAX = 500
-local pendingLog = {}       -- entries made before the saved table is loaded
-local errorCounts = {}      -- message -> times seen this session
-
-local function LogTable()
-    return db and db.log or pendingLog
-end
+local _, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = ns.Log.Timer
+local LOG_LEVELS = { ERROR = ns.Log.Error, WARN = ns.Log.Warn, INFO = ns.Log.Add, DEBUG = ns.Log.Debug }
 
 local function Log(level, fmt, ...)
-    if level == "DEBUG" and not (db and db.verboseLog) then return end
+    if level == "DEBUG" and not ns.Log.IsVerbose() then return end
     local ok, msg = pcall(string.format, fmt, ...)
-    if not ok then msg = tostring(fmt) end
-    local first = true
-    if level == "ERROR" or level == "WARN" then
-        local n = (errorCounts[msg] or 0) + 1
-        errorCounts[msg] = n
-        if n > 1 then
-            first = false
-            if n == 10 or n == 100 or n == 1000 then
-                msg = msg .. " (repeated " .. n .. "x)"
-            else
-                return
-            end
-        end
-    end
-    local t = LogTable()
-    t[#t + 1] = string.format("%s [%s] %s", date("%Y-%m-%d %H:%M:%S"), level, msg)
-    while #t > LOG_MAX do table.remove(t, 1) end
-    -- Tell the player about a new error once; everything else stays in the log.
-    if level == "ERROR" and first then
-        print("|cffc79c6eWRH|r |cffff5555error|r (logged, see /wrh log):", msg)
-    end
+    LOG_LEVELS[level]("rotation", ok and msg or fmt)
 end
 
 -- Helpers ----------------------------------------------------------------
@@ -1355,47 +1330,6 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
--- Log window ----------------------------------------------------------------------
--- A scrollable box with the whole log, already selected, so you can Ctrl+C it.
-
-local logWin
-local function ShowLogWindow()
-    if not logWin then
-        logWin = CreateFrame("Frame", "WarriorRotationHelperLog", UIParent, "BasicFrameTemplateWithInset")
-        logWin:SetSize(640, 420)
-        logWin:SetPoint("CENTER")
-        logWin:SetFrameStrata("DIALOG")
-        logWin:SetMovable(true)
-        logWin:EnableMouse(true)
-        logWin:RegisterForDrag("LeftButton")
-        logWin:SetScript("OnDragStart", logWin.StartMoving)
-        logWin:SetScript("OnDragStop", logWin.StopMovingOrSizing)
-        tinsert(UISpecialFrames, "WarriorRotationHelperLog")   -- Escape closes it
-
-        local title = logWin:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        title:SetPoint("TOP", 0, -5)
-        title:SetText("Warrior Rotation Helper log - Ctrl+C to copy")
-
-        local scroll = CreateFrame("ScrollFrame", nil, logWin, "UIPanelScrollFrameTemplate")
-        scroll:SetPoint("TOPLEFT", 12, -32)
-        scroll:SetPoint("BOTTOMRIGHT", -32, 12)
-
-        local box = CreateFrame("EditBox", nil, scroll)
-        box:SetMultiLine(true)
-        box:SetAutoFocus(false)
-        box:SetFontObject(ChatFontNormal)
-        box:SetWidth(580)
-        box:SetScript("OnEscapePressed", function() logWin:Hide() end)
-        scroll:SetScrollChild(box)
-        logWin.box = box
-    end
-    local lines = db.log
-    logWin.box:SetText(#lines > 0 and table.concat(lines, "\n") or "(log is empty)")
-    logWin:Show()
-    logWin.box:SetFocus()
-    logWin.box:HighlightText()
-end
-
 -- Minimap button ------------------------------------------------------------------
 -- Left-click: rotation icon on/off. Shift+left-click: move mode / lock.
 -- Right-click: open the log. Drag: move it around the minimap.
@@ -1449,7 +1383,7 @@ local function CreateMinimapButton()
 
     mmButton:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
-            ShowLogWindow()
+            ns.Log.Show()
         elseif IsShiftKeyDown() then
             LockIcon(not db.locked)
         else
@@ -1585,7 +1519,6 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if not db.sunderDefaultOff then db.sunder = false; db.sunderDefaultOff = true end
         if db.sunder == nil then db.sunder = false end
         if db.showOOC == nil then db.showOOC = false end
-        if db.verboseLog == nil then db.verboseLog = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
         -- Arms Heroic Strike threshold is 80 (1.8); move an older saved value
@@ -1601,7 +1534,6 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
         db.hamstringRage = db.hamstringRage or 30   -- keep this much for Bloodthirst/Whirlwind
         db.scale = db.scale or 1
-        db.log = db.log or {}
         db.minimap = db.minimap or { angle = 200, hide = false }
         db.specGroups = db.specGroups or {}
         db.protLimit = nil   -- talent points aren't readable on this client
@@ -1609,11 +1541,9 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         -- install starts in move mode so the icon can be placed once.
         db.locked = db.placedOnce and true or false
         db.placedOnce = true
-        for _, line in ipairs(pendingLog) do db.log[#db.log + 1] = line end
-        wipe(pendingLog)
-        local version, build = GetBuildInfo()
-        Log("INFO", "login: %s %s, client %s (%s), rotation icon %s", UnitName("player") or "?",
-            class or "?", tostring(version), tostring(build), db.enabled and "on" or "off")
+        ns.Log.snapshot = function() Probe(true) end
+        ns.Log.Attach(db, "/wrh")
+        Log("INFO", "login: %s, rotation icon %s", class or "?", db.enabled and "on" or "off")
         ApplyLayout()
         local ok, err = pcall(CreateMinimapButton)
         if not ok then Log("ERROR", "minimap button: %s", tostring(err)) end
@@ -1767,15 +1697,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
     elseif cmd == "probe" then
         Probe()
     elseif cmd == "log" then
-        if arg == "clear" then
-            wipe(db.log); wipe(errorCounts)
-            Print("log cleared")
-        elseif arg == "verbose" then
-            db.verboseLog = not db.verboseLog
-            Print("verbose logging (every suggestion change)", db.verboseLog and "on" or "off")
-        else
-            ShowLogWindow()
-        end
+        ns.Log.Command(arg)
     elseif cmd == "debug" then
         debug = not debug
         Print("debug", debug and "on" or "off", "| spec:", specText)
@@ -1806,7 +1728,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
         print("  /wrh minimap    show/hide the minimap button")
         print("  /wrh probe      log which values the game lets the addon read (use in combat)")
-        print("  /wrh log        open the log (log verbose / log clear)")
+        print("  /wrh log        open the log (log verbose / log chat / log clear)")
         print("  /wrh debug      list which spells were found, print decisions to chat")
     end
 end

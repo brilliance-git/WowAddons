@@ -4,6 +4,7 @@
 -- slash command (/bis lists them).
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Options = {}
 ns.Options = Options
 
