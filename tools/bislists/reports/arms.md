@@ -44,12 +44,10 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 1 | Pauldrons of Shattered Summits (278915) | +9.1 | +14.3 | +4.0 | 155 | — |
 | 2 | Thundercrest Pauldrons (278297) | +7.6 | +12.4 | +2.9 | 92 | BiS |
 | 3 | Shoulders of Glory (280903) | +4.2 | +8.4 | +0.0 | 80 | BiS |
-| 4 | Theramore Epaulets (271956) | +3.0 | +7.9 | -2.0 | 80 | Great |
-| 5 | Darkspear Epaulets (272106) | +3.0 | +7.9 | -2.0 | 80 | Great |
-| 6 | Twin Fang Mantle (278660) | -2.1 | +3.9 | -8.1 | 92 | — |
-| 7 | Dark Warder's Pauldrons (22241) | -6.0 | +0.0 | -12.1 | 54 | Pre-BiS |
-| 8 | Spaulders of the King's Hunt (278410) | -11.1 | -4.8 | -17.5 | 89 | Fine (Great Beasts) |
-| 9 | Spaulders of Lost Paths (278421) | -11.9 | -5.5 | -18.4 | 82 | Fine (Great Elementals) |
+| 4 | Twin Fang Mantle (278660) | -2.1 | +3.9 | -8.1 | 92 | — |
+| 5 | Dark Warder's Pauldrons (22241) | -6.0 | +0.0 | -12.1 | 54 | Pre-BiS |
+| 6 | Spaulders of the King's Hunt (278410) | -11.1 | -4.8 | -17.5 | 89 | Fine (Great Beasts) |
+| 7 | Spaulders of Lost Paths (278421) | -11.9 | -5.5 | -18.4 | 82 | Fine (Great Elementals) |
 | cut | Hermit's Pauldron (275737) | -15.2 | -8.9 | -21.4 | 91 | — |
 | cut | Truestrike Shoulders (12927) | -16.1 | -9.8 | -22.5 | 99 | — |
 | cut | Auroral Epaulets (278607) | -22.6 | -15.7 | -29.5 | 106 | — |
@@ -109,10 +107,8 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 4 | Gloves of Stolen Divinity (280209) | -8.7 | -15.5 | -2.0 | 100 | Good |
 | 5 | Talons of the Iron Raven (279503) | -11.3 | -17.0 | -5.7 | 93 | — |
 | 6 | Gauntlets of Glory (280899) | -13.2 | -20.2 | -6.1 | 81 | Good |
-| 7 | Gloves of Bitter Service (278464) | -15.4 | -14.3 | -16.5 | 110 | — |
-| 8 | Godhunter Grips (278390) | -15.8 | -19.4 | -12.3 | 98 | — |
-| 9 | Theramore Gauntlets (271940) | -16.2 | -22.9 | -9.6 | 79 | Good |
-| 10 | Raider Gauntlets (272095) | -16.2 | -22.9 | -9.6 | 79 | Good |
+| cut | Gloves of Bitter Service (278464) | -15.4 | -14.3 | -16.5 | 110 | — |
+| cut | Godhunter Grips (278390) | -15.8 | -19.4 | -12.3 | 98 | — |
 | cut | Legionmaster's Handgrips (278988) | -21.1 | -18.5 | -23.7 | 93 | — |
 | cut | Songwood Grasps (278941) | -21.9 | -17.4 | -26.4 | 108 | — |
 | cut | Stonegrip Gauntlets (13072) | -34.6 | -40.8 | -28.4 | 20 | — |

@@ -59,7 +59,9 @@ SECTION_ALIASES = {"shoulder": "Shoulders", "wrist": "Wrists", "ring": "Rings", 
                    "2h": "Two-handed"}
 TWO_HAND_TYPES = {1, 4, 6, 8, 9}      # axe, mace, polearm, staff, sword
 RANGED_TYPES = {1, 2, 3, 4}           # bow, crossbow, gun, thrown
-BG_FACTIONS = {509, 510, 729, 730, 889, 890}   # Arathi, Alterac, Warsong reputations
+# Battleground reputations: Arathi Basin, Alterac Valley, Warsong Gulch, and
+# Darkspear Islands (Darkspear Raiders 2798, Theramore Expeditionary Force 2799).
+BG_FACTIONS = {509, 510, 729, 730, 889, 890, 2798, 2799}
 WARRIOR = 1
 
 

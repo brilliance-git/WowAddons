@@ -222,7 +222,7 @@ Off Hand: 15806  Mirah's Song ; Good
   [3] = {
     name = "Arms",
     source = "WoWSims sims (66440f2, prebis+bis gear, Tauren)",
-    version = 2,
+    version = 3,
     text = [[
 # Head
 278488  Thaloruun, Crown of the Wild King ; sim best · guide BiS
@@ -244,8 +244,6 @@ Off Hand: 15806  Mirah's Song ; Good
 278915  Pauldrons of Shattered Summits ; sim best · new pick
 278297  Thundercrest Pauldrons ; sim -1.5 DPS · guide BiS
 280903  Shoulders of Glory ; sim -4.9 DPS · guide BiS
-271956  Theramore Epaulets ; sim -6.2 DPS · guide Great
-272106  Darkspear Epaulets ; sim -6.2 DPS · guide Great
 278660  Twin Fang Mantle ; sim -11.2 DPS · new pick
 22241  Dark Warder's Pauldrons ; sim -15.2 DPS · guide Pre-BiS
 278410  Spaulders of the King's Hunt ; sim -20.3 DPS · guide Fine (Great Beasts)
@@ -282,10 +280,6 @@ Off Hand: 15806  Mirah's Song ; Good
 280209  Gloves of Stolen Divinity ; sim -2.1 DPS · guide Good
 279503  Talons of the Iron Raven ; sim -4.7 DPS · new pick
 280899  Gauntlets of Glory ; sim -6.5 DPS · guide Good
-278464  Gloves of Bitter Service ; sim -8.8 DPS · new pick
-278390  Godhunter Grips ; sim -9.2 DPS · new pick
-271940  Theramore Gauntlets ; sim -9.6 DPS · guide Good
-272095  Raider Gauntlets ; sim -9.6 DPS · guide Good
 # Waist
 278308  Moonsplitter Cord ; sim best · guide BiS
 279517  Frost Giant Belt ; sim -4.4 DPS · guide Amazing
@@ -380,7 +374,7 @@ ns.Seed.PATCHES = {
 -- Basin), which you don't get from PvE. Removed from saved lists once too.
 
 -- Bump EXCLUDE_VERSION when adding entries so saved lists are cleaned again.
-ns.Seed.EXCLUDE_VERSION = 1
+ns.Seed.EXCLUDE_VERSION = 2
 ns.Seed.EXCLUDE = {
   [16482] = true, [16547] = true,     -- Marshal's / General's Plate Girdle (PvP rank)
   [272851] = true, [272604] = true,   -- Premier Grand Marshal's Claymore / High Warlord's Greatsword
@@ -393,6 +387,9 @@ ns.Seed.EXCLUDE = {
   [19104] = true, [19103] = true,     -- Stormstrike Hammer, Frostbite (Alterac Valley)
   [19107] = true,                     -- Bloodseeker (Hero of the Stormpike / Frostwolf, AV exalted)
   [20071] = true,                     -- Talisman of Arathor (Arathi Basin)
+  -- 2: Darkspear Islands battleground reputation (Theramore Expeditionary Force / Darkspear Raiders)
+  [271956] = true, [272106] = true,   -- Theramore / Darkspear Epaulets
+  [271940] = true, [272095] = true,   -- Theramore / Raider Gauntlets
 }
 
 -- Where each guide item comes from (the guides' Source column), grouped into a
@@ -524,13 +521,11 @@ ns.Seed.SOURCES = {
   [275976] = { R, "The Watchers" },
   [278211] = { B, "Bandalar, Summit Guardian" },
   [278319] = { B, "Elder Minderel" },
-  [278390] = { B, "Tracker Stillwind" },
   [278409] = { T, "Hyjal Summit (Council of Thorns)" },
   [278427] = { B, "Valdrus Blackthorne" },
   [278439] = { B, "Gharalis the Abyssal" },
   [278444] = { B, "Nythus the Dreambound" },
   [278452] = { B, "Nythus the Dreambound" },
-  [278464] = { B, "Nythus the Dreambound" },
   [278499] = { B, "Sylvestris Dusksong" },
   [278502] = { B, "Tracker Stillwind" },
   [278614] = { B, "Amethrax" },

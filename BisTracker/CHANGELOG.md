@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.15.2
+- **No Darkspear Islands reputation gear.** Theramore Expeditionary Force (Alliance) and Darkspear Raiders (Horde) are the Darkspear Islands battleground reputations, so their gear counts as PvP: Theramore / Darkspear Epaulets and Theramore / Raider Gauntlets are off every list, and removed once from your saved lists.
+- Arms re-simmed without them (Tauren). Gloves of Bitter Service and Godhunter Grips drop out too, since new picks must beat a guide item and the weakest guide gloves left are Gauntlets of Glory.
+- The list builder (`tools/bislists`) now leaves out Darkspear Islands reputation items along with honor-rank gear and Arathi Basin, Alterac Valley and Warsong Gulch reputation items.
+
 ## 1.15.1
 - **Arms list re-simmed as a Tauren** (was Orc). Small moves across most slots; three new picks swapped (Warbelt of the Wildlord, Windreaver Greaves and Smolderweb's Eye in; Beads of Ogre Might, Frozen Heart of the Mountain and Precisely Calibrated Boomstick out).
 - Two-handers: Blackmaw Chopper now sims just above the Runeblade of Baron Rivendare (-53.2 vs -54.2 DPS behind Wyr'raendor, within sim noise), so the Runeblade hides only Arcanite Reaper and Barbarous Blade.

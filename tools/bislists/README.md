@@ -14,7 +14,7 @@ For every slot section of the spec's list (Head, Neck, ... Two-handed, Ranged):
    items must be rare or better, level 60 or lower, from the current WoWSims
    phase (`CURRENT_PHASE` in `ui/sim/constants/other.ts`), usable by the class,
    without random suffixes, and not PvP or battleground-reputation gear
-   (`Seed.EXCLUDE` items are always left out).
+   (`Seed.EXCLUDE` items are always left out; battleground reputations include Darkspear Islands: Theramore Expeditionary Force and Darkspear Raiders).
 2. **Sims**: each candidate is swapped into each base gear set (`--base`,
    default WoWSims' Pre-BiS and BiS sets for the spec) in place of that slot's
    item, keeping the slot's enchant, and simmed with the WoWSims preset
