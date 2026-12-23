@@ -1,5 +1,11 @@
 # BiS Tracker changelog
 
+## 1.16.0
+- **Prot is now ordered by WoWSims sims, aiming for 440 defense.** Every slot is simmed in WoWSims Forever's Pre-BiS and BiS Balanced Protection gear (Tauren), on WoWSims' own Protection measure: threat and TMI blended as its Protection EP weights are. Tiers read `sim best` or `sim -X.X EP`, then the guide's tier or `new pick`.
+- **440 defense set.** 440 defense means a level 63 boss can't crit you: 300 base + 20 from Anticipation 5/5 + 120 from gear. The best-simming set whose gear has exactly 120 defense goes first in each slot, labelled `440 set` (Greathelm of Glory, Thundercrest Pauldrons, Cloak of the Verdant Conclave, Warden's Resolve, Armplates of Dominion, Handguards of Glory, Fallen World Girdle, Talusguard Legplates, Sabatons of Glory, Great Bear's Mark, Basaltus' Seal, Warden's Signet of Vigilance, Seed of Eternity, The Lion Horn of Stormwind, Stormwraith's Talon, Bulwark of Lost Seasons, Starlight Throwing Knives). Every item with defense shows `+N def`, so you can mix in what you own and still count to 120. Hitting 440 costs about 48 EP against the best set that ignores defense.
+- Your saved Prot list is replaced once on login; `/bis restore Prot` brings your old one back. The rebuilt-list message now names the list to restore, since `/bis restore` alone restores Arms or Fury.
+- The list builder (`tools/bislists`) supports `--spec prot`, with One-handed and Shields sections, the defense target (`--defense`, `--talent-defense`) and the items with the most defense per slot as extra candidates.
+
 ## 1.15.2
 - **No Darkspear Islands reputation gear.** Theramore Expeditionary Force (Alliance) and Darkspear Raiders (Horde) are the Darkspear Islands battleground reputations, so their gear counts as PvP: Theramore / Darkspear Epaulets and Theramore / Raider Gauntlets are off every list, and removed once from your saved lists.
 - Arms re-simmed without them (Tauren). Gloves of Bitter Service and Godhunter Grips drop out too, since new picks must beat a guide item and the weakest guide gloves left are Gauntlets of Glory.

@@ -1,0 +1,113 @@
+package protection
+
+// BiS Tracker list builder harness for Protection. tools/bislists/build.py
+// copies this file into a wowsims/forever checkout as
+// sim/warrior/protection/zz_bisswap_test.go and runs it with BISSWAP_IN /
+// BISSWAP_OUT set. Each gear set is simmed the way WoWSims measures its
+// Protection EP (presetEpRequest in ep_test.go: the raid target, healing
+// model, buffs and tank assignment), with optional bonus stats, and the
+// tank's threat, TMI and chance of death are written out.
+
+import (
+	"encoding/json"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/wowsims/forever/sim/core"
+	"github.com/wowsims/forever/sim/core/proto"
+)
+
+type protRun struct {
+	Key   string             `json:"key"`
+	Items json.RawMessage    `json:"items"`
+	Bonus map[string]float64 `json:"bonus"`
+}
+
+type protInput struct {
+	Race        string    `json:"race"`
+	Talents     string    `json:"talents"`
+	Consumables string    `json:"consumables"`
+	Iterations  int32     `json:"iterations"`
+	Seed        int64     `json:"seed"`
+	Runs        []protRun `json:"runs"`
+}
+
+type protResult struct {
+	Dps    float64 `json:"dps"`
+	Threat float64 `json:"threat"`
+	Tmi    float64 `json:"tmi"`
+	Death  float64 `json:"death"`
+	Error  string  `json:"error,omitempty"`
+}
+
+func TestBisSwap(t *testing.T) {
+	in, out := os.Getenv("BISSWAP_IN"), os.Getenv("BISSWAP_OUT")
+	if in == "" || out == "" {
+		t.Skip("BISSWAP_IN / BISSWAP_OUT not set")
+	}
+	data, err := os.ReadFile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var req protInput
+	if err := json.Unmarshal(data, &req); err != nil {
+		t.Fatal(err)
+	}
+	consumes := DefaultConsumables
+	if req.Consumables == "bis" {
+		consumes = BiSConsumables
+	}
+
+	results := make(map[string]protResult, len(req.Runs))
+	var mu sync.Mutex
+	jobs := make(chan protRun)
+	var wg sync.WaitGroup
+	for w := 0; w < runtime.NumCPU(); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for run := range jobs {
+				base := presetEpRequest("prebis_balanced", req.Talents, consumes, nil, req.Iterations)
+				player := base.Player
+				player.Race = proto.Race(proto.Race_value[req.Race])
+				player.Equipment = core.EquipmentSpecFromJsonString(`{"items":` + string(run.Items) + `}`)
+				if len(run.Bonus) > 0 {
+					st := make([]float64, len(proto.Stat_name))
+					for k, v := range run.Bonus {
+						st[proto.Stat_value[k]] = v
+					}
+					player.BonusStats = &proto.UnitStats{Stats: st}
+				}
+				raid := core.SinglePlayerRaidProto(player, base.PartyBuffs, base.RaidBuffs, base.Debuffs)
+				raid.Tanks = base.Tanks
+				res := core.RunRaidSim(&proto.RaidSimRequest{
+					Raid:       raid,
+					Encounter:  base.Encounter,
+					SimOptions: &proto.SimOptions{Iterations: req.Iterations, RandomSeed: req.Seed},
+				})
+				r := protResult{}
+				if res.Error != nil {
+					r.Error = strings.SplitN(res.Error.Message, "\n", 2)[0]
+				} else {
+					p := res.RaidMetrics.Parties[0].Players[0]
+					r.Dps, r.Threat, r.Tmi, r.Death = p.Dps.Avg, p.Threat.Avg, p.Tmi.Avg, p.ChanceOfDeath
+				}
+				mu.Lock()
+				results[run.Key] = r
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, run := range req.Runs {
+		jobs <- run
+	}
+	close(jobs)
+	wg.Wait()
+	b, _ := json.MarshalIndent(results, "", " ")
+	if err := os.WriteFile(out, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -519,7 +519,7 @@ local function refreshSeeded()
   for _, s in ipairs(updated) do
     ns.Log.Add("lists", "updated built-in", s.name, "to version", s.version, "-", s.source or "")
     print("BiS Tracker: the |cffffd100" .. s.name .. "|r list was rebuilt (" .. (s.source or "new version")
-      .. "). |cffffd100/bis restore|r brings back your old one.")
+      .. "). |cffffd100/bis restore " .. s.name .. "|r brings back your old one.")
   end
   if #updated > 0 then Lists.data = db.lists; Lists.Invalidate(); Sources.Invalidate() end
 end
@@ -877,7 +877,7 @@ local HELP = {
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
-  "/bis restore - put back your own list after a rebuilt built-in list replaced it",
+  "/bis restore [list] - put back your own list after a rebuilt built-in list replaced it (e.g. /bis restore Prot)",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",

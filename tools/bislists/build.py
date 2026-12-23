@@ -4,20 +4,30 @@
 For each slot section of a spec's list in BisTracker/Seed.lua it gathers
 candidates (the guide items already on the list, the items in WoWSims' own
 gear sets for the spec, and the best items in the WoWSims item database by EP),
-sims every candidate swapped into a WoWSims base gear set, and orders the
-section by simmed DPS. Items the sim can't run keep their guide order at the
-end of the section. Then it rewrites that spec's block in Seed.lua (with
---apply) and writes a report.
+sims every candidate swapped into WoWSims base gear sets, and orders the
+section by the sim result:
+
+  dps specs   average DPS gain over the base sets
+  tank specs  WoWSims' own Protection measure: 0.6 x the threat gain in
+              Strength-for-threat terms plus 1.15 x the TMI gain in
+              Stamina-for-TMI terms ("EP", the units of its EP weights)
+
+A spec with a defense target (Prot: 440 with 300 base and 20 from
+Anticipation 5/5 in WoW Forever) also gets the best-scoring full set whose gear reaches that
+defense; its items go first in their slots ("440 set"). Items the sim can't
+run keep their guide order at the end of the slot. Then it rewrites that
+spec's block in Seed.lua (with --apply) and writes a report.
 
 Usage (from the repository root):
   python3 tools/bislists/build.py --spec arms            # sim and write the report only
-  python3 tools/bislists/build.py --spec arms --apply    # ...and rewrite Seed.lua
+  python3 tools/bislists/build.py --spec prot --apply    # ...and rewrite Seed.lua
 
 Needs git, Go (any recent version; the WoWSims module asks for a newer
 toolchain and Go downloads it), protoc and protoc-gen-go
 (go install google.golang.org/protobuf/cmd/protoc-gen-go@latest).
 """
 import argparse
+import itertools
 import json
 import os
 import re
@@ -32,33 +42,62 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 SEED = os.path.join(REPO, "BisTracker", "Seed.lua")
 WOWSIMS_URL = "https://github.com/wowsims/forever.git"
 
-# Per spec: the Seed.lua list name, WoWSims gear sets (first is the default
-# base), EP weight preset names, talents and APL.
+TWO_HAND_TYPES = {1, 4, 6, 8, 9}      # axe, mace, polearm, staff, sword
+ONE_HAND_TYPES = {1, 2, 3, 4, 9}      # axe, dagger, fist, mace, sword
+RANGED_TYPES = {1, 2, 3, 4}           # bow, crossbow, gun, thrown
+DEFENSE = 22                          # WoWSims stat index: defense skill on items
+
+# Seed.lua section -> (WoWSims item type, gear slot, extra filter, line prefix)
+SECTION_DEFS = {
+    "Head": (1, 0, None, ""), "Neck": (2, 1, None, ""), "Shoulders": (3, 2, None, ""),
+    "Back": (4, 3, None, ""), "Chest": (5, 4, None, ""), "Wrists": (6, 5, None, ""),
+    "Hands": (7, 6, None, ""), "Waist": (8, 7, None, ""), "Legs": (9, 8, None, ""),
+    "Feet": (10, 9, None, ""), "Rings": (11, 10, None, ""), "Trinkets": (12, 12, None, ""),
+    "One-handed": (13, 14, lambda it: it.get("handType") in (1, 2) and it.get("weaponType") in ONE_HAND_TYPES,
+                   "Main Hand: "),
+    "Shields": (13, 15, lambda it: it.get("weaponType") == 7, ""),
+    "Two-handed": (13, 14, lambda it: it.get("handType") == 4 and it.get("weaponType") in TWO_HAND_TYPES,
+                   "Two Hand: "),
+    "Ranged": (14, 16, lambda it: it.get("rangedWeaponType") in RANGED_TYPES, ""),
+}
+PAIRED = ("Rings", "Trinkets")        # two worn at once
+SECTION_ALIASES = {"shoulder": "Shoulders", "wrist": "Wrists", "ring": "Rings", "finger": "Rings",
+                   "trinket": "Trinkets", "two hand": "Two-handed", "two-hand": "Two-handed", "2h": "Two-handed",
+                   "main hand": "One-handed", "one hand": "One-handed", "one-hand": "One-handed", "1h": "One-handed",
+                   "shield": "Shields", "off hand": "Shields"}
+ARMOR_SECTIONS = ["Head", "Shoulders", "Back", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Neck",
+                  "Rings", "Trinkets"]
+
+# Per spec: the Seed.lua list name, its sections, WoWSims gear sets and EP
+# weight presets per base, the harness and what it needs.
 SPECS = {
     "arms": {
-        "list": "Arms",
+        "list": "Arms", "kind": "dps",
+        "sections": ARMOR_SECTIONS + ["Two-handed", "Ranged"],
         "gear_dir": "ui/specs/warrior/dps/gear_sets",
         "gear_sets": {"prebis": "prebis_arms", "p1": "p1_arms", "bis": "bis_arms"},
         "ep": {"prebis": "Pre-BiS - Arms", "p1": "Pre-BiS - Arms", "bis": "BiS - Arms"},
         "presets": "ui/specs/warrior/dps/presets.ts",
-        "talents": "30303213132215201-05050005012-1",
-        "apl": "arms",
-        "harness_dir": "sim/warrior/dps",
+        "harness": "bisswap_test.go.txt", "harness_dir": "sim/warrior/dps",
+        "input": {"talents": "30303213132215201-05050005012-1", "apl": "arms"},
+    },
+    "prot": {
+        "list": "Prot", "kind": "tank",
+        "sections": ARMOR_SECTIONS + ["One-handed", "Shields", "Ranged"],
+        "gear_dir": "ui/specs/warrior/protection/gear_sets",
+        "gear_sets": {"prebis": "prebis_balanced", "bis": "bis_balanced",
+                      "prebis_off": "prebis_offensive", "bis_off": "bis_offensive"},
+        "ep": {"prebis": "Pre-BiS - Balanced", "bis": "BiS - Balanced",
+               "prebis_off": "Pre-BiS - Offensive", "bis_off": "BiS - Offensive"},
+        "consumables": {"prebis": "prebis", "bis": "bis", "prebis_off": "prebis", "bis_off": "bis"},
+        "presets": "ui/specs/warrior/protection/presets.ts",
+        "harness": "bisswap_prot_test.go.txt", "harness_dir": "sim/warrior/protection",
+        "input": {"talents": "04-05050005-050530120301021351"},
+        # 440 makes a level 63 boss unable to crit: 300 base at 60, 20 from
+        # Anticipation 5/5 (WoW Forever's rank 5 is +20), the rest from gear.
+        "defense": {"target": 440, "base": 300, "talents": 20},
     },
 }
-
-# Seed.lua section header -> (WoWSims item type, gear slot index, extra filter)
-SECTIONS = OrderedDict([
-    ("Head", (1, 0)), ("Neck", (2, 1)), ("Shoulders", (3, 2)), ("Back", (4, 3)),
-    ("Chest", (5, 4)), ("Wrists", (6, 5)), ("Hands", (7, 6)), ("Waist", (8, 7)),
-    ("Legs", (9, 8)), ("Feet", (10, 9)), ("Rings", (11, 10)), ("Trinkets", (12, 12)),
-    ("Two-handed", (13, 14)), ("Ranged", (14, 16)),
-])
-SECTION_ALIASES = {"shoulder": "Shoulders", "wrist": "Wrists", "ring": "Rings", "finger": "Rings",
-                   "trinket": "Trinkets", "two hand": "Two-handed", "two-hand": "Two-handed",
-                   "2h": "Two-handed"}
-TWO_HAND_TYPES = {1, 4, 6, 8, 9}      # axe, mace, polearm, staff, sword
-RANGED_TYPES = {1, 2, 3, 4}           # bow, crossbow, gun, thrown
 # Battleground reputations: Arathi Basin, Alterac Valley, Warsong Gulch, and
 # Darkspear Islands (Darkspear Raiders 2798, Theramore Expeditionary Force 2799).
 BG_FACTIONS = {509, 510, 729, 730, 889, 890, 2798, 2799}
@@ -119,12 +158,19 @@ def ep_weights(path, presets, stat_idx):
     return out
 
 
+def item_stats(item):
+    return {int(k): v for k, v in item.get("scalingOptions", {}).get("0", {}).get("stats", {}).items()}
+
+
+def item_def(item):
+    return int(item_stats(item).get(DEFENSE, 0)) if item else 0
+
+
 def item_ep(item, weights):
     stats, mh = weights
-    s = item.get("scalingOptions", {}).get("0", {})
-    ep = sum(stats.get(int(k), 0) * v for k, v in s.get("stats", {}).items())
+    ep = sum(stats.get(k, 0) * v for k, v in item_stats(item).items())
     if item.get("type") == 13:
-        ep += s.get("unroundedDps", 0) * mh
+        ep += item.get("scalingOptions", {}).get("0", {}).get("unroundedDps", 0) * mh
     return ep
 
 
@@ -143,14 +189,8 @@ def obtainable(item, exclude):
 
 
 def fits(item, section):
-    t, _ = SECTIONS[section]
-    if item.get("type") != t:
-        return False
-    if section == "Two-handed" and (item.get("handType") != 4 or item.get("weaponType") not in TWO_HAND_TYPES):
-        return False
-    if section == "Ranged" and item.get("rangedWeaponType") not in RANGED_TYPES:
-        return False
-    return True
+    t, _, extra, _ = SECTION_DEFS[section]
+    return item.get("type") == t and (extra is None or extra(item))
 
 
 def pool_ok(item, section, exclude, max_phase):
@@ -197,6 +237,22 @@ def seed_block(text, name):
     return m
 
 
+def parse_tier(tier):
+    """(guide tier, is it from the guide) from a tier label, including the
+    labels this script writes: "440 set · sim -3.1 EP · +10 def · guide BiS",
+    "sim best · new pick"."""
+    t = re.sub(r"^\d+ set\s*·\s*", "", tier.strip())
+    lm = re.match(r"^sim [^·]*·\s*(.*)$", t)
+    if not lm:
+        return tier.strip(), True
+    rest = re.sub(r"^\+\d+ def\s*(·\s*)?", "", lm.group(1).strip()).strip()
+    if rest == "new pick":
+        return "", False
+    if rest.startswith("guide"):
+        return rest[len("guide"):].strip(), True
+    return rest, True
+
+
 def parse_list(block):
     sections, cur = OrderedDict(), None
     for line in block.splitlines():
@@ -214,17 +270,7 @@ def parse_list(block):
         sec = cur
         if m.group(1):
             sec = SECTION_ALIASES.get(m.group(1).strip().lower(), cur)
-        tier, guide = (m.group(4) or "").strip(), True
-        # A list this script wrote: "sim best · guide BiS", "sim -3.1 DPS · new pick".
-        lm = re.match(r"^sim [^·]*·\s*(.*)$", tier)
-        if lm:
-            rest = lm.group(1).strip()
-            if rest == "new pick":
-                tier, guide = "", False
-            elif rest.startswith("guide"):
-                tier = rest[len("guide"):].strip()
-            else:
-                tier = rest
+        tier, guide = parse_tier(m.group(4) or "")
         sections.setdefault(sec, []).append({"id": int(m.group(2)), "name": m.group(3).strip(),
                                              "tier": tier, "guide": guide})
     return sections
@@ -244,15 +290,14 @@ def parse_sources(text):
 
 def run_sims(path, spec, runs, race, iterations, seed):
     harness = os.path.join(path, spec["harness_dir"], "zz_bisswap_test.go")
-    shutil.copy(os.path.join(HERE, "bisswap_test.go.txt"), harness)
+    shutil.copy(os.path.join(HERE, spec["harness"]), harness)
     tmp = tempfile.mkdtemp(prefix="bisswap")
     inp, out = os.path.join(tmp, "in.json"), os.path.join(tmp, "out.json")
-    json.dump({"race": race, "talents": spec["talents"], "apl": spec["apl"], "iterations": iterations,
-               "seed": seed, "runs": runs}, open(inp, "w"))
+    json.dump(dict(spec["input"], race=race, iterations=iterations, seed=seed, runs=runs), open(inp, "w"))
     env = dict(os.environ, BISSWAP_IN=inp, BISSWAP_OUT=out, GOTOOLCHAIN=os.environ.get("GOTOOLCHAIN", "auto"))
     log("simming %d gear sets x %d iterations" % (len(runs), iterations))
     try:
-        r = subprocess.run(["go", "test", "-tags=with_db", "-run", "TestBisSwap", "-count=1", "-timeout", "60m",
+        r = subprocess.run(["go", "test", "-tags=with_db", "-run", "TestBisSwap", "-count=1", "-timeout", "120m",
                             "./" + spec["harness_dir"]], cwd=path, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit("sim harness failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
@@ -268,7 +313,7 @@ def swapped(base, slot, item_id, section):
     empty, so two items that are both in the base set still get compared."""
     gear = [dict(x) for x in base]
     keep = {k: v for k, v in gear[slot].items() if k != "id"}
-    if section in ("Rings", "Trinkets"):
+    if section in PAIRED:
         gear[slot + 1] = {}
         keep = {}
     if section == "Ranged":
@@ -278,19 +323,52 @@ def swapped(base, slot, item_id, section):
     return gear
 
 
+# ---------------------------------------------------------------- defense
+
+def defense_set(sections, need):
+    """The best-scoring set whose items add up to `need` defense (or the most
+    defense there is). sections: {name: [(score, id, def)]}; rings and
+    trinkets take two different items. Returns ({section: [ids]}, defense, score)."""
+    states = {0: (0.0, {})}            # defense reached (capped at need) -> (score, picks)
+    for sec, opts in sections.items():
+        if sec in PAIRED:
+            choices = [((a[0] + b[0]), [a[1], b[1]], a[2] + b[2]) for a, b in itertools.combinations(opts, 2)]
+            if len(opts) == 1:
+                choices = [(opts[0][0], [opts[0][1]], opts[0][2])]
+        else:
+            choices = [(s, [i], d) for s, i, d in opts]
+        if not choices:
+            continue
+        nxt = {}
+        for have, (score, picks) in states.items():
+            for s, ids, d in choices:
+                k = min(need, have + d)
+                v = (score + s, dict(picks, **{sec: ids}))
+                if k not in nxt or v[0] > nxt[k][0]:
+                    nxt[k] = v
+        states = nxt
+    best = max(states)
+    score, picks = states[best]
+    return picks, best, score
+
+
 # ---------------------------------------------------------------- main
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--spec", default="arms", choices=sorted(SPECS))
     ap.add_argument("--base", default="prebis,bis",
-                    help="WoWSims gear sets each item is swapped into, comma-separated (prebis, p1, bis); "
-                         "items are ranked by their average DPS gain over these")
-    ap.add_argument("--race", default="Orc", help="Orc, Human, Dwarf, Troll, Tauren, Undead, Gnome, NightElf")
+                    help="WoWSims gear sets each item is swapped into, comma-separated (arms: prebis, p1, bis; "
+                         "prot: prebis, bis, prebis_off, bis_off); items are ranked by their average gain")
+    ap.add_argument("--race", default="Tauren", help="Tauren, Orc, Human, Dwarf, Troll, Undead, Gnome, NightElf")
     ap.add_argument("--iterations", type=int, default=3000)
     ap.add_argument("--seed", type=int, default=101)
     ap.add_argument("--pool", type=int, default=8, help="best items by EP added per slot from the item database")
+    ap.add_argument("--def-pool", type=int, default=5,
+                    help="specs with a defense target: items with the most defense added per slot")
     ap.add_argument("--max", type=int, default=12, help="most items kept per slot")
+    ap.add_argument("--defense", type=int, default=None, help="defense target (prot default 440)")
+    ap.add_argument("--talent-defense", type=int, default=None, help="defense from talents (prot default 20)")
     ap.add_argument("--wowsims", default=os.path.join(HERE, ".wowsims"), help="wowsims/forever checkout")
     ap.add_argument("--no-update", action="store_true", help="don't git pull the WoWSims checkout")
     ap.add_argument("--apply", action="store_true", help="rewrite the list in BisTracker/Seed.lua")
@@ -298,6 +376,14 @@ def main():
     args = ap.parse_args()
 
     spec = SPECS[args.spec]
+    tank = spec["kind"] == "tank"
+    dcfg = dict(spec.get("defense") or {})
+    if args.defense is not None:
+        dcfg = dict(dcfg or {"base": 300, "talents": 0}, target=args.defense)
+    if args.talent_defense is not None and dcfg:
+        dcfg["talents"] = args.talent_defense
+    need = dcfg["target"] - dcfg["base"] - dcfg["talents"] if dcfg else 0
+
     rev = ensure_wowsims(args.wowsims, not args.no_update)
     db = json.load(open(os.path.join(args.wowsims, "assets", "database", "db.json")))
     items = {i["id"]: i for i in db["items"]}
@@ -324,7 +410,7 @@ def main():
 
     # Candidates per section.
     cands = OrderedDict()
-    for sec in SECTIONS:
+    for sec in spec["sections"]:
         ids, notes = [], {}
         for g in guide.get(sec, []):
             if g["id"] not in exclude and g["id"] not in ids:
@@ -337,49 +423,65 @@ def main():
                 if it and fits(it, sec) and obtainable(it, exclude) and it.get("phase", 1) <= max_phase \
                         and it["id"] not in ids:
                     ids.append(it["id"])
-        pool = sorted((it for it in items.values() if pool_ok(it, sec, exclude, max_phase)),
-                      key=lambda it: -item_ep(it, weights))[:args.pool]
+        ok = [it for it in items.values() if pool_ok(it, sec, exclude, max_phase)]
+        pool = sorted(ok, key=lambda it: -item_ep(it, weights))[:args.pool]
+        if dcfg:
+            pool += sorted((it for it in ok if item_def(it) > 0),
+                           key=lambda it: (-item_def(it), -item_ep(it, weights)))[:args.def_pool]
         for it in pool:
             if it["id"] not in ids:
                 ids.append(it["id"])
         cands[sec] = (ids, notes)
 
     # Per base set: one reference run per section (the base set as it is, or
-    # for rings and trinkets the base item alone), then every candidate.
+    # for rings and trinkets the base item alone), then every candidate. Tank
+    # specs also sim the base set with +50 Strength and +50 Stamina, to turn
+    # threat and TMI into EP the way WoWSims weighs them.
     runs = []
     for b in bases:
         base = gear_sets[b]
+        extra = {"consumables": spec["consumables"][b]} if "consumables" in spec else {}
+        if tank:
+            runs.append(dict(extra, key="%s|str" % b, items=base, bonus={"StatStrength": 50}))
+            runs.append(dict(extra, key="%s|sta" % b, items=base, bonus={"StatStamina": 50}))
+            runs.append(dict(extra, key="%s|full" % b, items=base))
         for sec, (ids, _) in cands.items():
-            slot = SECTIONS[sec][1]
-            runs.append({"key": "%s|ref|%s" % (b, sec), "items": swapped(base, slot, None, sec)})
+            slot = SECTION_DEFS[sec][1]
+            runs.append(dict(extra, key="%s|ref|%s" % (b, sec), items=swapped(base, slot, None, sec)))
             for i in ids:
                 if i in items:
-                    runs.append({"key": "%s|%s|%d" % (b, sec, i), "items": swapped(base, slot, i, sec)})
+                    runs.append(dict(extra, key="%s|%s|%d" % (b, sec, i), items=swapped(base, slot, i, sec)))
     res = run_sims(args.wowsims, spec, runs, "Race" + args.race, args.iterations, args.seed)
     for k, v in res.items():
-        if "|ref|" in k and v.get("error"):
+        if ("|ref|" in k or k.endswith("|full")) and v.get("error"):
             sys.exit("base set %s failed: %s" % (k, v["error"]))
-    base_dps = {b: res["%s|ref|Head" % b]["dps"] for b in bases}
+
+    unit = "EP" if tank else "DPS"
+    refs = {}
+    if tank:
+        for b in bases:
+            full = res["%s|full" % b]
+            tps = (res["%s|str" % b]["threat"] - full["threat"]) / 50.0
+            tmi = (res["%s|sta" % b]["tmi"] - full["tmi"]) / 50.0
+            refs[b] = (tps, tmi)
+
+    def value(b, r, ref):
+        if tank:
+            tps, tmi = refs[b]
+            return 0.6 * (r["threat"] - ref["threat"]) / tps + 1.15 * (r["tmi"] - ref["tmi"]) / tmi
+        return r["dps"] - ref["dps"]
 
     def gain(sec, i):
-        """(average DPS gain over the base sets, {base: gain}) or None."""
+        """(average gain over the base sets, {base: gain}) or None."""
         per = {}
         for b in bases:
             r = res.get("%s|%s|%d" % (b, sec, i))
             if not r or r.get("error"):
                 return None
-            per[b] = r["dps"] - res["%s|ref|%s" % (b, sec)]["dps"]
+            per[b] = value(b, r, res["%s|ref|%s" % (b, sec)])
         return sum(per.values()) / len(per), per
 
-    # Order each section: simmed items by DPS, then the rest in guide order.
-    out_lines, report, new_sources = [], [], {}
-    report.append("# %s list from WoWSims sims\n" % spec["list"])
-    report.append("WoWSims forever @ %s · phase %d · %s · %d iterations · seed %d\n"
-                  % (rev, max_phase, args.race, args.iterations, args.seed))
-    report.append("Base sets: " + ", ".join("`%s` (%.1f DPS)" % (spec["gear_sets"][b], base_dps[b]) for b in bases) + "\n")
-    report.append("Each item is simmed in place of the base set's item in that slot (rings and trinkets alone, with "
-                  "the other slot empty). Δ is the DPS gain over the base set's item; the list is ordered by the "
-                  "average Δ over the base sets. EP uses the `%s` weights.\n" % spec["ep"][bases[0]])
+    scored = OrderedDict()
     for sec, (ids, notes) in cands.items():
         simmed, unsimmed = [], []
         for i in ids:
@@ -390,36 +492,88 @@ def main():
                 errs = [res.get("%s|%s|%d" % (b, sec, i), {}).get("error") for b in bases]
                 unsimmed.append((i, next((e for e in errs if e), "not in the WoWSims item database")))
         simmed.sort(key=lambda x: -x[0])
+        scored[sec] = (simmed, unsimmed, notes)
+
+    # The best set that reaches the defense target, from every simmed candidate.
+    dset, dset_def, dset_score, free_score = {}, 0, 0.0, 0.0
+    if dcfg:
+        opts = {sec: [(d, i, item_def(items[i])) for d, i, _ in simmed] for sec, (simmed, _, _) in scored.items()}
+        dset, dset_def, dset_score = defense_set(opts, need)
+        _, _, free_score = defense_set(opts, 0)
+    in_set = {i for ids in dset.values() for i in ids}
+
+    out_lines, report, new_sources = [], [], {}
+    report.append("# %s list from WoWSims sims\n" % spec["list"])
+    report.append("WoWSims forever @ %s · phase %d · %s · %d iterations · seed %d\n"
+                  % (rev, max_phase, args.race, args.iterations, args.seed))
+    if tank:
+        report.append("Base sets: " + ", ".join("`%s` (%.0f TPS, TMI %.2f)" % (
+            spec["gear_sets"][b], res["%s|full" % b]["threat"], res["%s|full" % b]["tmi"]) for b in bases) + "\n")
+        report.append("Each item is simmed in place of the base set's item in that slot (rings and trinkets alone, with "
+                      "the other slot empty). Δ is WoWSims' Protection measure of the change: 0.6 × threat in "
+                      "Strength-for-threat terms + 1.15 × TMI in Stamina-for-TMI terms, measured on each base set "
+                      "with +50 Strength and +50 Stamina (%s). The list is ordered by the average Δ over the base "
+                      "sets. EP uses the `%s` weights.\n" % (", ".join(
+                          "%s: %.2f threat/Str, %.4f TMI/Sta" % (b, refs[b][0], refs[b][1]) for b in bases),
+                          spec["ep"][bases[0]]))
+    else:
+        report.append("Base sets: " + ", ".join("`%s` (%.1f DPS)" % (spec["gear_sets"][b], res["%s|ref|Head" % b]["dps"])
+                                                for b in bases) + "\n")
+        report.append("Each item is simmed in place of the base set's item in that slot (rings and trinkets alone, with "
+                      "the other slot empty). Δ is the DPS gain over the base set's item; the list is ordered by the "
+                      "average Δ over the base sets. EP uses the `%s` weights.\n" % spec["ep"][bases[0]])
+    if dcfg:
+        total = dcfg["base"] + dcfg["talents"] + dset_def
+        report.append("\n## %d defense set\n" % dcfg["target"])
+        report.append("The best-scoring set whose gear has %d defense (%d = %d base + %d talents + %d gear). "
+                      "Its items go first in their slots, marked `%d set`.\n"
+                      % (need, dcfg["target"], dcfg["base"], dcfg["talents"], need, dcfg["target"]))
+        report.append("Reached: **%d defense** (%d from gear) · score %.1f %s, %.1f below the best set with no "
+                      "defense target.\n" % (total, dset_def, dset_score, unit, free_score - dset_score))
+        report.append("| Slot | Item | Defense | Δ %s |\n|---|---|---|---|" % unit)
+        for sec, ids in dset.items():
+            for i in ids:
+                d = next(x[0] for x in scored[sec][0] if x[1] == i)
+                report.append("| %s | %s (%d) | %d | %+.1f |" % (sec, items[i]["name"], i, item_def(items[i]), d))
+        report.append("")
+
+    for sec, (simmed, unsimmed, notes) in scored.items():
         guide_ids = set(notes)
         worst_guide = min((d for d, i, _ in simmed if i in guide_ids), default=None)
         # Every guide item stays (situational picks, e.g. against Undead, can't
         # show their worth against the sim's target); new picks fill the slot
-        # up to --max, best first, and only if they beat a guide item.
-        n_guide = len([x for x in simmed if x[1] in guide_ids])
+        # up to --max, best first, and only if they beat a guide item. The
+        # defense set's items always stay, and go first.
+        n_guide = len([x for x in simmed if x[1] in guide_ids or x[1] in in_set])
         room = max(0, args.max - n_guide)
-        new = [x for x in simmed if x[1] not in guide_ids and (worst_guide is None or x[0] > worst_guide)][:room]
-        keep = [x for x in simmed if x[1] in guide_ids or x in new]
+        new = [x for x in simmed if x[1] not in guide_ids and x[1] not in in_set
+               and (worst_guide is None or x[0] > worst_guide)][:room]
+        keep = [x for x in simmed if x[1] in guide_ids or x[1] in in_set or x in new]
+        keep.sort(key=lambda x: (x[1] not in in_set, -x[0]))
         dropped = [x for x in simmed if x not in keep]
+        best = max(x[0] for x in keep) if keep else 0
         cols = " | ".join("Δ %s" % b for b in bases)
-        report.append("\n## %s\n\n| # | Item | Avg Δ DPS | %s | EP | Guide |\n|---|---|---|%s---|---|"
-                      % (sec, cols, "---|" * len(bases)))
+        report.append("\n## %s\n\n| # | Item | Avg Δ %s | %s | Def | EP | Guide |\n|---|---|---|%s---|---|---|"
+                      % (sec, unit, cols, "---|" * len(bases)))
         out_lines.append("# " + sec)
-        prefix = "Two Hand: " if sec == "Two-handed" else ""
+        prefix = SECTION_DEFS[sec][3]
         for n, (d, i, r) in enumerate(keep, 1):
             it = items[i]
             g = notes.get(i)
-            gap = keep[0][0] - d
+            df = item_def(it)
             if g and g["tier"].lower().startswith("added"):
                 note = " · " + g["tier"]
             elif g:
                 note = " · guide %s" % g["tier"] if g["tier"] else " · guide"
             else:
                 note = " · new pick"
-            tier = ("sim best" if n == 1 else "sim -%.1f DPS" % gap) + note
+            tier = ("%d set · " % dcfg["target"] if i in in_set else "") \
+                + ("sim best" if d >= best else "sim -%.1f %s" % (best - d, unit)) \
+                + (" · +%d def" % df if dcfg and df else "") + note
             out_lines.append("%s%d  %s ; %s" % (prefix, i, it["name"], tier))
-            report.append("| %d | %s (%d) | %+.1f | %s | %.0f | %s |" % (
-                n, it["name"], i, d, " | ".join("%+.1f" % r[b] for b in bases), item_ep(it, weights),
-                g["tier"] if g else "—"))
+            report.append("| %s | %s (%d) | %+.1f | %s | %s | %.0f | %s |" % (
+                ("%d set" % dcfg["target"]) if i in in_set else n, it["name"], i, d,
+                " | ".join("%+.1f" % r[b] for b in bases), df or "", item_ep(it, weights), g["tier"] if g else "—"))
             if i not in have_sources:
                 s = source_entry(it, db)
                 if s:
@@ -428,16 +582,20 @@ def main():
             if i in notes:
                 g = notes[i]
                 out_lines.append("%s%d  %s ; %s (not simmed)" % (prefix, i, g["name"], g["tier"] or "guide"))
-                report.append("| — | %s (%d) | not simmed: %s |%s | %s |" % (g["name"], i, why, " |" * len(bases), g["tier"]))
+                report.append("| — | %s (%d) | not simmed: %s |%s | | | %s |" % (g["name"], i, why, " |" * len(bases),
+                                                                             g["tier"]))
         for d, i, r in dropped:
-            report.append("| cut | %s (%d) | %+.1f | %s | %.0f | %s |" % (
-                items[i]["name"], i, d, " | ".join("%+.1f" % r[b] for b in bases), item_ep(items[i], weights),
-                notes[i]["tier"] if i in notes else "—"))
+            report.append("| cut | %s (%d) | %+.1f | %s | %s | %.0f | %s |" % (
+                items[i]["name"], i, d, " | ".join("%+.1f" % r[b] for b in bases), item_def(items[i]) or "",
+                item_ep(items[i], weights), notes[i]["tier"] if i in notes else "—"))
 
     report_path = args.report or os.path.join(HERE, "reports", args.spec + ".md")
     os.makedirs(os.path.dirname(report_path), exist_ok=True)
     open(report_path, "w").write("\n".join(report) + "\n")
     log("report:", report_path)
+    if dcfg:
+        log("%d defense set: %d defense (%d from gear)" % (dcfg["target"], dcfg["base"] + dcfg["talents"] + dset_def,
+                                                           dset_def))
 
     if args.apply:
         body = "\n".join(out_lines) + "\n"
@@ -447,9 +605,9 @@ def main():
         begin, end = "  -- bislists %s begin" % spec["list"], "  -- bislists %s end" % spec["list"]
         text = re.sub(r"\n%s\n.*?\n%s" % (re.escape(begin), re.escape(end)), "", text, flags=re.S)
         if new_sources:
-            body = "\n".join("  [%d] = { %s, %s }," % (i, c, json.dumps(t)) for i, (c, t) in sorted(new_sources.items()))
+            src = "\n".join("  [%d] = { %s, %s }," % (i, c, json.dumps(t)) for i, (c, t) in sorted(new_sources.items()))
             m = re.search(r"ns\.Seed\.SOURCES = \{.*?\n\}", text, re.S)
-            text = text[:m.end() - 2] + "\n%s\n%s\n%s\n}" % (begin, body, end) + text[m.end():]
+            text = text[:m.end() - 2] + "\n%s\n%s\n%s\n}" % (begin, src, end) + text[m.end():]
         # Stamp source and version (bumped only when the list changed, so saved
         # copies are replaced once per real change).
         hm = re.search(r'(name = "%s",\n)((?:[ \t]*(?:source|version) = [^\n]*\n)*)([ \t]*text = \[\[)'
@@ -458,7 +616,10 @@ def main():
         ver = int(old_ver.group(1)) if old_ver else 0
         if changed or not old_ver:
             ver += 1
-        head = '    source = "WoWSims sims (%s, %s gear, %s)",\n    version = %d,\n' % (rev, "+".join(bases), args.race, ver)
+        what = "%s gear, %s" % ("+".join(bases), args.race)
+        if dcfg:
+            what += ", %d defense set" % dcfg["target"]
+        head = '    source = "WoWSims sims (%s, %s)",\n    version = %d,\n' % (rev, what, ver)
         text = text[:hm.start()] + hm.group(1) + head + hm.group(3) + text[hm.end():]
         open(SEED, "w").write(text)
         log("%s the %s list in %s (version %d)" % ("rewrote" if changed else "kept", spec["list"], SEED, ver))
