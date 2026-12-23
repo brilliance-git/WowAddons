@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.19.0
+- **Best dungeon drop on the BiS tab.** When you have nothing from a list for a slot (two for rings and trinkets), that list's column adds its highest-ranked item for the slot that drops from a boss in a 5-man dungeon, marked *(best dungeon drop)*, under the BiS pick. Most BiS picks are raid drops now, so this is the target you can farm. Prot's column uses the Prot list and the other uses Arms or Fury, whichever is active. It isn't shown when the BiS itself drops in a dungeon, when nothing on the list does, or when you already have better. Needs ForeverDungeonJournal (or drops you've seen) to know where items drop.
+
 ## 1.18.1
 - **Your BiS items stay visible.** An item you have that's the top pick of its slot on a list (for example the top Prot boots) used to vanish from the dungeon panel, the raid boss panel and the Dungeons tab, since only items you still need were shown. It now stays, dimmed with your "have" mark, and the raid panel opens for a boss that drops it. It doesn't count as needed, so dungeon rankings and counts don't change. Other owned items, and items ranked below what you have, are still hidden. (The BiS and Compare tabs already showed them.)
 

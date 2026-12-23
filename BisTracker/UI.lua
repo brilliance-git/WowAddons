@@ -95,7 +95,7 @@ local function makeCell(i)
   return c
 end
 
-local function fillSide(b, li, id, rank, of, slot, noRank)
+local function fillSide(b, li, id, rank, of, slot, noRank, note)
   local tier = id and Lists.data[li].tiers and Lists.data[li].tiers[id]
   b.li, b.itemID = li, id
   if not id then
@@ -110,7 +110,7 @@ local function fillSide(b, li, id, rank, of, slot, noRank)
   local outgrown = Lists.Outgrown(li, id)
   local short = Lists.ShortRank({ rank = rank, of = of, tier = tier })
   local prefix = (short and not noRank) and ("|cff888888" .. short .. "|r ") or ""
-  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. ns.Core.HaveSuffix(id)
+  b.name:SetText(prefix .. ns.Core.ColoredName(id) .. ns.Core.HaveSuffix(id) .. (note or "")
     .. (outgrown and (ns.Core.Have(outgrown) and " |cff888888(have better)|r"
       or " |cff888888(your Valor upgrade is better)|r") or ""))
   b:SetAlpha(outgrown and 0.45 or 1)
@@ -132,6 +132,26 @@ local function bisInSlot(li, slot)
     if Lists.IsBiS(li, id) then out[#out + 1] = id end
   end
   return out
+end
+
+-- You have nothing from list li for this slot (two for rings and trinkets):
+-- its highest-ranked item there that drops in a 5-man dungeon, a target you
+-- can farm while the BiS is a raid drop. Nil when the BiS itself is one, or
+-- when nothing on the list drops in a dungeon.
+local DUNGEON_NOTE = " |cff66ccff(best dungeon drop)|r"
+local function dungeonPick(li, slot)
+  local ids = Lists.InSlot(li, slot)
+  local worn = (slot == "FINGER" or slot == "TRINKET") and 2 or 1
+  local have = 0
+  for _, id in ipairs(ids) do if ns.Core.Have(id) or Lists.ValorFor(id) then have = have + 1 end end
+  if have >= worn then return nil end
+  for _, id in ipairs(ids) do
+    if Sources.FromDungeon(id) then
+      if Lists.IsBiS(li, id) or Lists.Outgrown(li, id) then return nil end
+      return id
+    end
+  end
+  return nil
 end
 
 -- Every BiS pick on a list.
@@ -178,6 +198,13 @@ local function showSlots(bisOnly)
   for _, slot in ipairs(Lists.SLOT_ORDER) do
     local a = visible(1, bisOnly and bisInSlot(1, slot) or Lists.InSlot(1, slot))
     local b = visible(2, bisOnly and bisInSlot(2, slot) or Lists.InSlot(2, slot))
+    local picks = { {}, {} }
+    if bisOnly then
+      for li, ids in ipairs({ a, b }) do
+        local p = dungeonPick(li, slot)
+        if p then ids[#ids + 1] = p; picks[li][p] = true end
+      end
+    end
     local full = { Lists.InSlot(1, slot), Lists.InSlot(2, slot) }
     local count = math.max(#a, #b)
     for i = 1, count do
@@ -196,7 +223,8 @@ local function showSlots(bisOnly)
         -- Rank comes from the full slot list, so a co-BiS second pick keeps its place.
         local rank
         for r, x in ipairs(full[li]) do if x == ids[i] then rank = r end end
-        fillSide(side, li, ids[i], rank or i, #full[li], slot, bisOnly)
+        local pick = ids[i] and picks[li][ids[i]]
+        fillSide(side, li, ids[i], rank or i, #full[li], slot, bisOnly and not pick, pick and DUNGEON_NOTE)
       end
       c.row:Show()
       y = y + CELL_H

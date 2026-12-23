@@ -80,6 +80,14 @@ function Sources.For(itemID)
   return index[itemID]
 end
 
+-- Drops from a boss in a 5-man dungeon (not a raid), per the journal.
+function Sources.FromDungeon(itemID)
+  for _, s in ipairs(Sources.For(itemID) or {}) do
+    if s.dungeon and not Sources.IsRaid(s.dungeon) then return true end
+  end
+  return false
+end
+
 -- The journal's "Slot, Type" label for an item (used to tell its slot before
 -- the client has the item cached).
 function Sources.Label(itemID)
