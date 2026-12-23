@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.18.0
+- **Raids: the panel shows only the boss you're fighting.** Inside a raid it stays hidden until you pull a boss (encounter start, boss frames, or a boss you target in combat), then shows that boss's drops you still need, and only if it has any. It stays up after the kill so you can see what to roll on, and hides after a wipe or reset (not when you die while the raid fights on). Entering a raid prints one line with how many BiS items it holds. Dungeons work as before. Turn it off in Options ("In raids, show only the boss I'm fighting") or with `/bis raidfocus`.
+- **Set bonuses count in the sims.** For each item set with pieces in two or more slots, the set's best pieces are simmed together; the gain beyond the pieces' own gains is split over the set's pieces and shown as `set +X.X` in the tier. Biggest: Battlegear of Glory (+39 DPS Arms, +35 Fury, +59 EP Prot), Battlegear of Heroism (+43 DPS Fury), Spirit of Eskhandar (+21 Fury), Dal'Rend's Arms (+15 Fury). New tops: Arms Shoulders of Glory and Greaves of Glory.
+- All three lists re-simmed (Prot version 2, Arms 4, Fury 2): your saved copies are replaced once on login; `/bis restore Prot`, `Arms` or `Fury` brings an old one back. Prot's 440 defense set is unchanged.
+
 ## 1.17.0
 - **Fury is now ordered by WoWSims sims**, like Arms and Prot: every slot is simmed in WoWSims Forever's Pre-BiS and BiS Fury (dual wield) gear as a Tauren, with the off-hand imbue, and sorted by DPS. Tiers read `sim best` or `sim -X.X DPS`, then the guide's tier or `new pick`. Every guide item stays; new picks are added when they beat one.
 - New tops include Deathbringer (main hand), Eskhandar's Left Claw (off hand, Flurry Axe 0.4 DPS behind), Thaloruun, Crown of the Wild King, Nightwarden Bindings and Band of Fallen Ambition. Heart of Wyrmthalak stays the best trinket.

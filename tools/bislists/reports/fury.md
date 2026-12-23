@@ -7,23 +7,43 @@ Base sets: `prebis_fury` (969.1 DPS), `bis_fury` (1106.6 DPS)
 Each item is simmed in place of the base set's item in that slot (rings and trinkets alone, with the other slot empty). Δ is the DPS gain over the base set's item; the list is ordered by the average Δ over the base sets. EP uses the `Pre-BiS - Fury` weights.
 
 
+## Set bonuses
+
+Each set's best candidate per slot simmed together; bonus = that gain minus the pieces' own gains, averaged over the base sets and split evenly over the pieces. Each candidate piece of the set gets the share added to its Δ (labelled `set +X.X`). Credit assumes you wear all the pieces listed. A negative bonus is not credited: it means the pieces are worth less together than apart (for example defense, hit or avoidance past a cap), not that the set bonus hurts.
+
+| Set | Pieces | Bonus DPS | Per piece | Bonus prebis | Bonus bis |
+|---|---|---|---|---|---|
+| Battlegear of Heroism | Crown of Heroism, Spaulders of Heroism, Breastplate of Heroism, Gauntlets of Heroism, Legplates of Heroism, Battleboots of Heroism | +43.3 | +7.2 | +44.3 | +42.4 |
+| Battlegear of Glory | Helm of Glory, Shoulders of Glory, Breastplate of Glory, Gauntlets of Glory, Legplates of Glory, Greaves of Glory | +34.5 | +5.7 | +43.6 | +25.4 |
+| Spirit of Eskhandar | Eskhandar's Pelt, Eskhandar's Collar, Eskhandar's Right Claw, Eskhandar's Left Claw | +21.0 | +5.2 | +23.3 | +18.6 |
+| Dal'Rend's Arms | Dal'Rend's Sacred Charge, Dal'Rend's Tribal Guardian | +15.3 | +7.6 | +16.4 | +14.1 |
+| Battleplate of Glory | Greathelm of Glory, Pauldrons of Glory, Chestguard of Glory, Sabatons of Glory | +12.7 | +3.2 | +7.2 | +18.2 |
+| Devilsaur Armor | Devilsaur Gauntlets, Devilsaur Leggings | +10.8 | +5.4 | +0.0 | +21.7 |
+
+
 ## Head
 
 | # | Item | Avg Δ DPS | Δ prebis | Δ bis | Def | EP | Guide |
 |---|---|---|---|---|---|---|---|
 | 1 | Thaloruun, Crown of the Wild King (278488) | +0.5 | +0.9 | +0.0 |  | 167 | — |
 | 2 | Lionheart Helm (12640) | -5.9 | +0.0 | -11.9 |  | 137 | BiS |
-| 3 | Helm of Glory (280904) | -17.8 | -15.6 | -20.0 |  | 118 | — |
+| 3 | Helm of Glory (280904) | -12.1 | -15.6 | -20.0 |  | 118 | — |
 | 4 | Mask of Festering Madness (278237) | -22.5 | -16.9 | -28.2 |  | 88 | — |
 | 5 | Fury Visor (20521) | -23.0 | -16.9 | -29.2 |  | 88 | Good |
 | 6 | Greathelm of the Colossus (278258) | -24.3 | -17.5 | -31.1 |  | 90 | — |
 | 7 | Eye of Rend (12587) | -24.7 | -21.1 | -28.2 |  | 89 | Great |
-| 8 | Outlaw's Collar (279253) | -25.3 | -23.9 | -26.7 |  | 83 | — |
-| 9 | Crown of the Crescent Hunt (278302) | -26.7 | -21.0 | -32.4 |  | 76 | — |
-| 10 | Scarlet Executioner's Guise (284086) | -29.3 | -21.3 | -37.2 |  | 78 | — |
-| 11 | Ragefury Eyepatch (11735) | -30.0 | -28.7 | -31.3 |  | 76 | Good |
+| 8 | Crown of Heroism (226860) | -25.2 | -29.9 | -35.1 |  | 73 | — |
+| 9 | Outlaw's Collar (279253) | -25.3 | -23.9 | -26.7 |  | 83 | — |
+| 10 | Crown of the Crescent Hunt (278302) | -26.7 | -21.0 | -32.4 |  | 76 | — |
+| 11 | Scarlet Executioner's Guise (284086) | -29.3 | -21.3 | -37.2 |  | 78 | — |
+| 12 | Ragefury Eyepatch (11735) | -30.0 | -28.7 | -31.3 |  | 76 | Good |
 | cut | Crown of the Blackmaw (278960) | -30.5 | -27.9 | -33.0 |  | 78 | — |
+| cut | Crown of Tyranny (13359) | -32.5 | -29.9 | -35.1 |  | 72 | — |
+| cut | Moon Guard Warhelm (278524) | -32.6 | -29.7 | -35.4 |  | 74 | — |
 | cut | Helm of the Unbreakable (278315) | -35.0 | -29.6 | -40.4 | 8 | 75 | — |
+| cut | Greathelm of Glory (280910) | -35.0 | -34.4 | -42.0 | 11 | 68 | — |
+| cut | Roostkeeper's Visage (278273) | -35.7 | -33.3 | -38.2 | 11 | 70 | — |
+| cut | Helm of the Empty Vessel (278432) | -35.8 | -32.7 | -38.9 |  | 72 | — |
 | cut | Enchanted Thorium Helm (12620) | -49.5 | -45.5 | -53.5 | 9 | 26 | — |
 
 ## Shoulders
@@ -31,25 +51,32 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | # | Item | Avg Δ DPS | Δ prebis | Δ bis | Def | EP | Guide |
 |---|---|---|---|---|---|---|---|
 | 1 | Pauldrons of Shattered Summits (278915) | +15.6 | +24.6 | +6.6 |  | 117 | — |
-| 2 | Shoulders of Glory (280903) | +6.2 | +12.3 | +0.0 |  | 87 | — |
-| 3 | Thundercrest Pauldrons (278297) | +4.6 | +16.8 | -7.5 | 8 | 100 | — |
-| 4 | Shoulders of Glory (273946) | +3.0 | +8.9 | -2.9 |  | 77 | — |
+| 2 | Shoulders of Glory (280903) | +11.9 | +12.3 | +0.0 |  | 87 | — |
+| 3 | Shoulders of Glory (273946) | +8.7 | +8.9 | -2.9 |  | 77 | — |
+| 4 | Thundercrest Pauldrons (278297) | +4.6 | +16.8 | -7.5 | 8 | 100 | — |
 | 5 | Mantle of Desire (278968) | -0.1 | +9.3 | -9.5 |  | 81 | — |
 | 6 | Twin Fang Mantle (278660) | -1.4 | +7.6 | -10.3 |  | 74 | — |
 | 7 | Pit Lord Pauldrons (278613) | -1.9 | +8.6 | -12.4 | 8 | 86 | — |
-| 8 | Drake Root Pauldrons (278394) | -4.3 | +5.5 | -14.1 |  | 69 | — |
+| 8 | Spaulders of Heroism (226858) | -4.3 | -2.0 | -21.0 |  | 47 | — |
 | 9 | Dark Warder's Pauldrons (22241) | -9.2 | +0.0 | -18.3 |  | 53 | BiS |
 | 10 | Death's Clutch (14503) | -9.4 | +0.0 | -18.9 |  | 49 | Good |
 | 11 | Truestrike Shoulders (12927) | -12.2 | -1.7 | -22.7 |  | 49 | Great |
 | 12 | Razorsteel Shoulders (20517) | -15.1 | -4.6 | -25.5 |  | 39 | Option |
-| cut | Pauldrons of Glory (280909) | -10.2 | +2.2 | -22.6 | 8 | 61 | — |
+| cut | Drake Root Pauldrons (278394) | -4.3 | +5.5 | -14.1 |  | 69 | — |
+| cut | Pauldrons of Glory (280909) | -7.0 | +2.2 | -22.6 | 8 | 61 | — |
+| cut | Spaulders of the King's Hunt (278410) | -8.0 | +2.7 | -18.7 |  | 51 | — |
+| cut | Spaulders of Lost Paths (278421) | -9.8 | +1.0 | -20.6 |  | 48 | — |
+| cut | Pauldrons of Glory (273950) | -10.4 | -1.3 | -25.8 | 7 | 50 | — |
+| cut | Pauldrons of Zin-Azshari (278526) | -10.5 | +2.3 | -23.4 |  | 61 | — |
+| cut | Golden Mantle of the Dawn (19058) | -11.1 | -1.0 | -21.1 |  | 47 | — |
+| cut | Hermit's Pauldron (275737) | -12.3 | -1.7 | -22.8 |  | 48 | — |
 | cut | Dawnbringer Shoulders (12625) | -28.1 | -17.6 | -38.6 |  | 0 | — |
 
 ## Back
 
 | # | Item | Avg Δ DPS | Δ prebis | Δ bis | Def | EP | Guide |
 |---|---|---|---|---|---|---|---|
-| 1 | Eskhandar's Pelt (18204) | +4.1 | +6.9 | +1.4 |  | 65 | — |
+| 1 | Eskhandar's Pelt (18204) | +9.4 | +6.9 | +1.4 |  | 65 | — |
 | 2 | Cloak of the Unerring (278412) | +3.4 | +6.7 | +0.0 |  | 64 | — |
 | 3 | Omenfur Pelt (278962) | +0.6 | +3.6 | -2.4 |  | 53 | — |
 | 4 | Drape of the Black Thorn (278215) | -0.2 | +5.1 | -5.6 |  | 60 | — |
@@ -62,6 +89,13 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 11 | Blackveil Cape (11626) | -8.5 | -2.2 | -14.7 |  | 37 | Good |
 | 12 | Shroud of Domination (22337) | -9.5 | -3.1 | -16.0 |  | 37 | Option |
 | cut | Regent's Veil (278550) | -7.5 | -4.0 | -11.0 | 4 | 32 | — |
+| cut | Heliotrope Cloak (18496) | -9.7 | -4.3 | -15.2 |  | 32 | — |
+| cut | Chromatic Cloak (18509) | -9.7 | -4.3 | -15.2 |  | 32 | — |
+| cut | Fel Cape (279269) | -9.7 | -4.3 | -15.2 |  | 32 | — |
+| cut | Shifting Cloak (18511) | -10.7 | -4.9 | -16.4 |  | 29 | — |
+| cut | Stoneskin Gargoyle Cape (13397) | -11.9 | -5.5 | -18.3 |  | 29 | — |
+| cut | Shadewood Cloak (18328) | -12.2 | -5.7 | -18.7 |  | 29 | — |
+| cut | Waterlogged Burial Shroud (274612) | -12.5 | -6.5 | -18.4 |  | 28 | — |
 | cut | Mighty Cloak (10148) | -21.9 | -15.6 | -28.2 |  | 0 | — |
 
 ## Chest
@@ -72,15 +106,21 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 2 | Vest of the Lightless Sky (278509) | +0.9 | +5.4 | -3.7 |  | 146 | — |
 | 3 | Timbermaw Tunic (252484) | -3.2 | +0.0 | -6.5 |  | 135 | BiS |
 | 4 | Dynastic Breastplate (279486) | -8.6 | -3.4 | -13.8 |  | 122 | — |
-| 5 | Scarletfang Vest (278935) | -10.2 | -5.1 | -15.4 |  | 124 | — |
-| 6 | Dawn Armor (252483) | -10.7 | -6.2 | -15.1 |  | 111 | Great |
-| 7 | Savage Gladiator Chain (11726) | -13.0 | -9.2 | -16.7 |  | 106 | Good |
-| 8 | Breastplate of Bloodthirst (12757) | -14.6 | -8.4 | -20.8 |  | 104 | — |
-| 9 | Breastplate of Glory (280902) | -15.4 | -7.3 | -23.6 |  | 120 | — |
-| 10 | Cuirass of the Broken Oath (278275) | -16.9 | -13.5 | -20.3 |  | 93 | — |
-| 11 | Tombstone Breastplate (13944) | -18.1 | -14.5 | -21.7 |  | 90 | Option |
+| 5 | Breastplate of Glory (280902) | -9.7 | -7.3 | -23.6 |  | 120 | — |
+| 6 | Scarletfang Vest (278935) | -10.2 | -5.1 | -15.4 |  | 124 | — |
+| 7 | Dawn Armor (252483) | -10.7 | -6.2 | -15.1 |  | 111 | Great |
+| 8 | Savage Gladiator Chain (11726) | -13.0 | -9.2 | -16.7 |  | 106 | Good |
+| 9 | Breastplate of Bloodthirst (12757) | -14.6 | -8.4 | -20.8 |  | 104 | — |
+| 10 | Breastplate of Heroism (226862) | -15.5 | -16.2 | -29.2 |  | 85 | — |
+| 11 | Cuirass of the Broken Oath (278275) | -16.9 | -13.5 | -20.3 |  | 93 | — |
+| 12 | Tombstone Breastplate (13944) | -18.1 | -14.5 | -21.7 |  | 90 | Option |
+| cut | Onyxia Scale Breastplate (15141) | -18.1 | -14.3 | -21.9 |  | 90 | — |
 | cut | Chain of the Dark Elder (278314) | -18.7 | -13.3 | -24.1 |  | 94 | — |
 | cut | Dreambound Husk (278429) | -19.8 | -15.0 | -24.6 | 12 | 95 | — |
+| cut | Ogre Forged Hauberk (18530) | -21.0 | -17.5 | -24.5 |  | 83 | — |
+| cut | Chestguard of Glory (280908) | -23.3 | -19.8 | -33.2 | 10 | 74 | — |
+| cut | Tunic of the Restless (278449) | -24.3 | -18.5 | -30.2 |  | 75 | — |
+| cut | Convergence Plate (278500) | -25.6 | -18.5 | -32.8 |  | 85 | — |
 | cut | Dark Iron Plate (11604) | -52.1 | -45.9 | -58.3 |  | 0 | — |
 
 ## Wrists
@@ -94,11 +134,19 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 5 | Kindred Bands (278499) | -3.5 | +0.3 | -7.4 |  | 49 | — |
 | 6 | Battleborn Armbraces (12936) | -4.0 | +0.0 | -8.1 |  | 49 | BiS |
 | 7 | Forest Stalker's Bracers (19587) | -4.7 | +1.9 | -11.3 |  | 56 | — |
-| 8 | Forest Stalker's Bracers (19589) | -7.1 | -0.0 | -14.2 |  | 49 | — |
-| 9 | Bracers of Borrowed Power (280211) | -7.8 | -0.1 | -15.5 |  | 50 | — |
-| 10 | Vambraces of the Sadist (13400) | -7.9 | -1.1 | -14.6 |  | 47 | Good |
-| 11 | Berserker Bracers (19580) | -8.6 | -0.8 | -16.4 |  | 49 | — |
+| 8 | Stillwind's Bindings (278502) | -5.0 | -1.9 | -8.0 |  | 42 | — |
+| 9 | Forest Stalker's Bracers (19589) | -7.1 | -0.0 | -14.2 |  | 49 | — |
+| 10 | Bracers of Borrowed Power (280211) | -7.8 | -0.1 | -15.5 |  | 50 | — |
+| 11 | Vambraces of the Sadist (13400) | -7.9 | -1.1 | -14.6 |  | 47 | Good |
 | 12 | Bracers of the Eclipse (18375) | -10.9 | -3.3 | -18.5 |  | 41 | Option |
+| cut | Bands of the Abyss (278435) | -8.4 | -1.4 | -15.5 |  | 45 | — |
+| cut | Berserker Bracers (19580) | -8.6 | -0.8 | -16.4 |  | 49 | — |
+| cut | Forest Stalker's Bracers (19590) | -10.1 | -2.1 | -18.2 |  | 41 | — |
+| cut | Berserker Bracers (19581) | -11.4 | -3.8 | -19.0 |  | 41 | — |
+| cut | Warpwood Bracers (270124) | -11.6 | -4.0 | -19.1 |  | 39 | — |
+| cut | Astral Bindings (278300) | -12.5 | -3.6 | -21.4 | 6 | 43 | — |
+| cut | Windtalker's Wristguards (19582) | -12.9 | -4.4 | -21.4 |  | 38 | — |
+| cut | Gordok Bracers of Power (18533) | -12.9 | -4.4 | -21.4 |  | 37 | — |
 | cut | Bracers of Valor (16735) | -18.3 | -10.0 | -26.7 | 2 | 20 | — |
 
 ## Hands
@@ -107,16 +155,24 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 |---|---|---|---|---|---|---|---|
 | 1 | Great-Horn Gauntlets (278537) | +0.5 | +1.1 | +0.0 |  | 99 | — |
 | 2 | Grips of Fading Life (278239) | -3.6 | -3.8 | -3.4 |  | 105 | — |
-| 3 | Gloves of Stolen Divinity (280209) | -5.8 | -5.3 | -6.3 |  | 98 | — |
-| 4 | Talons of the Iron Raven (279503) | -8.1 | -5.1 | -11.2 | 7 | 108 | — |
-| 5 | Gloves of Bitter Service (278464) | -8.6 | -6.0 | -11.2 | 10 | 79 | — |
-| 6 | Godhunter Grips (278390) | -9.0 | -8.4 | -9.7 |  | 80 | — |
-| 7 | Devilsaur Gauntlets (15063) | -10.1 | +0.0 | -20.2 |  | 60 | BiS |
-| 8 | Gauntlets of Glory (280899) | -12.4 | -11.0 | -13.7 |  | 89 | — |
-| 9 | Starbreaker Gauntlets (278496) | -12.5 | -12.3 | -12.8 |  | 82 | — |
-| 10 | Gauntlets of Glory (273945) | -15.7 | -14.4 | -17.0 |  | 79 | — |
-| 11 | Gauntlets of Heroism (226861) | -16.2 | -16.2 | -16.2 |  | 71 | Good |
+| 3 | Devilsaur Gauntlets (15063) | -4.7 | +0.0 | -20.2 |  | 60 | BiS |
+| 4 | Gloves of Stolen Divinity (280209) | -5.8 | -5.3 | -6.3 |  | 98 | — |
+| 5 | Gauntlets of Glory (280899) | -6.6 | -11.0 | -13.7 |  | 89 | — |
+| 6 | Talons of the Iron Raven (279503) | -8.1 | -5.1 | -11.2 | 7 | 108 | — |
+| 7 | Gloves of Bitter Service (278464) | -8.6 | -6.0 | -11.2 | 10 | 79 | — |
+| 8 | Gauntlets of Heroism (226861) | -9.0 | -16.2 | -16.2 |  | 71 | Good |
+| 9 | Godhunter Grips (278390) | -9.0 | -8.4 | -9.7 |  | 80 | — |
+| 10 | Gauntlets of Glory (273945) | -9.9 | -14.4 | -17.0 |  | 79 | — |
+| 11 | Starbreaker Gauntlets (278496) | -12.5 | -12.3 | -12.8 |  | 82 | — |
 | 12 | Timbermaw Brawlers (19049) | -16.4 | -15.8 | -17.1 |  | 70 | Option |
+| cut | Longwatch Handguards (278205) | -12.6 | -12.8 | -12.5 |  | 78 | — |
+| cut | Gemcutter's Grips (278918) | -14.2 | -14.3 | -14.1 |  | 78 | — |
+| cut | Huntmaster's Gauntlets (278277) | -17.1 | -14.1 | -20.1 |  | 76 | — |
+| cut | Death Grips (18722) | -20.0 | -17.6 | -22.5 |  | 57 | — |
+| cut | Mooncrusher Handguards (278924) | -21.4 | -18.7 | -24.2 | 8 | 63 | — |
+| cut | Reiver Claws (13162) | -21.5 | -21.5 | -21.6 |  | 56 | — |
+| cut | Bloodmail Gauntlets (14615) | -21.5 | -21.5 | -21.6 |  | 56 | — |
+| cut | Gargoyle Slashers (13957) | -22.2 | -22.1 | -22.3 |  | 54 | — |
 | cut | Stonegrip Gauntlets (13072) | -34.9 | -33.1 | -36.7 | 10 | 20 | — |
 
 ## Waist
@@ -133,7 +189,15 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 8 | Valiant's Waistguard (272403) | -7.6 | +0.0 | -15.3 |  | 72 | BiS |
 | 9 | Belt of Faded Steps (278416) | -7.9 | +0.5 | -16.4 |  | 71 | — |
 | 10 | Might of the Timbermaw (19044) | -9.3 | -0.5 | -18.1 |  | 70 | — |
-| 11 | Omokk's Girth Restrainer (13959) | -10.9 | -2.8 | -19.0 |  | 62 | Good |
+| 11 | Waistguard of Hidden Splendor (278916) | -9.3 | -2.8 | -15.8 |  | 63 | — |
+| 12 | Omokk's Girth Restrainer (13959) | -10.9 | -2.8 | -19.0 |  | 62 | Good |
+| cut | Marksman's Girdle (22232) | -10.4 | -4.7 | -16.0 |  | 53 | — |
+| cut | Cord of Ancient Burden (278497) | -11.6 | -4.1 | -19.1 | 12 | 60 | — |
+| cut | Girdle of the Drowned (278424) | -12.2 | -5.9 | -18.5 |  | 52 | — |
+| cut | Warpwood Binding (18393) | -12.4 | -5.7 | -19.2 |  | 54 | — |
+| cut | Cloudrunner Girdle (13252) | -14.9 | -6.4 | -23.4 |  | 52 | — |
+| cut | Prowler's Leather Waistguard (252473) | -15.8 | -7.0 | -24.7 |  | 51 | — |
+| cut | Cliff Walker's Cinch (260184) | -16.3 | -6.2 | -26.5 |  | 51 | — |
 | cut | Girdle of Uther (13077) | -21.2 | -11.5 | -31.0 |  | 35 | — |
 
 ## Legs
@@ -142,35 +206,50 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 |---|---|---|---|---|---|---|---|
 | 1 | Mortal King Legguards (278486) | +1.9 | +3.7 | +0.0 |  | 147 | — |
 | 2 | Titanic Leggings (22385) | -0.5 | +6.7 | -7.6 |  | 131 | — |
-| 3 | Legplates of Glory (280901) | -8.9 | -2.8 | -15.1 |  | 105 | — |
-| 4 | Leggings of the White Summit (278319) | -10.3 | -4.0 | -16.6 |  | 102 | — |
-| 5 | Undertow Legplates (278932) | -11.2 | -8.4 | -14.1 |  | 109 | — |
-| 6 | Dusksong Dungarees (278294) | -12.1 | -10.7 | -13.5 |  | 103 | — |
-| 7 | Devilsaur Leggings (15062) | -12.9 | +0.0 | -25.8 |  | 78 | BiS |
-| 8 | Legplates of Glory (273944) | -14.0 | -8.6 | -19.4 |  | 89 | — |
-| 9 | Warbear Woolies (15065) | -17.8 | -14.9 | -20.7 |  | 92 | — |
-| 10 | Greatbear Legguards (278958) | -18.7 | -16.8 | -20.6 | 10 | 89 | — |
-| 11 | Legplates of Heroism (226859) | -22.0 | -18.0 | -26.0 |  | 80 | Option |
+| 3 | Legplates of Glory (280901) | -3.2 | -2.8 | -15.1 |  | 105 | — |
+| 4 | Devilsaur Leggings (15062) | -7.5 | +0.0 | -25.8 |  | 78 | BiS |
+| 5 | Legplates of Glory (273944) | -8.3 | -8.6 | -19.4 |  | 89 | — |
+| 6 | Leggings of the White Summit (278319) | -10.3 | -4.0 | -16.6 |  | 102 | — |
+| 7 | Undertow Legplates (278932) | -11.2 | -8.4 | -14.1 |  | 109 | — |
+| 8 | Dusksong Dungarees (278294) | -12.1 | -10.7 | -13.5 |  | 103 | — |
+| 9 | Legplates of Heroism (226859) | -14.7 | -18.0 | -26.0 |  | 80 | Option |
+| 10 | Cloudkeeper Legplates (14554) | -16.5 | -13.8 | -19.2 |  | 78 | — |
+| 11 | Leggings of Borrowed Flesh (278436) | -16.8 | -16.1 | -17.6 |  | 86 | — |
 | 12 | Handcrafted Mastersmith Leggings (13498) | -23.9 | -21.0 | -26.8 |  | 78 | Good |
+| cut | Warbear Woolies (15065) | -17.8 | -14.9 | -20.7 |  | 92 | — |
+| cut | Greatbear Legguards (278958) | -18.7 | -16.8 | -20.6 | 10 | 89 | — |
+| cut | Blademaster Leggings (12963) | -18.9 | -13.7 | -24.1 |  | 73 | — |
+| cut | Legplates of Predatory Instinct (278411) | -20.3 | -12.0 | -28.6 |  | 78 | — |
+| cut | Azerothium Legplates (279265) | -20.8 | -17.5 | -24.1 |  | 83 | — |
+| cut | Legguards of the Chromatic Defier (12903) | -22.1 | -19.4 | -24.9 |  | 72 | — |
+| cut | Champion's Legplates (250598) | -25.0 | -22.1 | -27.8 |  | 71 | — |
+| cut | Pristine Scorpid Leggings (252606) | -25.0 | -22.1 | -27.8 |  | 71 | — |
 | cut | Enchanted Thorium Leggings (12619) | -35.2 | -31.2 | -39.3 | 8 | 44 | — |
 
 ## Feet
 
 | # | Item | Avg Δ DPS | Δ prebis | Δ bis | Def | EP | Guide |
 |---|---|---|---|---|---|---|---|
-| 1 | Greaves of Glory (280900) | +3.4 | +6.8 | +0.0 |  | 84 | — |
-| 2 | Greaves of Glory (273947) | +1.4 | +4.8 | -2.1 |  | 78 | — |
+| 1 | Greaves of Glory (280900) | +9.2 | +6.8 | +0.0 |  | 84 | — |
+| 2 | Greaves of Glory (273947) | +7.1 | +4.8 | -2.1 |  | 78 | — |
 | 3 | Direclaw Greaves (278459) | -1.7 | +7.5 | -10.9 |  | 87 | — |
 | 4 | Stillwater Striders (278930) | -2.1 | +5.1 | -9.4 |  | 76 | — |
-| 5 | Pulsewalker Boots (278919) | -3.6 | +3.9 | -11.1 |  | 72 | — |
-| 6 | Grovewalker Treads (278211) | -4.8 | +4.9 | -14.4 |  | 73 | — |
-| 7 | Foreststalker Treads (278480) | -5.9 | +2.0 | -13.8 |  | 67 | — |
-| 8 | Earthshaker Sabatons (278961) | -7.8 | +1.7 | -17.3 |  | 70 | — |
-| 9 | Furbolg Berserker's Boots (287033) | -9.6 | +0.0 | -19.2 |  | 63 | BiS |
-| 10 | Battleboots of Heroism (226857) | -9.9 | -0.1 | -19.7 |  | 61 | BiS |
+| 5 | Battleboots of Heroism (226857) | -2.7 | -0.1 | -19.7 |  | 61 | BiS |
+| 6 | Pulsewalker Boots (278919) | -3.6 | +3.9 | -11.1 |  | 72 | — |
+| 7 | Grovewalker Treads (278211) | -4.8 | +4.9 | -14.4 |  | 73 | — |
+| 8 | Foreststalker Treads (278480) | -5.9 | +2.0 | -13.8 |  | 67 | — |
+| 9 | Earthshaker Sabatons (278961) | -7.8 | +1.7 | -17.3 |  | 70 | — |
+| 10 | Furbolg Berserker's Boots (287033) | -9.6 | +0.0 | -19.2 |  | 63 | BiS |
 | 11 | Windreaver Greaves (13967) | -12.2 | -2.5 | -22.0 |  | 51 | Good |
 | 12 | Battlechaser's Greaves (12555) | -13.3 | -2.4 | -24.1 |  | 53 | Good |
+| cut | Boots of Emerald Lightning (278444) | -8.7 | +1.2 | -18.5 |  | 58 | — |
 | cut | Rootbreaker Boots (278214) | -9.6 | +0.8 | -19.9 |  | 63 | — |
+| cut | Sabatons of Glory (280906) | -10.3 | -3.2 | -23.7 | 10 | 52 | — |
+| cut | Ashleaf Treads (278409) | -11.5 | -1.4 | -21.7 | 8 | 55 | — |
+| cut | Monolith Sabatons (278439) | -12.2 | -2.8 | -21.7 | 10 | 54 | — |
+| cut | Boots of Hidden Tracks (278503) | -13.0 | -4.4 | -21.6 |  | 51 | — |
+| cut | Apprentice's Protective Treads (280078) | -13.0 | -4.3 | -21.7 |  | 50 | — |
+| cut | Scalegut Treaders (275618) | -14.1 | -3.3 | -24.9 |  | 52 | — |
 | cut | Sapphiron's Scale Boots (13070) | -16.4 | -5.7 | -27.1 |  | 46 | — |
 
 ## Neck
@@ -179,18 +258,24 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 |---|---|---|---|---|---|---|---|
 | 1 | Locket of Forbidden Love (279498) | +5.6 | +11.2 | +0.0 |  | 88 | — |
 | 2 | Riptide Pendant (278933) | -2.2 | +4.0 | -8.5 |  | 69 | — |
-| 3 | Onyxia Tooth Pendant (18404) | -2.8 | +3.5 | -9.2 |  | 60 | — |
-| 4 | Seed of Unreason (278271) | -2.9 | +3.3 | -9.1 |  | 68 | — |
-| 5 | Gorget of Remorse (278475) | -4.0 | +4.3 | -12.4 |  | 72 | — |
-| 6 | Skywarden Pendant (278298) | -5.3 | +1.8 | -12.3 |  | 55 | — |
-| 7 | Mark of Fordring (15411) | -6.3 | +0.0 | -12.5 |  | 58 | BiS |
-| 8 | Amulet of the Darkmoon (19491) | -7.2 | -1.0 | -13.5 |  | 54 | BiS |
-| 9 | Eskhandar's Collar (18205) | -7.6 | -1.3 | -13.9 |  | 54 | — |
+| 3 | Eskhandar's Collar (18205) | -2.4 | -1.3 | -13.9 |  | 54 | — |
+| 4 | Onyxia Tooth Pendant (18404) | -2.8 | +3.5 | -9.2 |  | 60 | — |
+| 5 | Seed of Unreason (278271) | -2.9 | +3.3 | -9.1 |  | 68 | — |
+| 6 | Gorget of Remorse (278475) | -4.0 | +4.3 | -12.4 |  | 72 | — |
+| 7 | Skywarden Pendant (278298) | -5.3 | +1.8 | -12.3 |  | 55 | — |
+| 8 | Mark of Fordring (15411) | -6.3 | +0.0 | -12.5 |  | 58 | BiS |
+| 9 | Amulet of the Darkmoon (19491) | -7.2 | -1.0 | -13.5 |  | 54 | BiS |
 | 10 | Hunter's Trophy (278980) | -10.2 | -2.9 | -17.5 |  | 47 | — |
 | 11 | Beads of Ogre Might (22150) | -12.5 | -5.8 | -19.3 |  | 41 | Good |
 | 12 | Emberfury Talisman (12929) | -15.0 | -8.7 | -21.3 |  | 32 | Option |
 | cut | Great Bear's Mark (278323) | -10.3 | -3.8 | -16.9 | 5 | 50 | — |
 | cut | Pendant of Celerity (22340) | -13.5 | -7.1 | -20.0 |  | 34 | — |
+| cut | Artifact Seeker's Pendant (277202) | -14.9 | -8.0 | -21.8 |  | 33 | — |
+| cut | Tempest Talisman (18317) | -15.0 | -8.7 | -21.3 |  | 32 | — |
+| cut | Whisperchain Amulet (278453) | -15.0 | -8.7 | -21.3 |  | 32 | — |
+| cut | Skibi's Pendant (13089) | -15.0 | -7.6 | -22.5 |  | 33 | — |
+| cut | Sentimental Locket (276740) | -15.2 | -8.5 | -22.0 |  | 32 | — |
+| cut | Imperial Jewel (11933) | -16.9 | -9.7 | -24.2 |  | 32 | — |
 
 ## Rings
 
@@ -203,13 +288,18 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 5 | Warden's Signet of Ferocity (275981) | -2.9 | +3.3 | -9.1 |  | 52 | — |
 | 6 | Watcher's Signet of Ferocity (275976) | -4.6 | +1.7 | -10.8 |  | 47 | — |
 | 7 | Cutthroat's Signet (272408) | -5.1 | +0.0 | -10.2 |  | 41 | BiS |
-| 8 | Blackstone Ring (17713) | -7.8 | -1.6 | -14.1 |  | 37 | Good |
-| 9 | The Uncertain Circle (278945) | -8.9 | -4.9 | -12.8 |  | 55 | — |
-| 10 | Magni's Will (12548) | -10.0 | -5.6 | -14.4 |  | 47 | Good |
-| 11 | Painweaver Band (13098) | -11.0 | -6.9 | -15.0 |  | 44 | Good |
+| 8 | Tracker's Signet of Ferocity (275972) | -6.5 | -0.3 | -12.7 |  | 41 | — |
+| 9 | Blackstone Ring (17713) | -7.8 | -1.6 | -14.1 |  | 37 | Good |
+| 10 | The Uncertain Circle (278945) | -8.9 | -4.9 | -12.8 |  | 55 | — |
+| 11 | Magni's Will (12548) | -10.0 | -5.6 | -14.4 |  | 47 | Good |
+| 12 | Painweaver Band (13098) | -11.0 | -6.9 | -15.0 |  | 44 | Good |
+| cut | Signet of the Soulless Rider (284102) | -10.8 | -5.3 | -16.2 |  | 39 | — |
 | cut | Engraved Band (260219) | -11.3 | -5.9 | -16.8 |  | 47 | — |
 | cut | Protector's Band (19514) | -11.5 | -6.5 | -16.5 |  | 45 | — |
 | cut | Ring of Violet Diamonds (278921) | -13.2 | -8.0 | -18.4 |  | 48 | — |
+| cut | Protector's Band (19516) | -14.5 | -9.2 | -19.8 |  | 37 | — |
+| cut | Queen Guard's Royal Seal (284282) | -14.6 | -8.9 | -20.3 |  | 38 | — |
+| cut | Ring of Root and Star (278506) | -14.8 | -9.1 | -20.4 | 4 | 41 | — |
 | cut | Ring of Protection (15855) | -27.2 | -21.6 | -32.7 |  | 0 | — |
 
 ## Trinkets
@@ -229,7 +319,13 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 11 | Right Tusk of Umbrinoth (280573) | -12.6 | -13.8 | -11.4 |  | 26 | — |
 | 12 | Seal of the Dawn (13209) | -20.3 | -22.2 | -18.4 |  | 0 | Good |
 | cut | Vigilance Charm (18370) | -13.0 | -15.0 | -11.0 |  | 22 | — |
+| cut | Scalding Flamehoof (280074) | -13.9 | -15.0 | -12.8 |  | 16 | — |
 | cut | Prism of Duality (278304) | -14.3 | -15.8 | -12.9 |  | 20 | — |
+| cut | Winds of Tanaris (286556) | -15.0 | -17.0 | -13.0 |  | 16 | — |
+| cut | Frozen Heart of the Mountain (249469) | -15.2 | -17.7 | -12.8 |  | 15 | — |
+| cut | Left Tusk of Umbrinoth (278990) | -15.2 | -17.5 | -13.0 |  | 19 | — |
+| cut | Smolderweb's Eye (13213) | -15.3 | -17.4 | -13.1 |  | 17 | — |
+| cut | Emblem of Slamming (275009) | -15.7 | -17.7 | -13.7 |  | 14 | — |
 | cut | Shard of the Splithooves (10659) | -20.3 | -22.2 | -18.4 |  | 0 | — |
 | cut | Demon's Blood (10779) | -20.3 | -22.2 | -18.4 | 4 | 0 | — |
 
@@ -242,22 +338,28 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 3 | Rumination (278218) | -4.8 | +3.1 | -12.6 |  | 674 | — |
 | 4 | Yjn'raathma, Sword of the Still Wind (278224) | -7.3 | +1.9 | -16.5 |  | 681 | — |
 | 5 | Persuader (22384) | -8.4 | +0.0 | -16.7 |  | 625 | BiS |
-| 6 | Dreadmire Hatchet (278227) | -13.0 | -4.8 | -21.1 |  | 677 | — |
-| 7 | Ironfoe (11684) | -13.7 | -9.8 | -17.6 |  | 548 | BiS |
-| 8 | Stormwraith's Talon (278220) | -32.0 | -22.2 | -41.7 |  | 702 | — |
-| 9 | Sword of Zeal (6622) | -32.5 | -22.3 | -42.7 |  | 522 | Good |
-| 10 | Sacred Glade Talwar (278447) | -34.7 | -27.4 | -42.0 |  | 687 | — |
-| 11 | Dal'Rend's Sacred Charge (12940) | -35.7 | -28.5 | -42.8 |  | 563 | Great |
+| 6 | Teebu's Blazing Longsword (1728) | -8.4 | -0.3 | -16.6 |  | 596 | — |
+| 7 | Dreadmire Hatchet (278227) | -13.0 | -4.8 | -21.1 |  | 677 | — |
+| 8 | Ironfoe (11684) | -13.7 | -9.8 | -17.6 |  | 548 | BiS |
+| 9 | Dal'Rend's Sacred Charge (12940) | -28.1 | -28.5 | -42.8 |  | 563 | Great |
+| 10 | Stormwraith's Talon (278220) | -32.0 | -22.2 | -41.7 |  | 702 | — |
+| 11 | Sword of Zeal (6622) | -32.5 | -22.3 | -42.7 |  | 522 | Good |
 | 12 | Skullforge Reaver (13361) | -54.4 | -46.0 | -62.7 |  | 522 | Good |
+| cut | Sacred Glade Talwar (278447) | -34.7 | -27.4 | -42.0 |  | 687 | — |
 | cut | Amalgamation Splitter (280207) | -52.0 | -43.9 | -60.1 |  | 674 | — |
+| cut | Eskhandar's Right Claw (18203) | -57.6 | -56.0 | -69.6 |  | 650 | — |
+| cut | Quel'Serrar (18348) | -61.1 | -52.8 | -69.5 |  | 650 | — |
+| cut | Felstriker (12590) | -95.2 | -89.3 | -101.1 |  | 576 | — |
 | cut | Edge of Obsession (278670) | -95.7 | -89.9 | -101.6 |  | 674 | — |
 | cut | Dawn's Edge (12774) | -96.0 | -87.2 | -104.8 |  | 491 | — |
+| cut | Deceit (228162) | -119.4 | -113.4 | -125.3 |  | 650 | — |
+| cut | Alcor's Sunrazor (14555) | -144.0 | -136.8 | -151.1 |  | 576 | — |
 
 ## Off hand
 
 | # | Item | Avg Δ DPS | Δ prebis | Δ bis | Def | EP | Guide |
 |---|---|---|---|---|---|---|---|
-| 1 | Eskhandar's Left Claw (18202) | -2.9 | +1.8 | -7.5 |  | 681 | — |
+| 1 | Eskhandar's Left Claw (18202) | +2.4 | +1.8 | -7.5 |  | 681 | — |
 | 2 | Flurry Axe (871) | -3.3 | +0.0 | -6.6 |  | 444 | BiS |
 | 3 | Riftbite (278665) | -4.3 | +1.8 | -10.4 |  | 650 | — |
 | 4 | Ironwood Blade (279259) | -6.7 | -1.1 | -12.2 |  | 631 | — |
@@ -267,7 +369,15 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | 8 | Greenhammer (279261) | -12.2 | -6.9 | -17.4 |  | 627 | — |
 | 9 | Sonya's Darkened Glaive (269027) | -12.2 | -7.8 | -16.6 |  | 650 | — |
 | 10 | Mirah's Song (15806) | -13.1 | -7.7 | -18.5 |  | 541 | Good |
-| 11 | Dal'Rend's Tribal Guardian (12939) | -23.6 | -18.4 | -28.9 | 7 | 522 | Good |
+| 11 | Dal'Rend's Tribal Guardian (12939) | -16.0 | -18.4 | -28.9 | 7 | 522 | Good |
+| cut | Cinderedge Crescent (280029) | -16.7 | -12.3 | -21.0 |  | 552 | — |
+| cut | Protector's Sword (19554) | -17.8 | -11.9 | -23.8 |  | 551 | — |
+| cut | Heartseeker (12783) | -19.1 | -14.1 | -24.0 |  | 561 | — |
+| cut | Tooth of the Matriarch (280021) | -21.9 | -17.2 | -26.6 |  | 555 | — |
+| cut | King Mosh's Tooth (286613) | -23.5 | -17.6 | -29.5 |  | 546 | — |
+| cut | Glacial Blade (19099) | -25.7 | -18.9 | -32.6 |  | 556 | — |
+| cut | Electrified Dagger (19100) | -26.2 | -18.9 | -33.4 |  | 556 | — |
+| cut | The Lobotomizer (19324) | -28.6 | -23.5 | -33.8 |  | 548 | — |
 
 ## Ranged
 
@@ -284,5 +394,8 @@ Each item is simmed in place of the base set's item in that slot (rings and trin
 | cut | Skypierce Javelin (287070) | -5.7 | -2.6 | -8.8 |  | 22 | — |
 | cut | Riphook (12653) | -6.0 | -1.4 | -10.7 |  | 22 | — |
 | cut | Starlight Throwing Knives (278540) | -6.0 | -1.4 | -10.7 | 4 | 22 | — |
+| cut | Guttbuster (13139) | -6.4 | -2.8 | -9.9 |  | 20 | — |
 | cut | Stinging Bow (10624) | -6.4 | -2.0 | -10.7 |  | 21 | — |
+| cut | Skull Splitting Crossbow (13039) | -6.4 | -2.0 | -10.7 |  | 21 | — |
+| cut | Flightblade Throwing Axe (13173) | -7.1 | -2.7 | -11.4 |  | 20 | — |
 | cut | Gorewood Bow (16996) | -10.3 | -6.0 | -14.6 |  | 10 | — |

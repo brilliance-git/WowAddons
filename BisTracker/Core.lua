@@ -19,6 +19,7 @@ local DEFAULTS = {
   raids = {},           -- [normalised name] = true for instances the game called a raid
   raidOverride = {},    -- [normalised name] = true/false, from /bis raid
   panel = true,         -- show the dungeon panel inside dungeons
+  raidFocus = true,     -- in raids the panel shows only the boss you're fighting
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
   tab = "bis",          -- main window tab: "bis", "compare" or "dungeons"
@@ -766,7 +767,8 @@ local function onEvent(_, event, ...)
                           "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
                           "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
                           "ENCOUNTER_START",
-                          "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED" }) do
+                          "ENCOUNTER_END", "BOSS_KILL", "PLAYER_TARGET_CHANGED",
+                          "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }) do
       Step("RegisterEvent " .. ev)
       local ok = pcall(f.RegisterEvent, f, ev)
       if not ok then ns.Log.Add("init", "event not available:", ev) end
@@ -838,18 +840,30 @@ local function onEvent(_, event, ...)
   elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
     ns.Dungeon.OnSubzone()
   elseif event == "ENCOUNTER_START" then
-    ns.Dungeon.Seen(Core.Plain(select(2, ...)))
+    local name = Core.Plain(select(2, ...))
+    ns.Dungeon.Seen(name)
+    ns.Dungeon.Engage(name, "encounter")
+  elseif event == "PLAYER_REGEN_DISABLED" or event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
+    ns.Dungeon.CheckEngage(event == "PLAYER_REGEN_DISABLED" and "combat" or "boss frames")
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    -- Out of combat and alive with the boss still up: a wipe or a reset.
+    -- (Dead, you drop combat while the raid fights on.)
+    if ns.Dungeon.Engaged() and not Core.Plain(UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
+      ns.Dungeon.Disengage("left combat")
+    end
   elseif event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_HEALTH" and Core.Plain((...)) == "target") then
     -- Your target is a dead boss: count it as killed.
     if ns.Dungeon.Active() then
       local name, dead, player = Core.UnitInfo("target")
       if name and not player then ns.Dungeon.Seen(name) end
       if name and dead then ns.Dungeon.Killed(name) end
+      if name and not dead and not player and event == "PLAYER_TARGET_CHANGED" then ns.Dungeon.CheckEngage("target") end
     end
   elseif event == "ENCOUNTER_END" then
     local _, name, _, _, success = ...
     name, success = Core.Plain(name), Core.Plain(success)
-    if success == 1 and name then ns.Dungeon.Killed(name) end
+    if success == 1 and name then ns.Dungeon.Killed(name)
+    elseif success == 0 then ns.Dungeon.Disengage("encounter end") end
   elseif event == "BOSS_KILL" then
     local name = Core.Plain(select(2, ...))
     if name then ns.Dungeon.Killed(name) end
@@ -872,6 +886,7 @@ local HELP = {
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
+  "/bis raidfocus - in raids, show only the boss you're fighting (on) or every boss (off)",
   "/bis options - the settings panel (also the Options button on the window)",
   "/bis minimap - show/hide the minimap button (keybinds: Key Bindings > BiS Tracker)",
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
@@ -926,6 +941,10 @@ SlashCmdList.BISTRACKER = function(msg)
     Core.SetSpec(cmd == "spec" and rest or cmd)
   elseif cmd == "raids" or cmd == "dungeons" or cmd == "both" then
     ns.UI.SetDungeonMode(cmd == "both" and "all" or cmd)
+  elseif cmd == "raidfocus" then
+    BisTrackerDB.raidFocus = BisTrackerDB.raidFocus == false
+    print("raids: the panel shows " .. (BisTrackerDB.raidFocus and "only the boss you're fighting." or "every boss, like dungeons."))
+    if ns.Dungeon.Active() then ns.Dungeon.Reset() end
   elseif cmd == "raid" then
     local name = Sources.FindDungeon(rest) or rest
     if name == "" then print("usage: /bis raid <dungeon name> - flips whether it counts as a raid"); return end

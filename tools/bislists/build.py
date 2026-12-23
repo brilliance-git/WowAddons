@@ -256,13 +256,14 @@ def seed_block(text, name):
 
 def parse_tier(tier):
     """(guide tier, is it from the guide) from a tier label, including the
-    labels this script writes: "440 set · sim -3.1 EP · +10 def · guide BiS",
+    labels this script writes: "440 set · sim -3.1 EP · set +2.0 · +10 def · guide BiS",
     "sim best · new pick"."""
     t = re.sub(r"^\d+ set\s*·\s*", "", tier.strip())
     lm = re.match(r"^sim [^·]*·\s*(.*)$", t)
     if not lm:
         return tier.strip(), True
-    rest = re.sub(r"^\+\d+ def\s*(·\s*)?", "", lm.group(1).strip()).strip()
+    rest = re.sub(r"^set [+-][\d.]+\s*(·\s*)?", "", lm.group(1).strip()).strip()
+    rest = re.sub(r"^\+\d+ def\s*(·\s*)?", "", rest).strip()
     if rest == "new pick":
         return "", False
     if rest.startswith("guide"):
@@ -388,6 +389,7 @@ def main():
     ap.add_argument("--max", type=int, default=12, help="most items kept per slot")
     ap.add_argument("--defense", type=int, default=None, help="defense target (prot default 440)")
     ap.add_argument("--talent-defense", type=int, default=None, help="defense from talents (prot default 20)")
+    ap.add_argument("--no-sets", action="store_true", help="don't sim set bonuses")
     ap.add_argument("--wowsims", default=os.path.join(HERE, ".wowsims"), help="wowsims/forever checkout")
     ap.add_argument("--no-update", action="store_true", help="don't git pull the WoWSims checkout")
     ap.add_argument("--apply", action="store_true", help="rewrite the list in BisTracker/Seed.lua")
@@ -523,6 +525,61 @@ def main():
         simmed.sort(key=lambda x: -x[0])
         scored[sec] = (simmed, unsimmed, notes)
 
+    # Set bonuses. Items are simmed one at a time, which can't show a set
+    # bonus, so for every item set with candidates in two or more slots, the
+    # best candidate of the set in each slot is simmed together in each base
+    # set. The bonus is that gain minus the pieces' own gains, worked out per
+    # base set (a base set already wearing the set shows little bonus, since
+    # its pieces were already credited by the others breaking it) and split
+    # evenly over the pieces. Every candidate piece of the set gets that share
+    # on top of its own gain. Rings and trinkets are left out.
+    set_bonus, set_report = {}, []
+    if not args.no_sets:
+        by_set = {}
+        for sec, (simmed, _, _) in scored.items():
+            if sec in PAIRED:
+                continue
+            for d, i, _ in simmed:
+                sid = items[i].get("setId")
+                if sid:
+                    by_set.setdefault(sid, OrderedDict()).setdefault(sec, []).append((d, i))
+        combos = {sid: [(sec, max(v)[1]) for sec, v in secs.items()] for sid, secs in by_set.items() if len(secs) >= 2}
+        if combos:
+            set_runs = []
+            for b in bases:
+                extra = {"consumables": spec["consumables"][b]} if "consumables" in spec else {}
+                for sid, pieces in combos.items():
+                    gear = [dict(x) for x in gear_sets[b]]
+                    for sec, i in pieces:
+                        slot = SECTION_DEFS[sec][1]
+                        gear[slot] = dict({k: v for k, v in gear[slot].items() if k != "id"}, id=i)
+                    set_runs.append(dict(extra, key="%s|set|%d" % (b, sid), items=gear))
+            sres = run_sims(args.wowsims, spec, set_runs, "Race" + args.race, args.iterations, args.seed)
+            for sid, pieces in combos.items():
+                per = {}
+                for b in bases:
+                    r = sres.get("%s|set|%d" % (b, sid))
+                    if not r or r.get("error"):
+                        break
+                    together = value(b, r, res["%s|ref|Head" % b])
+                    alone = sum(next(x[2][b] for x in scored[sec][0] if x[1] == i) for sec, i in pieces)
+                    per[b] = together - alone
+                if len(per) != len(bases):
+                    continue
+                bonus = sum(per.values()) / len(per)
+                share = bonus / len(pieces)
+                name = items[pieces[0][1]].get("setName", "set %d" % sid)
+                set_report.append((name, pieces, bonus, share, per))
+                if share > 0:
+                    for sec in by_set[sid]:
+                        for _, i in by_set[sid][sec]:
+                            set_bonus[i] = share
+            # Re-rank with the set share.
+            for sec, (simmed, unsimmed, notes) in scored.items():
+                simmed = [(d + set_bonus.get(i, 0), i, r) for d, i, r in simmed]
+                simmed.sort(key=lambda x: -x[0])
+                scored[sec] = (simmed, unsimmed, notes)
+
     # The best set that reaches the defense target, from every simmed candidate.
     dset, dset_def, dset_score, free_score = {}, 0, 0.0, 0.0
     if dcfg:
@@ -551,6 +608,19 @@ def main():
         report.append("Each item is simmed in place of the base set's item in that slot (rings and trinkets alone, with "
                       "the other slot empty). Δ is the DPS gain over the base set's item; the list is ordered by the "
                       "average Δ over the base sets. EP uses the `%s` weights.\n" % spec["ep"][bases[0]])
+    if set_report:
+        report.append("\n## Set bonuses\n")
+        report.append("Each set's best candidate per slot simmed together; bonus = that gain minus the pieces' own "
+                      "gains, averaged over the base sets and split evenly over the pieces. Each candidate piece of "
+                      "the set gets the share added to its Δ (labelled `set +X.X`). Credit assumes you wear all the "
+                      "pieces listed. A negative bonus is not credited: it means the pieces are worth less together "
+                      "than apart (for example defense, hit or avoidance past a cap), not that the set bonus hurts.\n")
+        report.append("| Set | Pieces | Bonus %s | Per piece | %s |\n|---|---|---|---|%s" % (
+            unit, " | ".join("Bonus %s" % b for b in bases), "---|" * len(bases)))
+        for name, pieces, bonus, share, per in sorted(set_report, key=lambda x: -x[2]):
+            report.append("| %s | %s | %+.1f | %+.1f | %s |" % (name, ", ".join(items[i]["name"] for _, i in pieces),
+                                                                bonus, share, " | ".join("%+.1f" % per[b] for b in bases)))
+        report.append("")
     if dcfg:
         total = dcfg["base"] + dcfg["talents"] + dset_def
         report.append("\n## %d defense set\n" % dcfg["target"])
@@ -598,6 +668,7 @@ def main():
                 note = " · new pick"
             tier = ("%d set · " % dcfg["target"] if i in in_set else "") \
                 + ("sim best" if d >= best else "sim -%.1f %s" % (best - d, unit)) \
+                + (" · set +%.1f" % set_bonus[i] if set_bonus.get(i, 0) >= 0.05 else "") \
                 + (" · +%d def" % df if dcfg and df else "") + note
             out_lines.append("%s%d  %s ; %s" % (prefix, i, it["name"], tier))
             report.append("| %s | %s (%d) | %+.1f | %s | %s | %.0f | %s |" % (

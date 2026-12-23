@@ -32,6 +32,15 @@ For every slot section of the spec's list (Head, Neck, ... the weapon sections: 
    Undead trinkets, can't show their worth against the sim's target). New
    items are added only if they beat an item on the list, up to `--max` per
    slot. Items the sim can't run keep their place at the end of the slot.
+   **Set bonuses**: items are simmed one at a time, which can't show a set
+   bonus. So for every item set with candidates in two or more slots (rings
+   and trinkets aside), the set's best candidate per slot is simmed together
+   in each base set. Bonus = that gain minus the pieces' own gains, per base
+   set (a base set already wearing the set shows little, since its pieces
+   were already credited by the others breaking it), averaged and split
+   evenly over the pieces. Every candidate piece of the set gets that share
+   added, labelled `set +X.X`; the report has a Set bonuses table. Credit
+   assumes you wear all the pieces simmed. `--no-sets` turns it off.
 4. **Defense target (Prot)**: 440 defense makes a level 63 boss unable to
    crit. With 300 base and +20 from Anticipation 5/5, gear needs 120. The
    script picks the best-scoring full set (sum of the slot gains) whose gear

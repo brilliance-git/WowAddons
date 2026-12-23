@@ -143,6 +143,10 @@ local function build()
       if f then if v and ns.Dungeon.Active() then f:Show() elseif not v then f:Hide() end end
     end)
   y = y - 24
+  check(panel, "In raids, show only the boss I'm fighting", y,
+    function() return db().raidFocus ~= false end,
+    function(v) db().raidFocus = v; if ns.Dungeon.Active() then ns.Dungeon.Reset() end end)
+  y = y - 24
   check(panel, "Alert me when a list item drops or someone gets one", y,
     function() return db().alerts end,
     function(v) db().alerts = v end)

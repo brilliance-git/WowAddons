@@ -1,6 +1,9 @@
 -- BiS Tracker: the dungeon panel. Inside a dungeon it lists the bosses that
 -- drop something on your lists, with those items, and greys bosses out as
--- they die. Mousing over a boss also lists its BiS drops (Tooltip.lua).
+-- they die. In a raid it shows only the boss you're fighting, and only when
+-- it drops something for you (BisTrackerDB.raidFocus, on by default); it
+-- stays up after the kill for the loot. Mousing over a boss also lists its
+-- BiS drops (Tooltip.lua).
 
 local ADDON, ns = ...
 local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
@@ -20,11 +23,19 @@ local wings = {}       -- journal dungeons this instance covers (Sources.Wings)
 local wing             -- the one you're in, when there are several and we know
 local wingWhy          -- how we know: "sub-zone X", "boss Y", "you chose"
 local zonesLogged = {} -- sub-zones already logged as matching no wing
+local raid             -- the instance is a raid
+local engaged          -- raid boss you're fighting (journal name), or nil
 
 local norm = function(s) return Sources.Norm(s) end
 
 -- Are we inside a dungeon?
 function Dungeon.Active() return current ~= nil end
+
+-- In a raid with the panel following the boss you fight?
+function Dungeon.RaidFocus()
+  return current ~= nil and raid and BisTrackerDB.raidFocus ~= false
+end
+function Dungeon.Engaged() return engaged end
 
 -- Only items you still need: not owned, not outgrown (Lists.NeededAny).
 local function relevant(list)
@@ -105,6 +116,57 @@ function Dungeon.ChooseWing(arg)
   ns.Core.print("no wing matching that. Wings here: " .. table.concat(wings, ", "))
 end
 
+-- The boss entry a unit or encounter name means: the same name, or one
+-- containing the other ("Lord Kazzak" / "Kazzak").
+local function bossNamed(name)
+  if not name then return nil end
+  local n = norm(name)
+  if n == "" then return nil end
+  for _, b in ipairs(bosses) do if norm(b.name) == n then return b end end
+  if #n < 4 then return nil end
+  for _, b in ipairs(bosses) do
+    local bn = norm(b.name)
+    if #bn >= 4 and (bn:find(n, 1, true) or n:find(bn, 1, true)) then return b end
+  end
+  return nil
+end
+
+-- Raid: you're fighting this (encounter, boss unit or your target in combat).
+-- The panel shows that boss when it drops something you need, else hides.
+function Dungeon.Engage(name, why)
+  if not Dungeon.RaidFocus() then return end
+  local b = bossNamed(name)
+  if not b or engaged == b.name then return end
+  engaged = b.name
+  ns.Log.Add("dungeon", "engaged", b.name, "| from", why or "?", "| list items", #b.items)
+  if frame then
+    if #b.items > 0 and BisTrackerDB.panel then frame:Show() else frame:Hide() end
+  end
+  Dungeon.Refresh()
+end
+
+-- Raid: a fight ended without a kill (wipe, reset): hide until the next pull.
+-- A dead boss stays up for its loot.
+function Dungeon.Disengage(why)
+  if not engaged or killed[norm(engaged)] then return end
+  ns.Log.Add("dungeon", "disengaged", engaged, "| from", why or "?")
+  engaged = nil
+  if frame and Dungeon.RaidFocus() then frame:Hide() end
+  Dungeon.Refresh()
+end
+
+-- Raid: look at the boss frames and, in combat, your target for a boss.
+function Dungeon.CheckEngage(why)
+  if not Dungeon.RaidFocus() then return end
+  for _, unit in ipairs({ "boss1", "boss2", "boss3", "boss4", "boss5", "target" }) do
+    local name, dead, player = ns.Core.UnitInfo(unit)
+    if name and not dead and not player and bossNamed(name) then
+      local fighting = unit ~= "target" or ns.Core.Plain(UnitAffectingCombat and UnitAffectingCombat("target"))
+      if fighting then Dungeon.Engage(name, (why or "combat") .. " " .. unit); return end
+    end
+  end
+end
+
 -- Items on your lists a boss drops (only inside the current dungeon).
 function Dungeon.BossItems(name)
   if not current or not name then return nil end
@@ -163,8 +225,11 @@ function Dungeon.Refresh()
   if not frame:IsShown() then return end
   local lines = { { text = "|cff888888rank on|r " .. Lists.Legend() } }
   local skipped, need = 0, 0
+  local focus = Dungeon.RaidFocus()
   for _, b in ipairs(bosses) do
-    if #b.items > 0 then
+    if focus and b.name ~= engaged then
+      -- raid: only the boss you're fighting
+    elseif #b.items > 0 then
       local dead = killed[norm(b.name)]
       lines[#lines + 1] = { text = dead and ("|cff777777" .. b.name .. " (dead)|r") or ("|cffffd100" .. b.name .. "|r") }
       for _, id in ipairs(b.items) do
@@ -181,11 +246,18 @@ function Dungeon.Refresh()
       skipped = skipped + 1
     end
   end
-  title:SetText("BiS in " .. (displayName or current or "?"))
-  if #wings > 1 and not wing then
+  title:SetText(focus and engaged and ("BiS from " .. engaged) or ("BiS in " .. (displayName or current or "?")))
+  if focus then
+    skipped = 0
+    if not engaged then
+      lines[2] = { text = "|cff888888Raid: pull a boss to see what it drops for you. Turn off in /bis options.|r" }
+    elseif #lines == 1 then
+      lines[2] = { text = "|cff888888" .. engaged .. " drops nothing you still need.|r" }
+    end
+  elseif #wings > 1 and not wing then
     lines[#lines + 1] = { text = "|cff888888Showing every wing until you reach a known area or meet a boss. /bis wing to pick.|r" }
   end
-  if #lines == 1 or (#lines == 2 and #wings > 1 and not wing) then
+  if not focus and (#lines == 1 or (#lines == 2 and #wings > 1 and not wing)) then
     lines[1] = { text = Sources.JournalAvailable() and "|cff888888Nothing from your lists drops here.|r"
       or "|cff888888No loot data for this dungeon yet. Install ForeverDungeonJournal, or drops you see are learned.|r" }
   end
@@ -276,6 +348,11 @@ announce = function()
   local n, parts = summary()
   if n == 0 then return end
   shownFor = key
+  if Dungeon.RaidFocus() then
+    ns.Core.print(n .. " BiS item" .. (n > 1 and "s" or "") .. " in " .. key .. " from " .. #parts .. " boss"
+      .. (#parts > 1 and "es" or "") .. ". The panel shows a boss's drops when you pull it.")
+    return
+  end
   ns.Core.print(n .. " BiS item" .. (n > 1 and "s" or "") .. " in " .. key .. ":")
   for _, p in ipairs(parts) do DEFAULT_CHAT_FRAME:AddMessage("   " .. p) end
 end
@@ -285,7 +362,12 @@ function Dungeon.OnZone()
   if inst == current then Dungeon.OnSubzone(); return end
   current = inst
   wipe(killed)
-  wing, wingWhy, shownFor = nil, nil, nil
+  wing, wingWhy, shownFor, engaged = nil, nil, nil, nil
+  raid = false
+  if inst then
+    local _, kind = IsInInstance()
+    raid = ns.Core.Plain(kind) == "raid" or Sources.IsRaid(inst)
+  end
   wings = inst and Sources.Wings(inst) or {}
   if #wings == 1 then wing = wings[1] end
   if not frame then return end
@@ -311,11 +393,24 @@ function Dungeon.OnZone()
       .. "). Showing all until you reach a known area or meet a boss; |cffffd100/bis wing|r to pick.")
   end
   announce()
-  if n > 0 then
+  if Dungeon.RaidFocus() then
+    frame:Hide()   -- until you pull a boss with something for you
+    Dungeon.CheckEngage("zone")
+  elseif n > 0 then
     if BisTrackerDB.panel then frame:Show() end
   else
     frame:Hide()
   end
+  Dungeon.Refresh()
+end
+
+-- Settings changed: enter the instance again (keeps kills).
+function Dungeon.Reset()
+  local k = {}
+  for n in pairs(killed) do k[n] = true end
+  current = nil
+  Dungeon.OnZone()
+  for n in pairs(k) do killed[n] = true end
   Dungeon.Refresh()
 end
 
