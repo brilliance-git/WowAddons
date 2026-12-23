@@ -1,5 +1,10 @@
 # QuickRoll changelog
 
+## 1.1.0
+- Shared log: `/qr log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- Logs item loads, every roll (and why one was ignored), announcements chat rejected, awards and trades. `/qr log verbose` also logs each modified item click.
+- `/qr log clear | verbose | chat`.
+
 ## 1.0.3
 - Fix rolls failing in a party or raid ("SendChatMessage(): Invalid escape code in chat message"): WoW Forever colours item links by name (`|cnIQ4:`), which QuickRoll did not recognise, so Alt+Click loaded a broken link and `/qr [item]` only toggled the window.
 - If chat still rejects a message, QuickRoll resends it without the link, and the roll carries on either way.

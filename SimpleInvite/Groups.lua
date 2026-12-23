@@ -2,6 +2,8 @@
 -- play, and moving them. Talents are read by inspecting, out of combat,
 -- one player at a time.
 local _, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = ns.Log.Timer
 local Opt = ns.Opt
 local Groups = { status = "", locked = {} }
 ns.Groups = Groups
@@ -329,10 +331,10 @@ function Groups.Init()
     end
 
     if NotifyInspect then
-        hooksecurefunc("NotifyInspect", function(unit)
+        hooksecurefunc("NotifyInspect", ns.Log.Guard("NotifyInspect", function(unit)
             local guid = UnitGUID(unit)
             lastAsked = not Secret(guid) and guid or nil
-        end)
+        end))
     end
     C_Timer.NewTicker(0.5, InspectTick)
 

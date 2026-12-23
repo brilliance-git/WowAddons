@@ -68,12 +68,14 @@ local taken = {}
 function Sales.OnTake(index)
   if not RP.db or type(index) ~= "number" then return end
   local ok, sale = pcall(Sales.Read, index)
-  if not ok or not sale then return end
+  if not ok then RP.Log.Error("sales", "reading mail", index, sale) return end
+  if not sale then return end
   local inboxSize = GetInboxNumItems and GetInboxNumItems() or 0
   if taken[sale.key] == inboxSize then return end
   taken[sale.key] = inboxSize
 
   local L, it = Sales.Match(sale.item)
+  RP.Log.Add("sales", "mail gold:", sale.item, "x", sale.count or 1, "net", sale.net, "->", L and L.name or "not on a ledger")
   if not L then return end
   local count = sale.count or 1
   it.sold = math.min(it.qty, (it.sold or 0) + count)
@@ -102,8 +104,8 @@ function Sales.RemoveSale(L, index)
 end
 
 if hooksecurefunc then
-  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) Sales.OnTake(i) end) end
-  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(i) Sales.OnTake(i) end) end
+  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
+  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
 end
 
 ---------------------------------------------------------------------------
@@ -177,12 +179,12 @@ end
 
 if hooksecurefunc then
   if C_Container and C_Container.UseContainerItem then
-    hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot) Sales.OnVendor(bag, slot) end)
+    hooksecurefunc(C_Container, "UseContainerItem", RP.Log.Guard("Sales.OnVendor", function(bag, slot) Sales.OnVendor(bag, slot) end))
   end
   if UseContainerItem then
-    hooksecurefunc("UseContainerItem", function(bag, slot) Sales.OnVendor(bag, slot) end)
+    hooksecurefunc("UseContainerItem", RP.Log.Guard("Sales.OnVendor", function(bag, slot) Sales.OnVendor(bag, slot) end))
   end
   if BuybackItem then
-    hooksecurefunc("BuybackItem", function(index) Sales.OnBuyback(index) end)
+    hooksecurefunc("BuybackItem", RP.Log.Guard("Sales.OnBuyback", function(index) Sales.OnBuyback(index) end))
   end
 end

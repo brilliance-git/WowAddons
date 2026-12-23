@@ -1,4 +1,5 @@
 local ADDON, RP = ...
+local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
 _G.RaidPot = RP
 
 RP.MAIL_COST = 30 -- copper per mail
@@ -8,10 +9,12 @@ RP.MAIL_COST = 30 -- copper per mail
 ---------------------------------------------------------------------------
 function RP.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99RaidPot|r: " .. tostring(msg))
+  RP.Log.Add("chat", msg)
 end
 
 function RP.Error(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99RaidPot|r: |cffff5555" .. tostring(msg) .. "|r")
+  RP.Log.Warn("message", msg)
   if UIErrorsFrame then UIErrorsFrame:AddMessage(tostring(msg), 1, 0.3, 0.3) end
 end
 
@@ -397,8 +400,7 @@ end
 RP.refreshers = {}
 function RP.Refresh()
   for _, fn in ipairs(RP.refreshers) do
-    local ok, err = pcall(fn)
-    if not ok then geterrorhandler()(err) end
+    RP.Log.Guard("refresh", fn)()
   end
 end
 
@@ -414,17 +416,20 @@ local HELP = {
   "/rpot add <item link> [x3] - add items",
   "/rpot snapshot - add everyone in your raid to the ledger",
   "/rpot minimap - show or hide the minimap button",
+  "/rpot log - troubleshooting log (log clear | verbose | chat)",
   "/rpot income <12g50s> [note]  /  /rpot expense <5g> [note]",
 }
 
 SLASH_RAIDPOT1 = "/rpot"
 SLASH_RAIDPOT2 = "/raidpot"
-SlashCmdList.RAIDPOT = function(msg)
+SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
   msg = strtrim(msg or "")
   local cmd, rest = msg:match("^(%S+)%s*(.-)$")
   cmd = cmd and strlower(cmd) or ""
   if cmd == "" then
     RP.ToggleWindow()
+  elseif cmd == "log" then
+    RP.Log.Command(rest)
   elseif cmd == "new" then
     RP.NewLedger(rest)
   elseif cmd == "use" then
@@ -454,7 +459,7 @@ SlashCmdList.RAIDPOT = function(msg)
   else
     for _, line in ipairs(HELP) do RP.Print(line) end
   end
-end
+end)
 
 ---------------------------------------------------------------------------
 -- Boot
@@ -465,5 +470,12 @@ boot:SetScript("OnEvent", function(self, _, name)
   if name ~= ADDON then return end
   self:UnregisterEvent("ADDON_LOADED")
   RP.InitDB()
+  RP.Log.snapshot = function()
+    local L = RP.Current()
+    local t = RP.Totals(L)
+    RP.Log.Add("snapshot", "ledger", L and L.name, "of", #RP.Ledgers(true), "| pot", t.pot, "each", t.each, "owed", t.owed,
+      "members", t.members, "| items", L and #L.items, "sales", L and #L.sales, "| mailbox open", RP.mailOpen)
+  end
+  RP.Log.Attach(RP.db, "/rpot")
   RP.Refresh()
 end)

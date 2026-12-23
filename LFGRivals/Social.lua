@@ -4,6 +4,7 @@
 --   met : people you've been in a group with (LFGRivalsDB.met[name] = time), kept 60 days
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local S = {}
 ns.Social = S
 

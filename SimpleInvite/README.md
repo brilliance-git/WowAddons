@@ -67,3 +67,7 @@ The rules (who gets how much from which buff) are in the table at the top of `Op
 ## Thanks
 
 Forever Groups (MIT, julianklumpers/wow-forever-groups) documented the Forever client's behavior that this relies on: inspecting other players' talents through the trait config, and moving raid members from a timer.
+
+## Log
+
+`/si log` opens the log window shared by all these addons (`/si log errors | clear | verbose | chat`). Errors are logged there instead of popping up.

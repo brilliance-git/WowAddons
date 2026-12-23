@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.14.0
+- Shared log: `/bis log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
+- `/bis verbose` still prints log lines in chat (same as `/bis log chat`).
+- `/bis log clear | verbose | chat`.
+
 ## 1.13.2
 - **Runeblade of Baron Rivendare re-placed by weapon DPS and top damage** (from Wowhead tooltips). It's 59.4 DPS, 171–257, with no stats, so it now sits below every ilvl 70 two-hander (67.0–67.1 DPS, 266–306 top, plus stats) and above Barbarous Blade (53.9 DPS, 207 top). Hexcalibur, Abysswalker Greathammer and Blackmaw Chopper are upgrades over it and show again; only Barbarous Blade hides.
 - Destiny keeps its guide spot (3rd): its +200 Strength proc is why the guide ranks it with the raid weapons, though on raw DPS (53.9) and top end (233) the Runeblade beats it.

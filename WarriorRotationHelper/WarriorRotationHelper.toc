@@ -2,11 +2,12 @@
 ## Title: Warrior Rotation Helper
 ## Notes: Shows the next Fury or Arms warrior ability to press, and glows your EllesmereUI CDM Overpower icon after a dodge. /wrh for options.
 ## Author: brilliance-git
-## Version: 1.9
+## Version: 1.10
 ## IconTexture: Interface\AddOns\WarriorRotationHelper\WarriorRotationHelper
 ## Category: Custom
 ## SavedVariables: WarriorRotationHelperDB
 ## OptionalDeps: EllesmereUI, EllesmereUICooldownManager
 ## X-Website: https://github.com/brilliance-git/WowAddons
 
+Log.lua
 WarriorRotationHelper.lua

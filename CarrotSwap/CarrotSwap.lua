@@ -1,6 +1,11 @@
 -- CarrotSwap: equip Carrot on a Stick while mounted, restore the old trinket when not.
 -- Gear can't be changed in combat, so any swap that comes up in combat waits until it ends.
 
+local ADDON, ns = ...
+local Log = ns.Log
+local CreateFrame = Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = Log.Timer
+
 local CARROT_ID = 11122
 
 -- The Forever client moved these into C_Item; the globals are nil there.
@@ -14,6 +19,7 @@ local pending = false   -- a swap is waiting for combat to end
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffff9933CarrotSwap:|r " .. msg)
+  Log.Add("chat", msg)
 end
 
 local function DB()
@@ -46,7 +52,7 @@ local function RememberTrinkets()
 end
 
 local function Debug(msg)
-  if DB().debug then Print("|cff999999" .. msg .. "|r") end
+  if DB().debug then Print("|cff999999" .. msg .. "|r") else Log.Add("swap", msg) end
 end
 
 local function PutCarrotOn()
@@ -102,7 +108,20 @@ local function Update()
   if mounted then PutCarrotOn() else TakeCarrotOff() end
 end
 
+local function Snapshot()
+  local db = DB()
+  Log.Add("snapshot", "enabled", db.enabled, "slot", db.slot, "| mounted", IsMounted(), "taxi", UnitOnTaxi("player"),
+    "combat", InCombatLockdown(), "| carrot in slot", CarrotSlot(), "in bags", GetItemCount(CARROT_ID),
+    "| trinkets", GetInventoryItemID("player", 13), GetInventoryItemID("player", 14), "remembered", db.last)
+end
+
 f:SetScript("OnEvent", function(_, event, unit)
+  if event == "ADDON_LOADED" then
+    if unit ~= ADDON then return end
+    Log.snapshot = Snapshot
+    Log.Attach(DB(), "/carrot")
+    return
+  end
   if event == "UNIT_AURA" and unit ~= "player" then return end
   if event == "PLAYER_REGEN_ENABLED" and not pending then return end
   if event == "PLAYER_EQUIPMENT_CHANGED" then RememberTrinkets(); return end
@@ -121,6 +140,7 @@ C_Timer.NewTicker(0.5, function()
   if mounted ~= wearing and (wearing or GetItemCount(CARROT_ID) > 0) then Update() end
 end)
 
+f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_ENTERING_WORLD")
 f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("PLAYER_UNGHOST")
@@ -133,13 +153,15 @@ end
 
 SLASH_CARROTSWAP1 = "/carrot"
 SLASH_CARROTSWAP2 = "/carrotswap"
-SlashCmdList.CARROTSWAP = function(msg)
+SlashCmdList.CARROTSWAP = Log.Guard("/carrot", function(msg)
   local db = DB()
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
   if msg == "on" or msg == "off" then
     db.enabled = (msg == "on")
     Print(db.enabled and "enabled." or "disabled.")
     if db.enabled then Update() end
+  elseif msg == "log" or msg:match("^log%s") then
+    Log.Command(msg:sub(4))
   elseif msg == "debug" then
     db.debug = not db.debug
     Print("debug " .. (db.debug and "on." or "off."))
@@ -147,7 +169,7 @@ SlashCmdList.CARROTSWAP = function(msg)
     db.slot = tonumber(msg)
     Print("carrot goes in " .. (db.slot == 13 and "top (13)" or "bottom (14)") .. " trinket slot.")
   else
-    Print(("v1.2.2, %s, slot %d. Commands: /carrot on | off | 13 | 14 | debug"):format(
-      db.enabled and "enabled" or "disabled", db.slot))
+    Print(("v%s, %s, slot %d. Commands: /carrot on | off | 13 | 14 | debug | log"):format(
+      Log.version or "?", db.enabled and "enabled" or "disabled", db.slot))
   end
-end
+end)

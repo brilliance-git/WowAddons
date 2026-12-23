@@ -1,5 +1,6 @@
 -- The raid groups window (/si groups, or right-click the minimap button).
 local _, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Opt, Groups = ns.Opt, ns.Groups
 
 local BOX_W, BOX_H, GAP, PAD, TOP = 196, 124, 8, 12, 58

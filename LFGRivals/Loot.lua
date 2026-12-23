@@ -7,6 +7,7 @@
 -- accessory) and GetItemStats (which stat family wants them).
 
 local ADDON, ns = ...
+local C_Timer = ns.Log.Timer
 local Loot = {}
 ns.Loot = Loot
 

@@ -1,4 +1,5 @@
 local _, RP = ...
+local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
 local W = RP.W
 
 ---------------------------------------------------------------------------

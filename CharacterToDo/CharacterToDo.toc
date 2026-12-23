@@ -2,11 +2,11 @@
 ## Title: Character To-Do
 ## Notes: A running, numbered to-do list for each character. Drag to reprioritize. /todo
 ## Author: brilliance-git
-## Version: 1.4.0
+## Version: 1.5.0
 ## Category: Custom
 ## IconTexture: Interface\AddOns\CharacterToDo\CharacterToDo
 ## SavedVariablesPerCharacter: CharacterToDoDB
-## SavedVariables: CharacterToDoErrors
 ## X-Website: https://github.com/brilliance-git/WowAddons
 
+Log.lua
 CharacterToDo.lua

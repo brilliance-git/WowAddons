@@ -3,6 +3,7 @@
 -- they die. Mousing over a boss also lists its BiS drops (Tooltip.lua).
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Lists, Sources = ns.Lists, ns.Sources
 local Dungeon = {}
 ns.Dungeon = Dungeon

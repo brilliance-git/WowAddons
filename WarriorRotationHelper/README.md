@@ -79,7 +79,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh ooc`: show the icon out of combat
 - `/wrh minimap`: show / hide the minimap button
 - `/wrh probe`: log which game values the addon can read right now (use in combat)
-- `/wrh log`: copyable log window (`/wrh log verbose`, `/wrh log clear`)
+- `/wrh log`: the log window shared by all these addons (`/wrh log errors | clear | verbose | chat`)
 - `/wrh debug`: list which spells were found, print decisions and glow changes to chat
 
 ## Minimap button

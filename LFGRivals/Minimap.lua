@@ -2,6 +2,7 @@
 -- Drag to move it around the minimap edge. /rivals minimap hides/shows it.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local MM = {}
 ns.Minimap = MM
 

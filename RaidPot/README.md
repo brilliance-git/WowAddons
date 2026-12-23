@@ -2,7 +2,7 @@
 
 A weekly raid loot ledger: list the items the raid is selling, track their Auction House sales, split the pot evenly and mail everyone their share.
 
-Version 1.1.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.2.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -32,6 +32,7 @@ The pot is sales + income − expenses, split evenly over the roster. The **Expo
 | `/rpot add <item link> [x3]` | Add items |
 | `/rpot snapshot` | Add everyone in your raid |
 | `/rpot income <12g50s> [note]`, `/rpot expense <5g> [note]` | Money in or out of the pot |
+| `/rpot log` | Troubleshooting log (`log errors`, `clear`, `verbose`, `chat`) |
 
 Data is saved in `RaidPotDB`.
 

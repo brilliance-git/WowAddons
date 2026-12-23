@@ -24,9 +24,9 @@ Each character has its own list (`CharacterToDoDB`, saved per character). The wi
 - `/todo done`: open the Done list
 - `/todo clear`: empty the Done list
 - `/todo opacity <20-100>`: how solid the glass window is (default 80)
-- `/todo errors`: open the error log (Ctrl+A, Ctrl+C to copy it)
-- `/todo errors clear`: empty the error log
+- `/todo log`: the log (`/todo log errors | clear | verbose | chat`)
+- `/todo errors`: the error list
 
 ## Error log
 
-Every script handler runs inside an error catcher. An error doesn't pop up the Lua error window; it's saved instead, and the first one each session prints a chat line pointing to `/todo errors`. The same error repeated is one entry with a count, first/last time, character and build. The log keeps the 50 latest unique errors in `CharacterToDoErrors` (account-wide, in `WTF\Account\<account>\SavedVariables\CharacterToDo.lua`). A per-frame `OnUpdate` that errors switches itself off after the first failure.
+Every script handler runs inside an error catcher: an error is logged instead of popping up the Lua error window, and chat says so the first time. See `/todo log`.

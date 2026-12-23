@@ -1,4 +1,5 @@
 local _, RP = ...
+local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
 
 ---------------------------------------------------------------------------
 -- Widget helpers (shared with MailUI.lua)
@@ -336,11 +337,11 @@ do
     local link = text:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
     if link then SetLink(link) end
   end
-  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", TakeLink) end
+  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", RP.Log.Guard("insertLink", TakeLink)) end
   if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
+    hooksecurefunc("HandleModifiedItemClick", RP.Log.Guard("itemClick", function(link)
       if IsModifiedClick and IsModifiedClick("CHATLINK") then TakeLink(link) end
-    end)
+    end))
   end
 
   -- Drag and drop from bags
