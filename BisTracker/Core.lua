@@ -493,10 +493,15 @@ local function refreshSeeded()
   local function stale(l, s)
     return s.version and l and l.name == s.name and #(l.items or {}) > 0 and (l.seedVersion or 0) < s.version
   end
+  -- The first replaced list is the one worth keeping (your own, from before
+  -- any rebuild); a later rebuild replacing a rebuilt list keeps that backup.
+  local function backup(name, l)
+    if not (l.seedVersion and db.backupLists[name]) then db.backupLists[name] = l end
+  end
   local updated = {}
   local s1 = seed[1]
   if s1 and stale(db.lists[1], s1) then
-    db.backupLists[s1.name] = db.lists[1]
+    backup(s1.name, db.lists[1])
     db.lists[1] = parsed(s1)
     updated[#updated + 1] = s1
   end
@@ -504,7 +509,7 @@ local function refreshSeeded()
     local saved = db.specLists[s.name]
     if db.lists[2] and db.lists[2].name == s.name then saved = db.lists[2] end
     if stale(saved, s) then
-      db.backupLists[s.name] = saved
+      backup(s.name, saved)
       local l = parsed(s)
       db.specLists[s.name] = l
       if db.lists[2] == saved then db.lists[2] = l end

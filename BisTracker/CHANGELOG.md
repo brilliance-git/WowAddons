@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.15.1
+- **Arms list re-simmed as a Tauren** (was Orc). Small moves across most slots; three new picks swapped (Warbelt of the Wildlord, Windreaver Greaves and Smolderweb's Eye in; Beads of Ogre Might, Frozen Heart of the Mountain and Precisely Calibrated Boomstick out).
+- Two-handers: Blackmaw Chopper now sims just above the Runeblade of Baron Rivendare (-53.2 vs -54.2 DPS behind Wyr'raendor, within sim noise), so the Runeblade hides only Arcanite Reaper and Barbarous Blade.
+- Your saved Arms list is replaced once more; `/bis restore` still brings back your list from before the first rebuild (a rebuild replacing a rebuilt list keeps the older backup).
+
 ## 1.15.0
 - **Arms list rebuilt from WoWSims Forever sims.** Every slot is now ordered by simmed DPS instead of the guide's order: each item is simmed in WoWSims' Pre-BiS and BiS Arms gear in place of that slot's item, and the list is sorted by the average gain. Tiers read `sim best` or `sim -X.X DPS` (behind the slot's best), then the guide's tier, so you can see both.
   - Kept every Wowhead guide item, and added 29 Phase 1 items the sim rates above some of them, e.g. Pauldrons of Shattered Summits, Titanic Leggings, Armplates of Dominion, Strataspike and Worldspine Maul. Later-phase items (AQ, Naxx) are left out, and so is PvP and battleground-rep gear.

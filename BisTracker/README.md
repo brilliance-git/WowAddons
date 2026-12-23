@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.15.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.15.1 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -27,7 +27,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 ## Setting up your lists
 
-**Warriors start with lists already loaded:** Prot (list 1, blue) and Arms (list 2, red; switch to Fury, orange, with `/bis spec fury`), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Amazing, Great, Good, Fine, Option, Pre-BiS...) in the guide's order. **Arms is ordered by WoWSims sims** instead: every slot is sorted by simmed DPS (WoWSims Forever, averaged over its Pre-BiS and BiS Arms gear, Orc), starting from the guide's items plus the best current-phase items by EP; tiers read `sim best` or `sim -X.X DPS` behind the slot's best, then the guide's tier or `new pick` (`tools/bislists/reports/arms.md` has every number). Fury is set up for dual wield, so the guide's two-handers aren't on it; Arms is the two-hander list. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
+**Warriors start with lists already loaded:** Prot (list 1, blue) and Arms (list 2, red; switch to Fury, orange, with `/bis spec fury`), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Amazing, Great, Good, Fine, Option, Pre-BiS...) in the guide's order. **Arms is ordered by WoWSims sims** instead: every slot is sorted by simmed DPS (WoWSims Forever, averaged over its Pre-BiS and BiS Arms gear, Tauren), starting from the guide's items plus the best current-phase items by EP; tiers read `sim best` or `sim -X.X DPS` behind the slot's best, then the guide's tier or `new pick` (`tools/bislists/reports/arms.md` has every number). Fury is set up for dual wield, so the guide's two-handers aren't on it; Arms is the two-hander list. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
 
 To use other lists, or another class: type `/bis import 1` (or `/bis import prot`, `/bis import 2`, `/bis import fury`), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
 
