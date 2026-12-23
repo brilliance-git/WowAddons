@@ -135,16 +135,27 @@ local function bisInSlot(li, slot)
 end
 
 -- You have nothing from list li for this slot (two for rings and trinkets):
--- its highest-ranked item there that drops in a 5-man dungeon, a target you
--- can farm while the BiS is a raid drop. Nil when the BiS itself is one, or
--- when nothing on the list drops in a dungeon.
-local DUNGEON_NOTE = " |cff66ccff(best dungeon drop)|r"
+-- a target you can farm while the BiS is a raid drop. The built-in lists mark
+-- one per slot from the sims ("dungeon pick" in the tier: the best-simming
+-- 5-man boss drop that isn't a rare epic); other lists fall back to their
+-- highest-ranked item that the journal says drops in a 5-man dungeon. Nil
+-- when that's the BiS itself (already shown) or there's none.
+local DUNGEON_NOTE = " |cff66ccff(dungeon fallback)|r"
 local function dungeonPick(li, slot)
   local ids = Lists.InSlot(li, slot)
   local worn = (slot == "FINGER" or slot == "TRINKET") and 2 or 1
   local have = 0
   for _, id in ipairs(ids) do if ns.Core.Have(id) or Lists.ValorFor(id) then have = have + 1 end end
   if have >= worn then return nil end
+  local tiers = Lists.data[li].tiers or {}
+  local tagged = false
+  for _, id in ipairs(ids) do
+    if (tiers[id] or ""):find("dungeon pick", 1, true) then
+      tagged = true
+      if not Lists.IsBiS(li, id) and not Lists.Outgrown(li, id) then return id end
+    end
+  end
+  if tagged then return nil end
   for _, id in ipairs(ids) do
     if Sources.FromDungeon(id) then
       if Lists.IsBiS(li, id) or Lists.Outgrown(li, id) then return nil end

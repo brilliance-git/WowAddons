@@ -217,6 +217,19 @@ def pool_ok(item, section, exclude, max_phase):
             and WARRIOR in item.get("classAllowlist", [WARRIOR]))
 
 
+def dungeon_find(item, exclude, max_phase, section):
+    """A fallback a warrior can farm: dropped by a boss in a 5-man dungeon
+    (WoWSims difficulty 1), not epic (dungeon-boss epics are the rare ~1%
+    drops), level 60 or lower, current phase, no random suffix, not PvP."""
+    if not fits(item, section) or not obtainable(item, exclude):
+        return False
+    if item.get("quality", 0) not in (2, 3) or item.get("reqLvl", 60) > 60 or item.get("phase", 1) > max_phase:
+        return False
+    if item.get("randomSuffixOptions") or WARRIOR not in item.get("classAllowlist", [WARRIOR]):
+        return False
+    return any(s.get("drop", {}).get("difficulty") == 1 and s["drop"].get("npcId") for s in item.get("sources") or [])
+
+
 def source_entry(item, db):
     """A Seed.SOURCES entry ({ category, text }) from the WoWSims item sources."""
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
@@ -264,6 +277,7 @@ def parse_tier(tier):
         return tier.strip(), True
     rest = re.sub(r"^set [+-][\d.]+\s*(·\s*)?", "", lm.group(1).strip()).strip()
     rest = re.sub(r"^\+\d+ def\s*(·\s*)?", "", rest).strip()
+    rest = re.sub(r"^dungeon pick\s*(·\s*)?", "", rest).strip()
     if rest == "new pick":
         return "", False
     if rest.startswith("guide"):
@@ -386,6 +400,8 @@ def main():
     ap.add_argument("--pool", type=int, default=8, help="best items by EP added per slot from the item database")
     ap.add_argument("--def-pool", type=int, default=5,
                     help="specs with a defense target: items with the most defense added per slot")
+    ap.add_argument("--dungeon-pool", type=int, default=6,
+                    help="best 5-man boss drops (not epic) by EP added per slot as dungeon fallbacks")
     ap.add_argument("--max", type=int, default=12, help="most items kept per slot")
     ap.add_argument("--defense", type=int, default=None, help="defense target (prot default 440)")
     ap.add_argument("--talent-defense", type=int, default=None, help="defense from talents (prot default 20)")
@@ -458,6 +474,9 @@ def main():
         if dcfg:
             pool += sorted((it for it in ok if item_def(it) > 0),
                            key=lambda it: (-item_def(it), -item_ep(it, weights)))[:args.def_pool]
+        # Dungeon fallbacks: the best 5-man boss drops (not epic) by EP.
+        pool += sorted((it for it in items.values() if dungeon_find(it, exclude, max_phase, sec) and free(it["id"])),
+                       key=lambda it: -item_ep(it, weights))[:args.dungeon_pool]
         for it in pool:
             if it["id"] not in ids:
                 ids.append(it["id"])
@@ -636,6 +655,30 @@ def main():
                 report.append("| %s | %s (%d) | %d | %+.1f |" % (sec, items[i]["name"], i, item_def(items[i]), d))
         report.append("")
 
+    # The best-simming dungeon find per slot (two for rings and trinkets): what
+    # the addon shows when you have nothing from the list for that slot.
+    dpick = {}
+    for sec, (simmed, _, _) in scored.items():
+        for d, i, _ in simmed:
+            if dungeon_find(items[i], exclude, max_phase, sec) and len(dpick.setdefault(sec, [])) < (2 if sec in PAIRED else 1):
+                dpick[sec].append(i)
+    in_dpick = {i for ids in dpick.values() for i in ids}
+    report.append("\n## Dungeon picks\n")
+    report.append("The best-simming 5-man boss drop per slot (two for rings and trinkets), not epic: what the addon "
+                  "shows when you have nothing from the list for a slot. Labelled `dungeon pick`.\n")
+    report.append("| Slot | Item | Δ %s | Dropped by |\n|---|---|---|---|" % unit)
+    npc_names = {n["id"]: n["name"] for n in db["npcs"]}
+    zone_names = {z["id"]: z["name"] for z in db["zones"]}
+    for sec in scored:
+        for i in dpick.get(sec, []):
+            d = next(x[0] for x in scored[sec][0] if x[1] == i)
+            src = next(x["drop"] for x in items[i]["sources"] if x.get("drop", {}).get("difficulty") == 1)
+            report.append("| %s | %s (%d) | %+.1f | %s - %s |" % (sec, items[i]["name"], i, d,
+                          npc_names.get(src.get("npcId"), "?"), zone_names.get(src.get("zoneId"), "?")))
+        if not dpick.get(sec):
+            report.append("| %s | none found | | |" % sec)
+    report.append("")
+
     for sec, (simmed, unsimmed, notes) in scored.items():
         guide_ids = set(notes)
         worst_guide = min((d for d, i, _ in simmed if i in guide_ids), default=None)
@@ -643,11 +686,12 @@ def main():
         # show their worth against the sim's target); new picks fill the slot
         # up to --max, best first, and only if they beat a guide item. The
         # defense set's items always stay, and go first.
-        n_guide = len([x for x in simmed if x[1] in guide_ids or x[1] in in_set])
+        fixed = guide_ids | in_set | in_dpick
+        n_guide = len([x for x in simmed if x[1] in fixed])
         room = max(0, args.max - n_guide)
-        new = [x for x in simmed if x[1] not in guide_ids and x[1] not in in_set
+        new = [x for x in simmed if x[1] not in fixed
                and (worst_guide is None or x[0] > worst_guide)][:room]
-        keep = [x for x in simmed if x[1] in guide_ids or x[1] in in_set or x in new]
+        keep = [x for x in simmed if x[1] in fixed or x in new]
         keep.sort(key=lambda x: (x[1] not in in_set, -x[0]))
         dropped = [x for x in simmed if x not in keep]
         best = max(x[0] for x in keep) if keep else 0
@@ -669,7 +713,8 @@ def main():
             tier = ("%d set · " % dcfg["target"] if i in in_set else "") \
                 + ("sim best" if d >= best else "sim -%.1f %s" % (best - d, unit)) \
                 + (" · set +%.1f" % set_bonus[i] if set_bonus.get(i, 0) >= 0.05 else "") \
-                + (" · +%d def" % df if dcfg and df else "") + note
+                + (" · +%d def" % df if dcfg and df else "") \
+                + (" · dungeon pick" if i in in_dpick else "") + note
             out_lines.append("%s%d  %s ; %s" % (prefix, i, it["name"], tier))
             report.append("| %s | %s (%d) | %+.1f | %s | %s | %.0f | %s |" % (
                 ("%d set" % dcfg["target"]) if i in in_set else n, it["name"], i, d,

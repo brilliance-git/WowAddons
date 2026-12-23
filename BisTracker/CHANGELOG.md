@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.20.0
+- **Every slot on every built-in list has a dungeon fallback.** The sims now also try the best non-epic drops from 5-man dungeon bosses for each slot (epics are left out: dungeon-boss epics are the rare ~1% drops), and the best one per slot (two for rings and trinkets) stays on Prot, Arms and Fury, labelled `dungeon pick`. When you have nothing from a list for a slot, the BiS tab shows it under the BiS pick, marked *(dungeon fallback)*. Examples: Arms Eye of Rend, Battleborn Armbraces, Bloodmail Boots, Hand of Justice, Satyr's Bow; Fury Dal'Rend's Sacred Charge and Talon of Tor'Rel; Prot Ribsteel Footguards, Intricately Runed Shield, Band of Flesh. Every pick is in `tools/bislists/reports/<spec>.md`.
+- Your own lists (no tags) keep 1.19.0's rule: the highest-ranked item the journal says drops from a 5-man boss.
+- All three lists re-simmed (Prot version 3, Arms 5, Fury 3) and replaced once on login; `/bis restore Prot`, `Arms` or `Fury` brings an old one back.
+
 ## 1.19.0
 - **Best dungeon drop on the BiS tab.** When you have nothing from a list for a slot (two for rings and trinkets), that list's column adds its highest-ranked item for the slot that drops from a boss in a 5-man dungeon, marked *(best dungeon drop)*, under the BiS pick. Most BiS picks are raid drops now, so this is the target you can farm. Prot's column uses the Prot list and the other uses Arms or Fury, whichever is active. It isn't shown when the BiS itself drops in a dungeon, when nothing on the list does, or when you already have better. Needs ForeverDungeonJournal (or drops you've seen) to know where items drop.
 

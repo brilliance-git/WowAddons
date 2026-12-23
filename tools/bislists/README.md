@@ -41,6 +41,12 @@ For every slot section of the spec's list (Head, Neck, ... the weapon sections: 
    evenly over the pieces. Every candidate piece of the set gets that share
    added, labelled `set +X.X`; the report has a Set bonuses table. Credit
    assumes you wear all the pieces simmed. `--no-sets` turns it off.
+   **Dungeon picks**: each slot also gets the best `--dungeon-pool` (6) items
+   by EP that a boss drops in a 5-man dungeon (WoWSims drop difficulty 1),
+   rare or uncommon only (dungeon-boss epics are rare ~1% drops; there are no
+   drop rates in the data). The best-simming one per slot (two for rings and
+   trinkets) stays on the list, labelled `dungeon pick`; the addon shows it
+   when you have nothing from the list for that slot. The report lists them.
 4. **Defense target (Prot)**: 440 defense makes a level 63 boss unable to
    crit. With 300 base and +20 from Anticipation 5/5, gear needs 120. The
    script picks the best-scoring full set (sum of the slot gains) whose gear
