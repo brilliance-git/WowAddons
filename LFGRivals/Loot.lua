@@ -181,7 +181,10 @@ local function currentInstance()
   return (GetInstanceInfo())
 end
 
+-- Forever writes the quality as a number ("|cnIQ4:"), older clients as a hex colour.
 local function isGoodQuality(link)
+  local quality = tonumber(link:match("|cnIQ(%d+)"))
+  if quality then return quality >= 2 end
   for _, c in ipairs(GOOD_QUALITY) do
     if link:find(c, 1, true) then return true end
   end

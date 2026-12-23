@@ -2,7 +2,7 @@
 
 A WoW Forever addon that turns Looking-For-Group into a recruiting list: **healers first, then DPS sorted by how little they'd compete with you for loot.** Inspired by LFG Forever's role/class filters.
 
-Version 0.8.0 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
+Version 0.8.1 · interface 16001 (WoW Forever 1.60.1) · optional: [ForeverDungeonJournal](#dungeon-loot) for level ranges and loot.
 
 ## Install
 
