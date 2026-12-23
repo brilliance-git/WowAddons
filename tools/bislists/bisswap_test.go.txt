@@ -27,6 +27,7 @@ type swapInput struct {
 	Race       string    `json:"race"`
 	Talents    string    `json:"talents"`
 	Apl        string    `json:"apl"`
+	OhImbue    bool      `json:"oh_imbue"`
 	Iterations int32     `json:"iterations"`
 	Seed       int64     `json:"seed"`
 	Runs       []swapRun `json:"runs"`
@@ -54,7 +55,9 @@ func TestBisSwap(t *testing.T) {
 	race := proto.Race(proto.Race_value[req.Race])
 	rotation := core.GetAplRotation("../../../ui/specs/warrior/dps/apls", req.Apl).Rotation
 	consumes := DefaultConsumables
-	consumes.OhImbueId = 0
+	if !req.OhImbue {
+		consumes.OhImbueId = 0 // two-handers: no off-hand imbue
+	}
 
 	results := make(map[string]swapResult, len(req.Runs))
 	var mu sync.Mutex

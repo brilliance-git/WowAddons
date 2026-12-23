@@ -6,7 +6,7 @@ ordered by what sims best instead of by one guide's opinion.
 
 ## What it does
 
-For every slot section of the spec's list (Head, Neck, ... Two-handed or One-handed and Shields, Ranged):
+For every slot section of the spec's list (Head, Neck, ... the weapon sections: Two-handed for Arms, One-handed and Off hand for Fury, One-handed and Shields for Prot, then Ranged). An item goes in one section only; a gear set's weapons go to the section of the slot they sit in:
 
 1. **Candidates**: the items already on the list (the Wowhead guide items, and
    anything you added), the items in WoWSims' own gear sets for the spec, and
@@ -64,11 +64,15 @@ python3 tools/bislists/build.py --spec arms --apply
 ```
 
 ```bash
+python3 tools/bislists/build.py --spec fury --apply
+```
+
+```bash
 python3 tools/bislists/build.py --spec prot --apply
 ```
 
 Options: `--race Human` (default Tauren; racial weapon skills move weapon
-rankings), `--base prebis,bis` (Arms: any of `prebis`, `p1`, `bis`; Prot:
+rankings), `--base prebis,bis` (Arms and Fury: any of `prebis`, `p1`, `bis`; Prot:
 `prebis`, `bis` (Balanced sets), `prebis_off`, `bis_off` (Offensive sets)), `--iterations
 3000`, `--pool 8`, `--max 12`, `--def-pool 5`, `--defense 440`, `--talent-defense 20`, `--wowsims PATH` (an existing checkout),
 `--no-update` (don't `git pull` it).
@@ -89,6 +93,6 @@ are not counted (items are swapped one at a time).
 
 ## Specs
 
-`arms` and `prot` are set up. Another spec needs an entry in `SPECS` in `build.py`
+`arms`, `fury` and `prot` are set up. Another spec needs an entry in `SPECS` in `build.py`
 (its WoWSims gear sets, EP preset names, talents and APL) and a test harness
 for its sim package.

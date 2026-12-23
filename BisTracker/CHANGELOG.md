@@ -1,5 +1,12 @@
 # BiS Tracker changelog
 
+## 1.17.0
+- **Fury is now ordered by WoWSims sims**, like Arms and Prot: every slot is simmed in WoWSims Forever's Pre-BiS and BiS Fury (dual wield) gear as a Tauren, with the off-hand imbue, and sorted by DPS. Tiers read `sim best` or `sim -X.X DPS`, then the guide's tier or `new pick`. Every guide item stays; new picks are added when they beat one.
+- New tops include Deathbringer (main hand), Eskhandar's Left Claw (off hand, Flurry Axe 0.4 DPS behind), Thaloruun, Crown of the Wild King, Nightwarden Bindings and Band of Fallen Ambition. Heart of Wyrmthalak stays the best trinket.
+- One-handers are listed once (the list keeps one slot per item): WoWSims' main-hand weapons in Main Hand, its off-hand weapons and the rest in Off Hand.
+- Your saved Fury list is replaced once on login; `/bis restore Fury` (or `/bis restore` while Fury is active) brings your old one back.
+- The list builder (`tools/bislists`) supports `--spec fury`, with an Off hand section and the off-hand imbue in the sim.
+
 ## 1.16.0
 - **Prot is now ordered by WoWSims sims, aiming for 440 defense.** Every slot is simmed in WoWSims Forever's Pre-BiS and BiS Balanced Protection gear (Tauren), on WoWSims' own Protection measure: threat and TMI blended as its Protection EP weights are. Tiers read `sim best` or `sim -X.X EP`, then the guide's tier or `new pick`.
 - **440 defense set.** 440 defense means a level 63 boss can't crit you: 300 base + 20 from Anticipation 5/5 + 120 from gear. The best-simming set whose gear has exactly 120 defense goes first in each slot, labelled `440 set` (Greathelm of Glory, Thundercrest Pauldrons, Cloak of the Verdant Conclave, Warden's Resolve, Armplates of Dominion, Handguards of Glory, Fallen World Girdle, Talusguard Legplates, Sabatons of Glory, Great Bear's Mark, Basaltus' Seal, Warden's Signet of Vigilance, Seed of Eternity, The Lion Horn of Stormwind, Stormwraith's Talon, Bulwark of Lost Seasons, Starlight Throwing Knives). Every item with defense shows `+N def`, so you can mix in what you own and still count to 120. Hitting 440 costs about 48 EP against the best set that ignores defense.

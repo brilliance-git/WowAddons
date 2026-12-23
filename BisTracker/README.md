@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.16.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.17.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -17,7 +17,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 | `Options.lua` | The settings panel |
 | `Minimap.lua` | Minimap button and keybinds (`Bindings.xml`) |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
-| `Seed.lua` | Built-in lists (Warrior: Fury from the Wowhead WoW: Forever guide; Prot and Arms ordered by WoWSims sims, built by `tools/bislists`) and each item's source |
+| `Seed.lua` | Built-in lists (Warrior: Prot, Fury and Arms ordered by WoWSims sims, starting from the Wowhead WoW: Forever guides; built by `tools/bislists`) and each item's source |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
 | `Core.lua` | Settings, events, loot and roll alerts, slash commands |
 | `Tooltip.lua` | Item tooltip lines and boss tooltip lines |
@@ -27,7 +27,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 
 ## Setting up your lists
 
-**Warriors start with lists already loaded:** Prot (list 1, blue) and Arms (list 2, red; switch to Fury, orange, with `/bis spec fury`), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Amazing, Great, Good, Fine, Option, Pre-BiS...) in the guide's order. **Arms is ordered by WoWSims sims** instead: every slot is sorted by simmed DPS (WoWSims Forever, averaged over its Pre-BiS and BiS Arms gear, Tauren), starting from the guide's items plus the best current-phase items by EP; tiers read `sim best` or `sim -X.X DPS` behind the slot's best, then the guide's tier or `new pick` (`tools/bislists/reports/arms.md` has every number). **Prot is simmed too**, on WoWSims' Protection measure (threat and TMI blended the way its Protection EP weights are, so tiers read `sim -X.X EP`), over its Pre-BiS and BiS Balanced gear. It also aims for **440 defense** (a level 63 boss can't crit you): 300 base + 20 from Anticipation 5/5 + 120 from gear. The best-simming set that reaches exactly that goes first in each slot, labelled `440 set`, and every item with defense shows `+N def`, so you can swap in what you own and still add up to 120 (`tools/bislists/reports/prot.md` lists the set). Fury is set up for dual wield, so the guide's two-handers aren't on it; Arms is the two-hander list. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
+**Warriors start with lists already loaded:** Prot (list 1, blue) and Arms (list 2, red; switch to Fury, orange, with `/bis spec fury`), always shown in that order, from Wowhead's WoW: Forever BiS guides (patch 1.60.1, Nov 2026). Each item has the guide's tier (BiS, Offensive BiS, Amazing, Great, Good, Fine, Option, Pre-BiS...) in the guide's order. **Arms is ordered by WoWSims sims** instead: every slot is sorted by simmed DPS (WoWSims Forever, averaged over its Pre-BiS and BiS Arms gear, Tauren), starting from the guide's items plus the best current-phase items by EP; tiers read `sim best` or `sim -X.X DPS` behind the slot's best, then the guide's tier or `new pick` (`tools/bislists/reports/arms.md` has every number). **Fury is simmed the same way** (dual wield, WoWSims' Pre-BiS and BiS Fury gear; one-handers are listed once, under main hand if that's where they sim best; `reports/fury.md`). **Prot is simmed too**, on WoWSims' Protection measure (threat and TMI blended the way its Protection EP weights are, so tiers read `sim -X.X EP`), over its Pre-BiS and BiS Balanced gear. It also aims for **440 defense** (a level 63 boss can't crit you): 300 base + 20 from Anticipation 5/5 + 120 from gear. The best-simming set that reaches exactly that goes first in each slot, labelled `440 set`, and every item with defense shows `+N def`, so you can swap in what you own and still add up to 120 (`tools/bislists/reports/prot.md` lists the set). Fury is set up for dual wield, so the guide's two-handers aren't on it; Arms is the two-hander list. They load on first login when both lists are empty. `/bis reset confirm` reloads them later, which replaces any edits you made.
 
 To use other lists, or another class: type `/bis import 1` (or `/bis import prot`, `/bis import 2`, `/bis import fury`), name the list, paste the items and click **Save**. One item per line, best first within each slot. Any of these work:
 
@@ -58,7 +58,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
   ```
   or, for an item only one list wants, `Prot: wants Wristguards of Heroism` (the other list's top pick for that slot). The rank is the item's tier and its place among that list's items for the slot. Items you imported without tiers read `BiS`, `alt #1`, ... (`pick 2 of 3` for rings and trinkets).
 - **Outgrown items drop out:** once you own an item ranked higher for a slot on a list, everything below it on that list stops showing: in the Dungeons tab, the dungeon panel, boss tooltips, alerts and highlights. Rings and trinkets need two better ones (you wear two), and co-BiS picks count as equal. The BiS and Compare tabs hide them too; **Show hidden** (or `/bis hidden`) shows them dimmed with "(have better)". Item tooltips say which better item you own. `/bis filter` turns this off.
-- **Fury or Arms:** the first list is Prot (WoWSims sims); the second is Fury (Wowhead guide) or Arms (WoWSims sims). When a built-in list is rebuilt, your saved copy is replaced once on login and `/bis restore Prot` (or `Arms`) puts your old one back. Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
+- **Fury or Arms:** the first list is Prot (WoWSims sims); the second is Fury or Arms (both WoWSims sims). When a built-in list is rebuilt, your saved copy is replaced once on login and `/bis restore Prot` (or `Fury`, `Arms`) puts your old one back. Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
 - **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.
 - **Raids or dungeons:** the Dungeons tab button (or `/bis dungeons`, `/bis raids`, `/bis both`) picks which are listed. `/bis raid <name>` fixes a wrong guess.
 - **Settings:** the **Options** button on the window, `/bis options`, or Game Menu > Options > AddOns > BiS Tracker. Every setting is also a slash command.

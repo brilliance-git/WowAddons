@@ -56,6 +56,8 @@ SECTION_DEFS = {
     "One-handed": (13, 14, lambda it: it.get("handType") in (1, 2) and it.get("weaponType") in ONE_HAND_TYPES,
                    "Main Hand: "),
     "Shields": (13, 15, lambda it: it.get("weaponType") == 7, ""),
+    "Off hand": (13, 15, lambda it: it.get("handType") in (2, 3) and it.get("weaponType") in ONE_HAND_TYPES,
+                 "Off Hand: "),
     "Two-handed": (13, 14, lambda it: it.get("handType") == 4 and it.get("weaponType") in TWO_HAND_TYPES,
                    "Two Hand: "),
     "Ranged": (14, 16, lambda it: it.get("rangedWeaponType") in RANGED_TYPES, ""),
@@ -80,6 +82,21 @@ SPECS = {
         "presets": "ui/specs/warrior/dps/presets.ts",
         "harness": "bisswap_test.go.txt", "harness_dir": "sim/warrior/dps",
         "input": {"talents": "30303213132215201-05050005012-1", "apl": "arms"},
+    },
+    "fury": {
+        "list": "Fury", "kind": "dps",
+        "sections": ARMOR_SECTIONS + ["One-handed", "Off hand", "Ranged"],
+        # A one-hander can be on the list once: in main hand, and off hand
+        # takes the rest.
+        "aliases": {"off hand": "Off hand", "off-hand": "Off hand", "offhand": "Off hand"},
+        "headers": {"One-handed": "One-handed (main hand)",
+                    "Off hand": "Off hand (one-handers that sim best in main hand are listed there)"},
+        "gear_dir": "ui/specs/warrior/dps/gear_sets",
+        "gear_sets": {"prebis": "prebis_fury", "p1": "p1_fury", "bis": "bis_fury"},
+        "ep": {"prebis": "Pre-BiS - Fury", "p1": "Pre-BiS - Fury", "bis": "BiS - Fury"},
+        "presets": "ui/specs/warrior/dps/presets.ts",
+        "harness": "bisswap_test.go.txt", "harness_dir": "sim/warrior/dps",
+        "input": {"talents": "30303213102-050530035122100231", "apl": "fury", "oh_imbue": True},
     },
     "prot": {
         "list": "Prot", "kind": "tank",
@@ -253,7 +270,8 @@ def parse_tier(tier):
     return rest, True
 
 
-def parse_list(block):
+def parse_list(block, aliases=None):
+    al = dict(SECTION_ALIASES, **(aliases or {}))
     sections, cur = OrderedDict(), None
     for line in block.splitlines():
         line = line.strip()
@@ -261,7 +279,8 @@ def parse_list(block):
             continue
         if line.startswith("#"):
             h = line.lstrip("#").strip()
-            cur = SECTION_ALIASES.get(h.lower(), h)
+            h = re.sub(r"\s*\(.*\)$", "", h)
+            cur = al.get(h.lower(), h)
             sections.setdefault(cur, [])
             continue
         m = re.match(r"^(?:([A-Za-z][A-Za-z -]*):\s*)?(\d+)\s+(.*?)(?:\s*;\s*(.*))?$", line)
@@ -269,7 +288,7 @@ def parse_list(block):
             continue
         sec = cur
         if m.group(1):
-            sec = SECTION_ALIASES.get(m.group(1).strip().lower(), cur)
+            sec = al.get(m.group(1).strip().lower(), cur)
         tier, guide = parse_tier(m.group(4) or "")
         sections.setdefault(sec, []).append({"id": int(m.group(2)), "name": m.group(3).strip(),
                                              "tier": tier, "guide": guide})
@@ -402,28 +421,37 @@ def main():
 
     seed_text = open(SEED).read()
     block = seed_block(seed_text, spec["list"])
-    guide = parse_list(block.group(1))
+    guide = parse_list(block.group(1), spec.get("aliases"))
     exclude = parse_exclude(seed_text)
     # Source entries this script wrote last time don't count as hand-written.
     have_sources = parse_sources(re.sub(r"\n  -- bislists %s begin\n.*?\n  -- bislists %s end"
                                         % (spec["list"], spec["list"]), "", seed_text, flags=re.S))
 
-    # Candidates per section.
+    # Candidates per section. An item goes in one section only (the list keeps
+    # one slot per item), the first that takes it.
     cands = OrderedDict()
+    guide_sec = {g["id"]: sec for sec, gs in guide.items() for g in gs}
+    taken = set()
+    weapon_slots = {SECTION_DEFS[x][1] for x in spec["sections"] if SECTION_DEFS[x][0] == 13}
     for sec in spec["sections"]:
         ids, notes = [], {}
+        slot = SECTION_DEFS[sec][1]
+
+        def free(i):
+            return i not in ids and i not in taken and guide_sec.get(i, sec) == sec
         for g in guide.get(sec, []):
             if g["id"] not in exclude and g["id"] not in ids:
                 ids.append(g["id"])
                 if g["guide"]:
                     notes[g["id"]] = g
         for gs in gear_sets.values():
-            for g in gs:
+            for n, g in enumerate(gs):
                 it = items.get(g.get("id"))
+                # A gear set's weapons go to the section of the slot they're in.
                 if it and fits(it, sec) and obtainable(it, exclude) and it.get("phase", 1) <= max_phase \
-                        and it["id"] not in ids:
+                        and free(it["id"]) and (len(weapon_slots) < 2 or n not in weapon_slots or n == slot):
                     ids.append(it["id"])
-        ok = [it for it in items.values() if pool_ok(it, sec, exclude, max_phase)]
+        ok = [it for it in items.values() if pool_ok(it, sec, exclude, max_phase) and free(it["id"])]
         pool = sorted(ok, key=lambda it: -item_ep(it, weights))[:args.pool]
         if dcfg:
             pool += sorted((it for it in ok if item_def(it) > 0),
@@ -431,6 +459,7 @@ def main():
         for it in pool:
             if it["id"] not in ids:
                 ids.append(it["id"])
+        taken.update(ids)
         cands[sec] = (ids, notes)
 
     # Per base set: one reference run per section (the base set as it is, or
@@ -555,7 +584,7 @@ def main():
         cols = " | ".join("Δ %s" % b for b in bases)
         report.append("\n## %s\n\n| # | Item | Avg Δ %s | %s | Def | EP | Guide |\n|---|---|---|%s---|---|---|"
                       % (sec, unit, cols, "---|" * len(bases)))
-        out_lines.append("# " + sec)
+        out_lines.append("# " + spec.get("headers", {}).get(sec, sec))
         prefix = SECTION_DEFS[sec][3]
         for n, (d, i, r) in enumerate(keep, 1):
             it = items[i]
