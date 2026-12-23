@@ -276,6 +276,12 @@ end
 ---------------------------------------------------------------------------
 -- Items
 ---------------------------------------------------------------------------
+-- First full item link in the text, colour included. Forever colours links by
+-- name ("|cnIQ4:|Hitem:..."), older clients by hex ("|cffa335ee|Hitem:...").
+function RP.FindItemLink(text)
+  return type(text) == "string" and text:match("|c[^|]+|Hitem:[^|]*|h%[[^|]*%]|h|r") or nil
+end
+
 function RP.ItemNameFromLink(link)
   return type(link) == "string" and link:match("%[(.-)%]") or nil
 end
@@ -445,7 +451,7 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     if not ts or strtrim(rest) == "" then return RP.Error("Usage: /rpot date 12/18  (or 2026-12-18, Dec 18)") end
     RP.EditLedger(RP.Current(), nil, ts)
   elseif cmd == "add" then
-    local link = rest:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
+    local link = RP.FindItemLink(rest)
     if not link then return RP.Error("Usage: /rpot add <shift-click item> [x3]") end
     local qty = rest:gsub(link:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"), ""):match("(%d+)")
     RP.AddItem(RP.Current(), link, qty)

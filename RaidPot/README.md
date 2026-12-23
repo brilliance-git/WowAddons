@@ -2,7 +2,7 @@
 
 A weekly raid loot ledger: list the items the raid is selling, track their Auction House sales, split the pot evenly and mail everyone their share.
 
-Version 1.2.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.2.1 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 

@@ -1,5 +1,8 @@
 # RaidPot changelog
 
+## 1.2.1
+- Fix: `/rpot add` and the Items tab (shift-click, typed links) didn't recognise item links on this client, which colours them by name (`|cnIQ4:`) instead of by hex code. Both forms work now.
+
 ## 1.2.0
 - Shared log: `/rpot log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - Logs credited and skipped mail sales, vendor sales, and each payout mail with the game's answer.

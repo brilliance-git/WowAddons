@@ -315,7 +315,7 @@ do
     qtyBox:HighlightText()
   end
   local function DoAdd()
-    local link = pendingLink or linkBox:GetText():match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
+    local link = pendingLink or RP.FindItemLink(linkBox:GetText())
     if not link then return RP.Error("Shift-click or drag an item into the box first.") end
     RP.AddItem(RP.Current(), link, tonumber(qtyBox:GetText()) or 1)
     pendingLink = nil
@@ -334,7 +334,7 @@ do
     if not (c:IsVisible() and type(text) == "string" and text:find("|Hitem:", 1, true)) then return end
     local chat = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
     if chat and chat:HasFocus() and not linkBox:HasFocus() then return end
-    local link = text:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
+    local link = RP.FindItemLink(text)
     if link then SetLink(link) end
   end
   if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", RP.Log.Guard("insertLink", TakeLink)) end

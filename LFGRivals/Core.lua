@@ -692,9 +692,10 @@ f:SetScript("OnEvent", function(_, event, ...)
     end
   elseif event == "CHAT_MSG_LOOT" then
     -- "X receives loot: [item]" / "You receive loot: [item]" - one or more links.
-    local text = ...
+    -- Links are coloured by name ("|cnIQ4:") or, on older clients, by hex.
+    local text = Sources.Plain((...))
     if type(text) == "string" then
-      for link in text:gmatch("|c%x+|Hitem:.-|h.-|h|r") do ns.Loot.Record(link) end
+      for link in text:gmatch("|c[^|]+|Hitem:[^|]*|h[^|]*|h|r") do ns.Loot.Record(link) end
     end
   elseif event == "LOOT_OPENED" then
     if GetNumLootItems and GetLootSlotLink then
