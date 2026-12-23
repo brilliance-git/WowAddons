@@ -221,117 +221,140 @@ Off Hand: 15806  Mirah's Song ; Good
   -- you pick Arms (/bis spec arms). Faction pairs are both listed.
   [3] = {
     name = "Arms",
+    source = "WoWSims sims (66440f2, prebis+bis gear, Orc)",
+    version = 1,
     text = [[
 # Head
-278488  Thaloruun, Crown of the Wild King ; BiS
-12640  Lionheart Helm ; Pre-BiS
-280904  Helm of Glory ; Great
-278258  Greathelm of the Colossus ; Good
-20521  Fury Visor ; Budget Pre-BiS
-# Shoulders
-280903  Shoulders of Glory ; BiS
-278297  Thundercrest Pauldrons ; BiS
-271956  Theramore Epaulets ; Great
-272106  Darkspear Epaulets ; Great
-278421  Spaulders of Lost Paths ; Fine (Great Elementals)
-278410  Spaulders of the King's Hunt ; Fine (Great Beasts)
-22241  Dark Warder's Pauldrons ; Pre-BiS
-# Back
-18204  Eskhandar's Pelt ; BiS
-278215  Drape of the Black Thorn ; Amazing
-278412  Cloak of the Unerring ; Great
-278962  Omenfur Pelt ; Good
-272414  Howler's Furs ; Pre-BIS
-# Chest
-278452  Warplate of Burden ; BiS
-278509  Vest of the Lightless Sky ; Amazing
-252484  Timbermaw Tunic ; Amazing (Pre-BiS)
-11726  Savage Gladiator Chain ; Good (Budget Pre-BiS)
-279486  Dynastic Breastplate ; Good
-278935  Scarletfang Vest ; Good
-280902  Breastplate of Glory ; Decent
-# Wrists
-278977  Nightwarden Bindings ; BiS
-278322  Bearclaw Bracers ; Amazing
-278549  Bracers of Royal Authority ; Great
-13400  Vambraces of the Sadist ; Pre-BiS
-# Hands
-278537  Great-Horn Gauntlets ; BiS
-278239  Grips of Fading Life ; Great
-280209  Gloves of Stolen Divinity ; Good
-280899  Gauntlets of Glory ; Good
-271940  Theramore Gauntlets ; Good
-272095  Raider Gauntlets ; Good
-15063  Devilsaur Gauntlets ; Pre-BiS
-# Waist
-278308  Moonsplitter Cord ; BiS
-279517  Frost Giant Belt ; Amazing
-16482  Marshal's Plate Girdle ; Great
-278303  Shattering Star Girdle ; Great
-278965  Lover's Guile ; Great
-278616  Winterhide Cinch ; Good
-272403  Valiant's Waistguard ; Pre-BiS
-# Legs
-278486  Mortal King Legguards ; BiS
-22672  Sentinel's Plate Legguards ; Amazing
-22651  Outrider's Plate Legguards ; Amazing
-278932  Undertow Legplates ; Good
-280901  Legplates of Glory ; Good
-15062  Devilsaur Leggings ; Pre-BiS
-# Feet
-280900  Greaves of Glory ; BiS
-278459  Direclaw Greaves ; Amazing
-278919  Pulsewalker Boots ; Great (BiS Elemental)
-278930  Stillwater Striders ; Great (BiS Water)
-278961  Earthshaker Sabatons ; Good
-278214  Rootbreaker Boots ; Fine (Great Elemental)
-226857  Battleboots of Heroism ; Pre-BiS
+278488  Thaloruun, Crown of the Wild King ; sim best · guide BiS
+12640  Lionheart Helm ; sim -3.9 DPS · guide Pre-BiS
+280904  Helm of Glory ; sim -16.1 DPS · guide Great
+20521  Fury Visor ; sim -19.3 DPS · guide Budget Pre-BiS
+278258  Greathelm of the Colossus ; sim -20.3 DPS · guide Good
 # Neck
-279498  Locket of Forbidden Love ; BiS
-18205  Eskhandar's Collar ; Great (BiS 2-set Humanoid)
-278933  Riptide Pendant ; Great
-278271  Seed of Unreason ; Great
-278475  Gorget of Remorse ; Great
-18404  Onyxia Tooth Pendant ; Good
-278980  Hunter's Trophy ; Good (Great humanoid)
-278298  Skywarden Pendant ; Good
-15411  Mark of Fordring ; Pre-BiS
+279498  Locket of Forbidden Love ; sim best · guide BiS
+278933  Riptide Pendant ; sim -3.7 DPS · guide Great
+278271  Seed of Unreason ; sim -4.4 DPS · guide Great
+15411  Mark of Fordring ; sim -7.4 DPS · guide Pre-BiS
+278475  Gorget of Remorse ; sim -8.3 DPS · guide Great
+18205  Eskhandar's Collar ; sim -8.7 DPS · guide Great (BiS 2-set Humanoid)
+18404  Onyxia Tooth Pendant ; sim -11.4 DPS · guide Good
+278298  Skywarden Pendant ; sim -13.1 DPS · guide Good
+22150  Beads of Ogre Might ; sim -18.5 DPS · new pick
+278980  Hunter's Trophy ; sim -19.1 DPS · guide Good (Great humanoid)
+# Shoulders
+278915  Pauldrons of Shattered Summits ; sim best · new pick
+278297  Thundercrest Pauldrons ; sim -2.1 DPS · guide BiS
+280903  Shoulders of Glory ; sim -5.4 DPS · guide BiS
+271956  Theramore Epaulets ; sim -6.5 DPS · guide Great
+272106  Darkspear Epaulets ; sim -6.5 DPS · guide Great
+278660  Twin Fang Mantle ; sim -11.3 DPS · new pick
+22241  Dark Warder's Pauldrons ; sim -15.3 DPS · guide Pre-BiS
+278410  Spaulders of the King's Hunt ; sim -20.7 DPS · guide Fine (Great Beasts)
+278421  Spaulders of Lost Paths ; sim -21.6 DPS · guide Fine (Great Elementals)
+# Back
+18204  Eskhandar's Pelt ; sim best · guide BiS
+278412  Cloak of the Unerring ; sim -0.1 DPS · guide Great
+278962  Omenfur Pelt ; sim -5.6 DPS · guide Good
+272414  Howler's Furs ; sim -6.5 DPS · guide Pre-BIS
+278215  Drape of the Black Thorn ; sim -9.9 DPS · guide Amazing
+# Chest
+278452  Warplate of Burden ; sim best · guide BiS
+278509  Vest of the Lightless Sky ; sim -0.2 DPS · guide Amazing
+252484  Timbermaw Tunic ; sim -6.0 DPS · guide Amazing (Pre-BiS)
+279486  Dynastic Breastplate ; sim -9.6 DPS · guide Good
+252483  Dawn Armor ; sim -10.5 DPS · new pick
+278935  Scarletfang Vest ; sim -14.0 DPS · guide Good
+12757  Breastplate of Bloodthirst ; sim -14.0 DPS · new pick
+11726  Savage Gladiator Chain ; sim -14.7 DPS · guide Good (Budget Pre-BiS)
+280902  Breastplate of Glory ; sim -18.1 DPS · guide Decent
+# Wrists
+278685  Armplates of Dominion ; sim best · new pick
+278977  Nightwarden Bindings ; sim -1.1 DPS · guide BiS
+278322  Bearclaw Bracers ; sim -3.4 DPS · guide Amazing
+278549  Bracers of Royal Authority ; sim -3.6 DPS · guide Great
+278499  Kindred Bands ; sim -3.6 DPS · new pick
+12936  Battleborn Armbraces ; sim -4.1 DPS · new pick
+278502  Stillwind's Bindings ; sim -6.3 DPS · new pick
+13400  Vambraces of the Sadist ; sim -8.0 DPS · guide Pre-BiS
+# Hands
+278537  Great-Horn Gauntlets ; sim best · guide BiS
+15063  Devilsaur Gauntlets ; sim -0.9 DPS · guide Pre-BiS
+278239  Grips of Fading Life ; sim -0.9 DPS · guide Great
+280209  Gloves of Stolen Divinity ; sim -2.1 DPS · guide Good
+279503  Talons of the Iron Raven ; sim -4.4 DPS · new pick
+280899  Gauntlets of Glory ; sim -6.3 DPS · guide Good
+278464  Gloves of Bitter Service ; sim -8.2 DPS · new pick
+278390  Godhunter Grips ; sim -8.4 DPS · new pick
+271940  Theramore Gauntlets ; sim -9.5 DPS · guide Good
+272095  Raider Gauntlets ; sim -9.5 DPS · guide Good
+# Waist
+278308  Moonsplitter Cord ; sim best · guide BiS
+278965  Lover's Guile ; sim -4.4 DPS · guide Great
+279517  Frost Giant Belt ; sim -4.4 DPS · guide Amazing
+278303  Shattering Star Girdle ; sim -6.4 DPS · guide Great
+278616  Winterhide Cinch ; sim -7.2 DPS · guide Good
+272403  Valiant's Waistguard ; sim -7.9 DPS · guide Pre-BiS
+# Legs
+22385  Titanic Leggings ; sim best · new pick
+278486  Mortal King Legguards ; sim -1.5 DPS · guide BiS
+15062  Devilsaur Leggings ; sim -5.8 DPS · guide Pre-BiS
+280901  Legplates of Glory ; sim -8.5 DPS · guide Good
+278319  Leggings of the White Summit ; sim -10.0 DPS · new pick
+278932  Undertow Legplates ; sim -10.5 DPS · guide Good
+# Feet
+278459  Direclaw Greaves ; sim best · guide Amazing
+280900  Greaves of Glory ; sim -0.4 DPS · guide BiS
+278211  Grovewalker Treads ; sim -2.8 DPS · new pick
+278930  Stillwater Striders ; sim -3.3 DPS · guide Great (BiS Water)
+278919  Pulsewalker Boots ; sim -4.3 DPS · guide Great (BiS Elemental)
+226857  Battleboots of Heroism ; sim -6.1 DPS · guide Pre-BiS
+278214  Rootbreaker Boots ; sim -7.1 DPS · guide Fine (Great Elemental)
+278439  Monolith Sabatons ; sim -8.0 DPS · new pick
+278444  Boots of Emerald Lightning ; sim -8.5 DPS · new pick
+278409  Ashleaf Treads ; sim -8.6 DPS · new pick
+278961  Earthshaker Sabatons ; sim -9.5 DPS · guide Good
 # Rings
-280212  Band of Fallen Ambition ; BiS
-278311  Ring of Last Light ; BiS
-19325  Don Julio's Band ; Great
-278433  Loop of Lingering Echoes ; Great (Amazing Haunted)
-275981  Warden's Signet of Ferocity ; Great
-278945  The Uncertain Circle ; Good
-278426  Gloomrunner's Ring ; Hit option
-272408  Cutthroat's Signet ; Pre-BiS
+280212  Band of Fallen Ambition ; sim best · guide BiS
+278311  Ring of Last Light ; sim -10.9 DPS · guide BiS
+278426  Gloomrunner's Ring ; sim -12.1 DPS · guide Hit option
+275981  Warden's Signet of Ferocity ; sim -14.8 DPS · guide Great
+275976  Watcher's Signet of Ferocity ; sim -16.3 DPS · new pick
+272408  Cutthroat's Signet ; sim -17.6 DPS · guide Pre-BiS
+275972  Tracker's Signet of Ferocity ; sim -18.1 DPS · new pick
+278433  Loop of Lingering Echoes ; sim -20.3 DPS · guide Great (Amazing Haunted)
+278945  The Uncertain Circle ; sim -24.8 DPS · guide Good
 # Trinkets
-11815  Hand of Justice ; BiS
-22321  Heart of Wyrmthalak ; BiS
-19289  Darkmoon Card: Maelstrom ; Amazing (BiS Aquatic)
-13965  Blackhand's Breadth ; Amazing (BiS Orcs & Ogres)
-278487  Wild God's Favor ; Situational (BiS Beast)
-13209  Seal of the Dawn ; Situational (BiS Undead)
-13382  Cannonball Runner ; Situational AoE (Undead)
+22321  Heart of Wyrmthalak ; sim best · guide BiS
+19289  Darkmoon Card: Maelstrom ; sim -1.3 DPS · guide Amazing (BiS Aquatic)
+11815  Hand of Justice ; sim -2.0 DPS · guide BiS
+13965  Blackhand's Breadth ; sim -5.2 DPS · guide Amazing (BiS Orcs & Ogres)
+280065  Behemoth Bones ; sim -10.7 DPS · new pick
+18537  Counterattack Lodestone ; sim -11.9 DPS · new pick
+278939  The Hanging Thread ; sim -11.9 DPS · new pick
+13382  Cannonball Runner ; sim -15.4 DPS · guide Situational AoE (Undead)
+249469  Frozen Heart of the Mountain ; sim -20.8 DPS · new pick
+278990  Left Tusk of Umbrinoth ; sim -20.8 DPS · new pick
+278487  Wild God's Favor ; sim -21.0 DPS · guide Situational (BiS Beast)
+13209  Seal of the Dawn ; sim -21.0 DPS · guide Situational (BiS Undead)
 # Two-handed
-Two Hand: 272851  Premier Grand Marshal's Claymore ; BiS
-Two Hand: 272604  Premier High Warlord's Greatsword ; BiS
-Two Hand: 278478  Temerabor, Greatsword of Reckoning ; Amazing (BiS Humanoid)
-Two Hand: 278217  Wyr'raendor, the Rotcleaver ; Amazing (BiS Undead & Plant)
-Two Hand: 647  Destiny ; Amazing (Pre-BiS)
-Two Hand: 278678  Drazhuul, Harvester of Empires ; Great (Amazing Demon)
-Two Hand: 278661  Hexcalibur ; Decent
-Two Hand: 280206  Abysswalker Greathammer ; Decent (Great Demon, Amazing Undead)
-Two Hand: 278669  Blackmaw Chopper ; Fine
-Two Hand: 13505  Runeblade of Baron Rivendare ; Good (59.4 DPS, 257 top, no stats; not in the guide)
-Two Hand: 19323  The Unstoppable Force ; Fine
-Two Hand: 18520  Barbarous Blade ; Budget Pre-BiS
+Two Hand: 278217  Wyr'raendor, the Rotcleaver ; sim best · guide Amazing (BiS Undead & Plant)
+Two Hand: 278478  Temerabor, Greatsword of Reckoning ; sim -0.2 DPS · guide Amazing (BiS Humanoid)
+Two Hand: 647  Destiny ; sim -4.1 DPS · guide Amazing (Pre-BiS)
+Two Hand: 278678  Drazhuul, Harvester of Empires ; sim -8.2 DPS · guide Great (Amazing Demon)
+Two Hand: 278661  Hexcalibur ; sim -19.6 DPS · guide Decent
+Two Hand: 278614  Strataspike ; sim -24.6 DPS · new pick
+Two Hand: 280206  Abysswalker Greathammer ; sim -31.4 DPS · guide Decent (Great Demon, Amazing Undead)
+Two Hand: 278427  Worldspine Maul ; sim -49.3 DPS · new pick
+Two Hand: 13505  Runeblade of Baron Rivendare ; sim -54.2 DPS · added (not in the guide)
+Two Hand: 278669  Blackmaw Chopper ; sim -54.3 DPS · guide Fine
+Two Hand: 12784  Arcanite Reaper ; sim -75.4 DPS · new pick
+Two Hand: 18520  Barbarous Blade ; sim -93.4 DPS · guide Budget Pre-BiS
 # Ranged
-278666  Crystalstring Hornbow ; BiS
-278260  Wraithfang Knives ; Amazing (BiS Undead)
-228165  Dragonslayer's Javelin ; Great (Amazing Dragonkin)
-19107  Bloodseeker ; Pre-BiS
-18323  Satyr's Bow ; Pre-BiS (Hit Option)
+278666  Crystalstring Hornbow ; sim best · guide BiS
+278260  Wraithfang Knives ; sim -1.2 DPS · guide Amazing (BiS Undead)
+2100  Precisely Calibrated Boomstick ; sim -3.2 DPS · new pick
+18323  Satyr's Bow ; sim -3.4 DPS · guide Pre-BiS (Hit Option)
+228165  Dragonslayer's Javelin ; sim -3.4 DPS · guide Great (Amazing Dragonkin)
 ]],
   },
 }
@@ -491,4 +514,41 @@ ns.Seed.SOURCES = {
   [278666] = { B, "Chillhowl" },
   [278260] = { B, "Vaelorian" },
   [228165] = { B, "Onyxia" },
+  -- bislists Arms begin
+  [12757] = { Q, "Breastplate of Bloodthirst" },
+  [12784] = { C, "Blacksmithing" },
+  [18537] = { B, "Tribute" },
+  [22385] = { C, "Blacksmithing" },
+  [249469] = { C, "Enchanting" },
+  [275972] = { R, "The Watchers" },
+  [275976] = { R, "The Watchers" },
+  [278211] = { B, "Bandalar, Summit Guardian" },
+  [278319] = { B, "Elder Minderel" },
+  [278390] = { B, "Tracker Stillwind" },
+  [278409] = { T, "Hyjal Summit (Council of Thorns)" },
+  [278427] = { B, "Valdrus Blackthorne" },
+  [278439] = { B, "Gharalis the Abyssal" },
+  [278444] = { B, "Nythus the Dreambound" },
+  [278452] = { B, "Nythus the Dreambound" },
+  [278464] = { B, "Nythus the Dreambound" },
+  [278499] = { B, "Sylvestris Dusksong" },
+  [278502] = { B, "Tracker Stillwind" },
+  [278614] = { B, "Amethrax" },
+  [278660] = { B, "Khalith the Dreadspinner" },
+  [278685] = { B, "Umbrinoth" },
+  [278915] = { B, "Umbrinoth" },
+  [278935] = { B, "Khalith the Dreadspinner" },
+  [278939] = { B, "Khalith the Dreadspinner" },
+  [278945] = { T, "The Barrow Deeps (Del'lynar's Effects)" },
+  [278965] = { B, "Darlissa" },
+  [278977] = { T, "The Barrow Deeps (Cache of the Warden)" },
+  [278980] = { T, "The Barrow Deeps (Cache of the Warden)" },
+  [278990] = { B, "Umbrinoth" },
+  [279498] = { B, "Darlissa" },
+  [279503] = { T, "The Barrow Deeps (Cache of the Warden)" },
+  [280209] = { B, "Valdrus Blackthorne" },
+  [280212] = { B, "Valdrus Blackthorne" },
+  [280899] = { B, "Ravus" },
+  [280901] = { T, "The Barrow Deeps (Cache of the Warden)" },
+  -- bislists Arms end
 }

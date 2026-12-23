@@ -1,0 +1,107 @@
+package dps
+
+// BiS Tracker list builder harness. tools/bislists/build.py copies this file into
+// a wowsims/forever checkout as sim/warrior/dps/zz_bisswap_test.go and runs it
+// with BISSWAP_IN / BISSWAP_OUT set. It sims each gear set in the input file with
+// the Arms preset (talents, APL, consumables, full buffs, one default target)
+// and writes the average DPS of each.
+
+import (
+	"encoding/json"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/wowsims/forever/sim/core"
+	"github.com/wowsims/forever/sim/core/proto"
+)
+
+type swapRun struct {
+	Key   string          `json:"key"`
+	Items json.RawMessage `json:"items"`
+}
+
+type swapInput struct {
+	Race       string    `json:"race"`
+	Talents    string    `json:"talents"`
+	Apl        string    `json:"apl"`
+	Iterations int32     `json:"iterations"`
+	Seed       int64     `json:"seed"`
+	Runs       []swapRun `json:"runs"`
+}
+
+type swapResult struct {
+	Dps   float64 `json:"dps"`
+	Stdev float64 `json:"stdev"`
+	Error string  `json:"error,omitempty"`
+}
+
+func TestBisSwap(t *testing.T) {
+	in, out := os.Getenv("BISSWAP_IN"), os.Getenv("BISSWAP_OUT")
+	if in == "" || out == "" {
+		t.Skip("BISSWAP_IN / BISSWAP_OUT not set")
+	}
+	data, err := os.ReadFile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var req swapInput
+	if err := json.Unmarshal(data, &req); err != nil {
+		t.Fatal(err)
+	}
+	race := proto.Race(proto.Race_value[req.Race])
+	rotation := core.GetAplRotation("../../../ui/specs/warrior/dps/apls", req.Apl).Rotation
+	consumes := DefaultConsumables
+	consumes.OhImbueId = 0
+
+	results := make(map[string]swapResult, len(req.Runs))
+	var mu sync.Mutex
+	jobs := make(chan swapRun)
+	var wg sync.WaitGroup
+	for w := 0; w < runtime.NumCPU(); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for run := range jobs {
+				player := core.WithSpec(&proto.Player{
+					Class:          proto.Class_ClassWarrior,
+					Race:           race,
+					Equipment:      core.EquipmentSpecFromJsonString(`{"items":` + string(run.Items) + `}`),
+					Consumables:    consumes,
+					Buffs:          core.FullIndividualBuffs,
+					TalentsString:  req.Talents,
+					Profession1:    proto.Profession_Engineering,
+					Profession2:    proto.Profession_Blacksmithing,
+					Rotation:       rotation,
+					ReactionTimeMs: 150, ReactionTimeMaxMs: 350,
+				}, DefaultOptions)
+				raid := core.SinglePlayerRaidProto(player, core.FullPartyBuffs, core.FullRaidBuffs, core.FullDebuffs)
+				res := core.RunRaidSim(&proto.RaidSimRequest{
+					Raid:       raid,
+					Encounter:  core.MakeSingleTargetEncounter(5),
+					SimOptions: &proto.SimOptions{Iterations: req.Iterations, RandomSeed: req.Seed},
+				})
+				r := swapResult{}
+				if res.Error != nil {
+					r.Error = strings.SplitN(res.Error.Message, "\n", 2)[0]
+				} else {
+					r.Dps, r.Stdev = res.RaidMetrics.Dps.Avg, res.RaidMetrics.Dps.Stdev
+				}
+				mu.Lock()
+				results[run.Key] = r
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, run := range req.Runs {
+		jobs <- run
+	}
+	close(jobs)
+	wg.Wait()
+	b, _ := json.MarshalIndent(results, "", " ")
+	if err := os.WriteFile(out, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

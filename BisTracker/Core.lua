@@ -430,7 +430,7 @@ end
 
 local function parsed(s)
   local ids, _, slots, tiers = Lists.Parse(s.text)
-  local l = { name = s.name, items = ids, slots = slots, tiers = tiers }
+  local l = { name = s.name, items = ids, slots = slots, tiers = tiers, seedVersion = s.version }
   withoutExcluded(l)
   return l
 end
@@ -480,6 +480,68 @@ function Core.SetSpec(name, quiet)
   return true
 end
 
+-- A seed list with a `version` (rebuilt by tools/bislists) replaces a saved
+-- copy of an older version once. The old one is kept for /bis restore.
+local function refreshSeeded()
+  local db = BisTrackerDB
+  local _, class = UnitClass("player")
+  local seed = ns.Seed and ns.Seed[class]
+  if not seed then return end
+  db.backupLists = db.backupLists or {}
+  local function stale(l, s)
+    return s.version and l and l.name == s.name and #(l.items or {}) > 0 and (l.seedVersion or 0) < s.version
+  end
+  local updated = {}
+  local s1 = seed[1]
+  if s1 and stale(db.lists[1], s1) then
+    db.backupLists[s1.name] = db.lists[1]
+    db.lists[1] = parsed(s1)
+    updated[#updated + 1] = s1
+  end
+  for _, s in ipairs(seedChoices(seed, 2) or {}) do
+    local saved = db.specLists[s.name]
+    if db.lists[2] and db.lists[2].name == s.name then saved = db.lists[2] end
+    if stale(saved, s) then
+      db.backupLists[s.name] = saved
+      local l = parsed(s)
+      db.specLists[s.name] = l
+      if db.lists[2] == saved then db.lists[2] = l end
+      updated[#updated + 1] = s
+    end
+  end
+  for _, s in ipairs(updated) do
+    ns.Log.Add("lists", "updated built-in", s.name, "to version", s.version, "-", s.source or "")
+    print("BiS Tracker: the |cffffd100" .. s.name .. "|r list was rebuilt (" .. (s.source or "new version")
+      .. "). |cffffd100/bis restore|r brings back your old one.")
+  end
+  if #updated > 0 then Lists.data = db.lists; Lists.Invalidate(); Sources.Invalidate() end
+end
+
+-- Put back a list that refreshSeeded replaced (the current list 2 spec, or
+-- the named list).
+function Core.RestoreList(name)
+  local db = BisTrackerDB
+  local backups = db.backupLists or {}
+  name = (name and name ~= "") and name or (db.lists[2] and db.lists[2].name)
+  local key
+  for k in pairs(backups) do if k:lower() == (name or ""):lower() then key = k end end
+  if not key then print("no replaced list to restore for " .. tostring(name) .. "."); return false end
+  local old = backups[key]
+  backups[key] = nil
+  -- Keep the version so it isn't replaced again on the next login.
+  local _, class = UnitClass("player")
+  for _, s in ipairs(seedChoices(ns.Seed[class], 2) or {}) do if s.name == key then old.seedVersion = s.version end end
+  if ns.Seed[class][1] and ns.Seed[class][1].name == key then old.seedVersion = ns.Seed[class][1].version end
+  if db.lists[1] and db.lists[1].name == key then db.lists[1] = old end
+  if db.specLists[key] then db.specLists[key] = old end
+  if db.lists[2] and db.lists[2].name == key then db.lists[2] = old end
+  Lists.data = db.lists
+  Lists.Invalidate(); Sources.Invalidate()
+  Core.Refresh()
+  print("restored your old " .. key .. " list.")
+  return true
+end
+
 -- Keep the spec choices in step: the saved list 2 is the truth for the spec
 -- it's named after (saved variables don't keep shared tables), and specs
 -- added in a new version get their built-in list.
@@ -522,6 +584,10 @@ local function applyPatches()
       local targets = {}
       for _, l in ipairs(db.lists) do if l.name == p.list then targets[l] = true end end
       for _, l in pairs(db.specLists or {}) do if l.name == p.list then targets[l] = true end end
+      for l in pairs(targets) do
+        -- A list built at a seed version already has every patch in it.
+        if l.seedVersion then targets[l] = nil end
+      end
       for l in pairs(targets) do
         local has = false
         for i = #l.items, 1, -1 do
@@ -654,6 +720,7 @@ local function onEvent(_, event, ...)
     if not db.seeded and #db.lists[1].items == 0 and #db.lists[2].items == 0 then Core.LoadSeed(true) end
     db.seeded = true
     syncSpecs()
+    refreshSeeded()
     applyPatches()
     Sources.DescribeJournal()
     -- What you own, and item levels for every list item (the filter compares
@@ -804,6 +871,7 @@ local HELP = {
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
+  "/bis restore - put back your own list after a rebuilt built-in list replaced it",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
@@ -846,6 +914,8 @@ SlashCmdList.BISTRACKER = function(msg)
     BisTrackerDB.lists[tonumber(li)].name = name
     Core.Refresh()
     print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+  elseif cmd == "restore" then
+    Core.RestoreList(rest)
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
     Core.SetSpec(cmd == "spec" and rest or cmd)
   elseif cmd == "raids" or cmd == "dungeons" or cmd == "both" then

@@ -1,5 +1,14 @@
 # BiS Tracker changelog
 
+## 1.14.0
+- **Arms list rebuilt from WoWSims Forever sims.** Every slot is now ordered by simmed DPS instead of the guide's order: each item is simmed in WoWSims' Pre-BiS and BiS Arms gear in place of that slot's item, and the list is sorted by the average gain. Tiers read `sim best` or `sim -X.X DPS` (behind the slot's best), then the guide's tier, so you can see both.
+  - Kept every Wowhead guide item, and added 29 Phase 1 items the sim rates above some of them, e.g. Pauldrons of Shattered Summits, Titanic Leggings, Armplates of Dominion, Strataspike and Worldspine Maul. Later-phase items (AQ, Naxx) are left out, and so is PvP and battleground-rep gear.
+  - Two-handers by sim: Wyr'raendor, Temerabor, Destiny (its Strength proc sims it level with the raid weapons), Drazhuul, Hexcalibur, Strataspike, Abysswalker, Worldspine Maul, then your Runeblade of Baron Rivendare, then Blackmaw Chopper, Arcanite Reaper and Barbarous Blade.
+  - Rings and trinkets are simmed one at a time, so Hand of Justice, Heart of Wyrmthalak and Blackhand's Breadth are compared properly now.
+  - Drop sources for the new items come from the WoWSims item database.
+- **Your saved Arms list is replaced once** on login by the rebuilt one; `/bis restore` puts your old list back (and keeps it).
+- `tools/bislists/build.py` rebuilds the list (see its README); `tools/bislists/reports/arms.md` has every candidate's numbers.
+
 ## 1.13.2
 - **Runeblade of Baron Rivendare re-placed by weapon DPS and top damage** (from Wowhead tooltips). It's 59.4 DPS, 171–257, with no stats, so it now sits below every ilvl 70 two-hander (67.0–67.1 DPS, 266–306 top, plus stats) and above Barbarous Blade (53.9 DPS, 207 top). Hexcalibur, Abysswalker Greathammer and Blackmaw Chopper are upgrades over it and show again; only Barbarous Blade hides.
 - Destiny keeps its guide spot (3rd): its +200 Strength proc is why the guide ranks it with the raid weapons, though on raw DPS (53.9) and top end (233) the Runeblade beats it.
