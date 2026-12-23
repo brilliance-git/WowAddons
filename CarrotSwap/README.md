@@ -23,3 +23,7 @@ The TOC lists interface `16001`. If the client says "Incompatible" or "out of da
 - `/carrot on` / `/carrot off`
 - `/carrot 13` / `/carrot 14`: top or bottom trinket slot
 - `/carrot debug`: prints a grey line in chat for each swap it tries
+
+## Log
+
+`/carrot log` opens the log window shared by all these addons (`/carrot log errors | clear | verbose | chat`). Errors are logged there instead of popping up.

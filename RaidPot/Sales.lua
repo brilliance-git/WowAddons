@@ -68,12 +68,14 @@ local taken = {}
 function Sales.OnTake(index)
   if not RP.db or type(index) ~= "number" then return end
   local ok, sale = pcall(Sales.Read, index)
-  if not ok or not sale then return end
+  if not ok then RP.Log.Error("sales", "reading mail", index, sale) return end
+  if not sale then return end
   local inboxSize = GetInboxNumItems and GetInboxNumItems() or 0
   if taken[sale.key] == inboxSize then return end
   taken[sale.key] = inboxSize
 
   local L, it = Sales.Match(sale.item)
+  RP.Log.Add("sales", "mail gold:", sale.item, "x", sale.count or 1, "net", sale.net, "->", L and L.name or "not on a ledger")
   if not L then return end
   local count = sale.count or 1
   it.sold = math.min(it.qty, (it.sold or 0) + count)
@@ -102,6 +104,87 @@ function Sales.RemoveSale(L, index)
 end
 
 if hooksecurefunc then
-  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) Sales.OnTake(i) end) end
-  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", function(i) Sales.OnTake(i) end) end
+  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
+  if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
+end
+
+---------------------------------------------------------------------------
+-- Vendor sales. Right-clicking a bag item while a merchant is open sells it
+-- (every bag addon ends up in UseContainerItem). If that item is unsold on an
+-- open ledger, its vendor price is credited like an AH sale, only for the
+-- units the ledger still has. Buying it back from the merchant undoes it.
+---------------------------------------------------------------------------
+local function BagItem(bag, slot)
+  if C_Container and C_Container.GetContainerItemInfo then
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if info then return info.hyperlink, info.stackCount or 1 end
+  elseif GetContainerItemInfo then
+    local _, count, _, _, _, _, link = GetContainerItemInfo(bag, slot)
+    return link, count or 1
+  end
+end
+
+local vendored = {} -- this session's vendor sales, newest last: { ledger, sale }
+local lastUse = {}  -- "bag:slot" -> GetTime(), so a wrapped API firing twice counts once
+
+function Sales.OnVendor(bag, slot)
+  if not RP.db or not (MerchantFrame and MerchantFrame:IsShown()) then return end
+  if type(bag) ~= "number" or type(slot) ~= "number" then return end
+  local key, now = bag .. ":" .. slot, GetTime()
+  if lastUse[key] and now - lastUse[key] < 0.5 then return end
+  lastUse[key] = now
+
+  local link, stack = BagItem(bag, slot)
+  local name = RP.ItemNameFromLink(link)
+  if not name then return end
+  local ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local sellPrice = ItemInfo and select(11, ItemInfo(link))
+  if not sellPrice or sellPrice <= 0 then return end -- merchant won't buy it
+
+  local L, it = Sales.Match(name)
+  if not L then return end
+  local count = math.min(stack, RP.ItemRemaining(it))
+  local net = sellPrice * count
+  it.sold = (it.sold or 0) + count
+  it.net = (it.net or 0) + net
+  local sale = {
+    item = name, link = it.link, count = count, gross = net, cut = 0, net = net,
+    ts = time(), char = RP.UnitFullName("player"), source = "vendor",
+  }
+  L.sales[#L.sales + 1] = sale
+  vendored[#vendored + 1] = { ledger = L, sale = sale }
+  RP.Print(("Vendored %s x%d: +%s to |cffffff00%s|r."):format(it.link, count, RP.Money(net), L.name))
+  RP.Refresh()
+end
+
+function Sales.OnBuyback(index)
+  local link = GetBuybackItemLink and GetBuybackItemLink(index)
+  local name = RP.ItemNameFromLink(link)
+  if not name then return end
+  for i = #vendored, 1, -1 do
+    local v = vendored[i]
+    if v.sale.item == name then
+      table.remove(vendored, i)
+      for j, s in ipairs(v.ledger.sales) do
+        if s == v.sale then
+          Sales.RemoveSale(v.ledger, j)
+          RP.Print(("Bought back %s: vendor sale removed from %s."):format(link, v.ledger.name))
+          return
+        end
+      end
+      return
+    end
+  end
+end
+
+if hooksecurefunc then
+  if C_Container and C_Container.UseContainerItem then
+    hooksecurefunc(C_Container, "UseContainerItem", RP.Log.Guard("Sales.OnVendor", function(bag, slot) Sales.OnVendor(bag, slot) end))
+  end
+  if UseContainerItem then
+    hooksecurefunc("UseContainerItem", RP.Log.Guard("Sales.OnVendor", function(bag, slot) Sales.OnVendor(bag, slot) end))
+  end
+  if BuybackItem then
+    hooksecurefunc("BuybackItem", RP.Log.Guard("Sales.OnBuyback", function(index) Sales.OnBuyback(index) end))
+  end
 end

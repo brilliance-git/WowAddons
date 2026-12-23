@@ -2,7 +2,7 @@
 
 A lightweight roll-off for one item: load it, collect `/roll` results, award the winner, and the addon puts the item in the trade window when they trade you.
 
-Version 1.0.3 · interface 16001 (WoW Forever 1.60.1)
+Version 1.1.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -27,5 +27,6 @@ The minimap button toggles the window. Drag it to move it around the minimap.
 | `/qr trades`, `/qr cleartrades` | List or forget items waiting to be traded |
 | `/qr minimap` | Show or hide the minimap button |
 | `/qr help` | List the commands |
+| `/qr log` | Troubleshooting log (`log errors`, `clear`, `verbose`, `chat`) |
 
 Settings are saved in `QuickRollDB`.

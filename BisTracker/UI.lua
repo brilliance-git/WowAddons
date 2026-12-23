@@ -5,6 +5,7 @@
 --   Import (/bis import): paste a list (item IDs, links, Wowhead URLs or item names).
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local Lists, Sources = ns.Lists, ns.Sources
 local UI = {}
 ns.UI = UI

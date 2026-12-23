@@ -4,8 +4,10 @@
 -- /todo done       open the Done list
 -- /todo clear      empty the Done list
 -- /todo opacity N  how solid the glass is, 20-100
+-- /todo log        the log and any errors (log clear / verbose / chat)
 
-local ADDON = ...
+local ADDON, ns = ...
+local Log = ns.Log
 local ROW_H = 24
 local db
 local frame, input, addBtn, scroll, content, countText, title, viewBtn, clearBtn
@@ -14,80 +16,10 @@ local editingIndex
 local viewDone = false -- false = To-Do list, true = Done list
 
 ------------------------------------------------------------
--- Error logging
--- Every script handler runs through Safe(). Errors are caught, de-duplicated
--- and saved to CharacterToDoErrors (WTF\Account\<acct>\SavedVariables\CharacterToDo.lua)
--- instead of spamming the Lua error popup. /todo errors to view.
+-- Errors: every script handler is guarded by the shared Log.lua, so an error is
+-- logged (/todo log) instead of popping up the Lua error window.
 ------------------------------------------------------------
-local MAX_LOG = 50
-local sessionErrors, warned = 0, false
-
-local function LogError(where, err, stack)
-    CharacterToDoErrors = CharacterToDoErrors or {}
-    local log = CharacterToDoErrors
-    local msg = tostring(err)
-    local now = date("%Y-%m-%d %H:%M:%S")
-    sessionErrors = sessionErrors + 1
-
-    for _, e in ipairs(log) do
-        if e.where == where and e.msg == msg then
-            e.count = e.count + 1
-            e.last = now
-            return
-        end
-    end
-
-    local _, build = GetBuildInfo()
-    table.insert(log, {
-        where = where,
-        msg = msg,
-        stack = stack,
-        count = 1,
-        first = now,
-        last = now,
-        char = (UnitName("player") or "?"),
-        build = build,
-    })
-    while #log > MAX_LOG do table.remove(log, 1) end
-
-    if not warned then
-        warned = true
-        print("|cffff5555Character To-Do hit an error.|r Type |cffffff00/todo errors|r to see details.")
-    end
-end
-
-local function Safe(where, fn)
-    return function(...)
-        local n, args = select("#", ...), { ... }
-        local ok, res = xpcall(function() return fn(unpack(args, 1, n)) end, function(err)
-            LogError(where, err, debugstack and debugstack(2, 12, 0) or "")
-            return err
-        end)
-        return ok, res
-    end
-end
-
--- CreateFrame replacement: any SetScript on our frames is automatically wrapped.
-local function NewFrame(frameType, name, parent, template)
-    local f = CreateFrame(frameType, name, parent, template)
-    local origSetScript = f.SetScript
-    f.SetScript = function(self, script, fn)
-        if type(fn) == "function" then
-            local label = (name or frameType) .. ":" .. script
-            local wrapped = Safe(label, fn)
-            if script == "OnUpdate" then
-                -- An OnUpdate that errors would fire every frame: shut it off after the first failure.
-                local inner = wrapped
-                wrapped = function(s, ...)
-                    if not inner(s, ...) then origSetScript(s, "OnUpdate", nil) end
-                end
-            end
-            return origSetScript(self, script, wrapped)
-        end
-        return origSetScript(self, script, fn)
-    end
-    return f
-end
+local Safe, NewFrame = Log.Guard, Log.CreateFrame
 
 ------------------------------------------------------------
 -- Glass look (same style as BiS Tracker and LFG Rivals)
@@ -261,6 +193,11 @@ local function InitDB()
     if db.shown == nil then db.shown = true end
     db.minimapAngle = db.minimapAngle or 200
     db.opacity = db.opacity or 80
+    Log.snapshot = function()
+        Log.Add("snapshot", "open", #db.tasks, "done", #db.done, "| shown", db.shown, "opacity", db.opacity)
+    end
+    Log.Attach(db, "/todo")
+    Log.Add("tasks", "loaded", #db.tasks, "open,", #db.done, "done")
 end
 
 local Refresh -- forward declaration
@@ -742,48 +679,6 @@ end
 ------------------------------------------------------------
 -- Slash command & events
 ------------------------------------------------------------
-------------------------------------------------------------
--- Error viewer: a copyable text window
-------------------------------------------------------------
-local errFrame, errBox
-
-local function ErrorReport()
-    local log = CharacterToDoErrors or {}
-    if #log == 0 then return "No errors logged. Nice." end
-    local out = { string.format("%d unique error(s), %d this session.\n", #log, sessionErrors) }
-    for i = #log, 1, -1 do -- newest first
-        local e = log[i]
-        table.insert(out, string.format("#%d  [%s]  x%d   first %s, last %s  (%s, build %s)\n%s\n%s",
-            i, e.where, e.count, e.first, e.last, e.char or "?", e.build or "?", e.msg, e.stack or ""))
-    end
-    return table.concat(out, "\n")
-end
-
-local function ShowErrors()
-    if not errFrame then
-        local errTitle
-        errFrame, errTitle = GlassWindow("CharacterToDoErrorFrame", 560, 400)
-        errFrame:SetPoint("CENTER")
-        errFrame:SetFrameStrata("DIALOG")
-        errTitle:SetText("Character To-Do: Error Log (Ctrl+A, Ctrl+C to copy)")
-
-        local sf = GlassScroll("CharacterToDoErrorScroll", errFrame)
-        sf:SetPoint("TOPLEFT", 14, -36)
-        sf:SetPoint("BOTTOMRIGHT", -20, 14)
-
-        errBox = NewFrame("EditBox", nil, sf)
-        errBox:SetMultiLine(true)
-        errBox:SetAutoFocus(false)
-        errBox:SetFontObject(ChatFontNormal)
-        errBox:SetWidth(500)
-        errBox:SetScript("OnEscapePressed", function() errFrame:Hide() end)
-        sf:SetScrollChild(errBox)
-    end
-    errBox:SetText(ErrorReport())
-    errBox:SetCursorPosition(0)
-    errFrame:Show()
-end
-
 SLASH_CHARACTERTODO1 = "/todo"
 SlashCmdList.CHARACTERTODO = Safe("/todo", function(msg)
     msg = strtrim(msg or "")
@@ -804,14 +699,10 @@ SlashCmdList.CHARACTERTODO = Safe("/todo", function(msg)
             ApplyOpacity()
         end
         print("|cff66ccffTo-Do:|r glass opacity is " .. db.opacity .. "%. Change it with /todo opacity 20-100.")
+    elseif cmd == "log" then
+        Log.Command(rest)
     elseif cmd == "errors" then
-        if rest == "clear" then
-            CharacterToDoErrors = {}
-            sessionErrors, warned = 0, false
-            print("|cff66ccffTo-Do:|r error log cleared.")
-        else
-            ShowErrors()
-        end
+        Log.Show("errors")
     else
         Toggle()
     end

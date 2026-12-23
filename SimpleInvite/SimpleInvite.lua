@@ -1,8 +1,15 @@
 local _, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = ns.Log.Timer
 local PREFIX = "|cff33ff99SimpleInvite:|r "
 local db, button
 
-local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
+local Log = ns.Log
+
+local function Print(msg)
+    DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
+    Log.Add("chat", msg)
+end
 ns.Print = Print
 
 local function Status()
@@ -17,6 +24,7 @@ local function UpdateButton()
 end
 
 local function SendInvite(name)
+    Log.Add("invite", "sent to", name)
     if C_PartyInfo and C_PartyInfo.InviteUnit then
         C_PartyInfo.InviteUnit(name)
     else
@@ -82,6 +90,7 @@ local function Invite(name)
     end
     if not Find(waiting, name) then waiting[#waiting + 1] = name end
     InviteWaiting()
+    if Find(waiting, name) then Log.Add("invite", name, "waits for the raid; waiting", #waiting, "unanswered", #sent) end
     if waiting[1] and not ticker then ticker = C_Timer.NewTicker(2, InviteWaiting) end
 end
 
@@ -189,6 +198,12 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2)
         if db.enabled == nil then db.enabled = false end
         db.keyword = db.keyword or "inv"
         if db.autoRaid == nil then db.autoRaid = true end
+        Log.snapshot = function()
+            Log.Add("snapshot", "enabled", db.enabled, "keyword", db.keyword, "autoRaid", db.autoRaid, "| members",
+                GetNumGroupMembers(), "raid", IsInRaid(), "leader", UnitIsGroupLeader("player"), "| waiting", waiting,
+                "unanswered", #sent)
+        end
+        Log.Attach(db, "/si")
         CreateMinimapButton()
         ns.Groups.Init()
         return
@@ -200,9 +215,13 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2)
     -- CHAT_MSG_WHISPER: arg1 = text, arg2 = sender
     if not db or not db.enabled then return end
     -- The game can hide chat text from addons (boss fights): leave those alone.
-    if issecretvalue and (issecretvalue(arg1) or issecretvalue(arg2)) then return end
+    if issecretvalue and (issecretvalue(arg1) or issecretvalue(arg2)) then
+        Log.Add("invite", "a whisper was hidden by the game")
+        return
+    end
     local text = (arg1 or ""):match("^%s*(.-)%s*$"):lower()
     if text == db.keyword:lower() then
+        Log.Add("invite", "keyword from", arg2)
         Invite(arg2)
     end
 end)
@@ -212,7 +231,7 @@ end)
 ---------------------------------------------------------------------------
 SLASH_SIMPLEINVITE1 = "/si"
 SLASH_SIMPLEINVITE2 = "/simpleinvite"
-SlashCmdList.SIMPLEINVITE = function(input)
+SlashCmdList.SIMPLEINVITE = Log.Guard("/si", function(input)
     input = (input or ""):match("^%s*(.-)%s*$")
     local cmd = input:lower()
     if cmd == "" or cmd == "toggle" then
@@ -221,6 +240,8 @@ SlashCmdList.SIMPLEINVITE = function(input)
         SetEnabled(true)
     elseif cmd == "off" then
         SetEnabled(false)
+    elseif cmd == "log" or cmd:match("^log%s") then
+        Log.Command(cmd:sub(4))
     elseif cmd == "status" then
         Status()
     elseif cmd == "raid" then
@@ -244,8 +265,9 @@ SlashCmdList.SIMPLEINVITE = function(input)
         Print("/si groups - raid groups: sort the raid by spec and party buffs")
         Print("/si test - the same window with an example raid")
         Print("/si button - show/hide minimap button")
+        Print("/si log - troubleshooting log (log clear | verbose | chat)")
     else
         db.keyword = input
         SetEnabled(true)
     end
-end
+end)

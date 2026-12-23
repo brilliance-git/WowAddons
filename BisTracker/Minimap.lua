@@ -3,6 +3,7 @@
 -- /bis minimap hides or shows it. A keybind is in Key Bindings > BiS Tracker.
 
 local ADDON, ns = ...
+local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
 local MM = {}
 ns.Minimap = MM
 

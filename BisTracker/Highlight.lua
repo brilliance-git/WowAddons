@@ -3,6 +3,7 @@
 -- Works with Blizzard's default bags; other bag addons still get the tooltip.
 
 local ADDON, ns = ...
+local C_Timer = ns.Log.Timer
 local Lists = ns.Lists
 local Highlight = {}
 ns.Highlight = Highlight

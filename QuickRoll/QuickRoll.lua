@@ -3,7 +3,10 @@
 -- press Start, collect /roll results, press Award, and optionally let the
 -- addon drop the item into the trade window when the winner trades you.
 
-local ADDON = ...
+local ADDON, ns = ...
+local Log = ns.Log
+local CreateFrame = Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = Log.Timer
 local PREFIX = "|cff33ff99QuickRoll|r: "
 
 local DEFAULTS = {
@@ -100,7 +103,10 @@ local counter = 0
 local UI -- forward declare
 local Refresh
 
-local function Print(msg) print(PREFIX .. msg) end
+local function Print(msg)
+    print(PREFIX .. msg)
+    Log.Add("chat", msg)
+end
 
 local function Announce(msg, warn)
     local channel
@@ -115,10 +121,16 @@ local function Announce(msg, warn)
     end
     if channel then
         -- A rejected message must not break the roll: retry without the link
-        if not pcall(SendChatMessage, msg, channel)
-            and not pcall(SendChatMessage, PlainText(msg), channel) then
-            Print("|cffff9933Couldn't send to chat:|r " .. msg)
+        local ok, err = pcall(SendChatMessage, msg, channel)
+        if not ok then
+            Log.Warn("announce", channel, "rejected the item link:", err)
+            ok, err = pcall(SendChatMessage, PlainText(msg), channel)
+            if not ok then
+                Log.Warn("announce", channel, "rejected plain text too:", err)
+                Print("|cffff9933Couldn't send to chat:|r " .. msg)
+            end
         end
+        if ok then Log.Add("announce", channel, msg) end
     else
         Print(msg) -- solo: just echo locally so you can test
     end
@@ -158,6 +170,7 @@ local function SetItem(link)
         return false
     end
     state.item = link
+    Log.Add("item", "loaded", link, "id", ItemIDFromLink(link))
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     if UI then UI:Show() end
@@ -193,6 +206,7 @@ local function StartRoll()
     state.selected, state.awardedTo = nil, nil
     state.active = true
     state.warnedSecret = false
+    Log.Add("roll", "started for", state.item, "timer", QuickRollDB.duration, "| raid", IsInRaid(), "group", IsInGroup())
 
     local duration = tonumber(QuickRollDB.duration) or 0
     if duration > 0 then
@@ -222,13 +236,17 @@ local function OnRoll(name, roll, low, high)
     name = ShortName(name)
     if IsInGroup() and name ~= UnitName("player")
         and not (UnitInRaid(name) or UnitInParty(name)) then
+        Log.Add("roll", "ignored", name, roll, "- not in the group")
         return
     end
     local valid = (low == 1 and high == 100)
     local existing = state.byName[name]
     if existing then
         -- First valid roll counts; a wrong-range roll can be corrected once.
-        if existing.valid or not valid then return end
+        if existing.valid or not valid then
+            Log.Add("roll", "ignored extra roll by", name, roll, low, high)
+            return
+        end
         existing.roll, existing.low, existing.high, existing.valid = roll, low, high, true
     else
         counter = counter + 1
@@ -236,6 +254,7 @@ local function OnRoll(name, roll, low, high)
         state.rolls[#state.rolls + 1] = entry
         state.byName[name] = entry
     end
+    Log.Add("roll", name, roll, "range", low, high, valid and "" or "(wrong range)")
     SortRolls()
     Refresh()
 end
@@ -277,6 +296,7 @@ local function Award()
         Announce(("%s is awarded %s"):format(winner, state.item), true)
     end
     state.awardedTo = winner
+    Log.Add("award", state.item, "to", winner, "roll", roll, state.selected and "(picked by hand)" or "")
 
     if QuickRollDB.autoTrade and winner ~= UnitName("player") then
         pendingTrades[#pendingTrades + 1] = {
@@ -314,6 +334,7 @@ local tradePartner
 local function FillTrade()
     if not (TradeFrame and TradeFrame:IsShown()) then return end
     tradePartner = ShortName(UnitName("NPC"))
+    Log.Add("trade", "filling trade with", tradePartner, "| pending", #pendingTrades)
     if not tradePartner then return end
     local used, added = {}, 0
     for _, p in ipairs(pendingTrades) do
@@ -335,6 +356,7 @@ end
 
 local function OnTradeComplete()
     if not tradePartner then return end
+    Log.Add("trade", "complete with", tradePartner)
     for i = #pendingTrades, 1, -1 do
         if pendingTrades[i].name == tradePartner then table.remove(pendingTrades, i) end
     end
@@ -591,11 +613,12 @@ end
 ------------------------------------------------------------------------
 -- Alt+Click any item (bags, loot window, chat link) to load it
 ------------------------------------------------------------------------
-hooksecurefunc("HandleModifiedItemClick", function(link)
+hooksecurefunc("HandleModifiedItemClick", Log.Guard("itemClick", function(link)
+    Log.Debug("click", link, "alt", IsAltKeyDown(), "shift", IsShiftKeyDown(), "ctrl", IsControlKeyDown())
     if not (link and IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()) then return end
     local itemLink = FindItemLink(link)
     if itemLink then SetItem(itemLink) end
-end)
+end))
 
 ------------------------------------------------------------------------
 -- Minimap button (left-click toggles the window, drag to move it)
@@ -678,12 +701,14 @@ end
 ------------------------------------------------------------------------
 SLASH_QUICKROLL1 = "/qr"
 SLASH_QUICKROLL2 = "/quickroll"
-SlashCmdList.QUICKROLL = function(msg)
+SlashCmdList.QUICKROLL = Log.Guard("/qr", function(msg)
     msg = strtrim(msg or "")
     local link = FindItemLink(msg)
     local cmd = msg:lower()
     if link then
         if SetItem(link) then StartRoll() end
+    elseif cmd == "log" or cmd:match("^log%s") then
+        Log.Command(cmd:sub(4))
     elseif cmd == "stop" then
         StopRoll()
     elseif cmd == "award" then
@@ -705,15 +730,22 @@ SlashCmdList.QUICKROLL = function(msg)
         Print("/qr stop | award | clear")
         Print("/qr trades | cleartrades - list / forget pending auto-trades")
         Print("/qr minimap - show / hide the minimap button")
+        Print("/qr log - troubleshooting log (log clear | verbose | chat)")
         Print("Alt+Click an item or drag it onto the window to load it.")
     else
         ToggleWindow()
     end
-end
+end)
 
 ------------------------------------------------------------------------
 -- Events
 ------------------------------------------------------------------------
+local function Snapshot()
+    Log.Add("snapshot", "item", state.item, "active", state.active, "rolls", #state.rolls, "selected", state.selected,
+        "awarded", state.awardedTo, "| pending trades", #pendingTrades, "| raid", IsInRaid(), "group", IsInGroup(),
+        "leader", UnitIsGroupLeader("player"), "assist", UnitIsGroupAssistant("player"))
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("CHAT_MSG_SYSTEM")
@@ -726,11 +758,14 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         for k, v in pairs(DEFAULTS) do
             if QuickRollDB[k] == nil then QuickRollDB[k] = v end
         end
+        Log.snapshot = Snapshot
+        Log.Attach(QuickRollDB, "/qr")
         UI = BuildUI()
         BuildMinimapButton()
         Refresh()
     elseif event == "CHAT_MSG_SYSTEM" then
         if IsSecret(a1) then
+            if state.active then Log.Add("roll", "a system message was hidden by the game") end
             if state.active and not state.warnedSecret then
                 state.warnedSecret = true
                 Print("|cffff9933The game is hiding system chat from addons right now (combat?), so /roll results can't be read. Roll out of combat.|r")

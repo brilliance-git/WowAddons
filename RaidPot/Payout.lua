@@ -1,4 +1,6 @@
 local _, RP = ...
+local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
+local C_Timer = RP.Log.Timer
 
 ---------------------------------------------------------------------------
 -- Payouts. One click = one mail. A member is only marked paid after the game
@@ -64,6 +66,7 @@ function Payout.SendNext(L)
   local myGen = gen
   Payout.sending = { ledger = L, member = m, amount = amount, moneyBefore = money }
 
+  RP.Log.Add("payout", "mailing", RP.MailName(m.name), "copper", amount, "| gold before", money)
   ClearSendMail()
   SetSendMailMoney(amount)
   SendMail(RP.MailName(m.name), subject, body)
@@ -86,6 +89,7 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "MAIL_SEND_SUCCESS", "MAIL_SUCCESS", "MAIL_FAILED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event)
   if not Payout.sending then return end
+  RP.Log.Add("payout", event)
   if event ~= "MAIL_FAILED" then
     Finish(true)
   else
