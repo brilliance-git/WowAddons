@@ -424,8 +424,8 @@ end
 --   second: how many are a #2 pick (and not BiS) on some list
 -- Sorted by BiS drops, then #2 drops, then total: a dungeon with one BiS
 -- you need beats one with five lesser upgrades.
--- Item lists leave out what you've outgrown (Lists.NeededAny: owned and outgrown
--- items are hidden); with includeDone, dungeons with nothing left to get are kept too. Only raids, dungeons or both,
+-- Item lists leave out what you've outgrown or own (Lists.ShownInDungeons:
+-- owned items stay only when they're a list's BiS, and never count as needed); with includeDone, dungeons with nothing left to get are kept too. Only raids, dungeons or both,
 -- per BisTrackerDB.dungeonMode (Sources.ShowsKind).
 function Sources.AllDungeons(includeDone)
   local names, out = {}, {}
@@ -442,7 +442,7 @@ function Sources.AllDungeons(includeDone)
     for _, b in ipairs(bosses) do
       local items = {}
       for _, id in ipairs(b.items) do
-        if Lists.NeededAny(id) then
+        if Lists.ShownInDungeons(id) then
           items[#items + 1] = id
           local wgt = Lists.Weight(id)
           if wgt > 0 then

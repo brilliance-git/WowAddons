@@ -409,6 +409,21 @@ function Lists.NeededAny(itemID)
   return false
 end
 
+-- You own it and it's the top pick (BiS) of its slot on some list: dungeon
+-- views keep showing it (dimmed, "have") so a boss's best drop isn't missing.
+function Lists.OwnedBiS(itemID)
+  if not Lists.haveFn(itemID) then return false end
+  for li = 1, Lists.COUNT do
+    if Lists.IsBiS(li, itemID) then return true end
+  end
+  return false
+end
+
+-- Shown in dungeon views: still needed for some list, or your owned BiS.
+function Lists.ShownInDungeons(itemID)
+  return Lists.NeededAny(itemID) or Lists.OwnedBiS(itemID)
+end
+
 -- Should the item show at all: you own it, or still need it for some list.
 -- (False only for items you've outgrown on every list they're on.)
 function Lists.Relevant(itemID)

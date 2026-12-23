@@ -2,7 +2,7 @@
 
 Tracks two BiS lists side by side (say Prot and Fury). Item tooltips tell you where an item sits on each list, list items glow in your bags and loot windows, and inside a dungeon a panel lists the bosses that drop something you want.
 
-Version 1.18.0 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
+Version 1.18.1 · interface 16001 (WoW Forever 1.60.1) · optional: ForeverDungeonJournal for boss loot tables.
 
 ## Install
 
@@ -58,6 +58,7 @@ Slots: rings and trinkets are one group each (you wear two). One-handers go in *
   ```
   or, for an item only one list wants, `Prot: wants Wristguards of Heroism` (the other list's top pick for that slot). The rank is the item's tier and its place among that list's items for the slot. Items you imported without tiers read `BiS`, `alt #1`, ... (`pick 2 of 3` for rings and trinkets).
 - **Outgrown items drop out:** once you own an item ranked higher for a slot on a list, everything below it on that list stops showing: in the Dungeons tab, the dungeon panel, boss tooltips, alerts and highlights. Rings and trinkets need two better ones (you wear two), and co-BiS picks count as equal. The BiS and Compare tabs hide them too; **Show hidden** (or `/bis hidden`) shows them dimmed with "(have better)". Item tooltips say which better item you own. `/bis filter` turns this off.
+- **Your BiS stays visible:** an item you have that's the top pick of its slot on a list (say the top Prot boots) still shows in the dungeon panel, the raid boss panel and the Dungeons tab, dimmed with your "have" mark, so a boss's best drop is never missing. It doesn't count as needed, so dungeon rankings don't change. Other items you have, and ones ranked below what you have, stay hidden.
 - **Raids:** the panel shows only the boss you're fighting, and only when it drops something you still need. It appears on the pull (encounter start, boss frames, or a boss you target in combat), stays up after the kill so you can see what to roll on, and hides after a wipe. Entering a raid prints one line with how many BiS items it has. Turn it off (every boss, like a dungeon) in Options or with `/bis raidfocus`.
 - **Fury or Arms:** the first list is Prot (WoWSims sims); the second is Fury or Arms (both WoWSims sims). When a built-in list is rebuilt, your saved copy is replaced once on login and `/bis restore Prot` (or `Fury`, `Arms`) puts your old one back. Switch with `/bis spec arms|fury` or the button next to the tabs; your edits to each are kept.
 - **No PvP gear:** honor-rank items and battleground reputation rewards (Warsong Gulch, Alterac Valley, Arathi Basin) are left off the built-in lists.

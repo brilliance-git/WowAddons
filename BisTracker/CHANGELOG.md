@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.18.1
+- **Your BiS items stay visible.** An item you have that's the top pick of its slot on a list (for example the top Prot boots) used to vanish from the dungeon panel, the raid boss panel and the Dungeons tab, since only items you still need were shown. It now stays, dimmed with your "have" mark, and the raid panel opens for a boss that drops it. It doesn't count as needed, so dungeon rankings and counts don't change. Other owned items, and items ranked below what you have, are still hidden. (The BiS and Compare tabs already showed them.)
+
 ## 1.18.0
 - **Raids: the panel shows only the boss you're fighting.** Inside a raid it stays hidden until you pull a boss (encounter start, boss frames, or a boss you target in combat), then shows that boss's drops you still need, and only if it has any. It stays up after the kill so you can see what to roll on, and hides after a wipe or reset (not when you die while the raid fights on). Entering a raid prints one line with how many BiS items it holds. Dungeons work as before. Turn it off in Options ("In raids, show only the boss I'm fighting") or with `/bis raidfocus`.
 - **Set bonuses count in the sims.** For each item set with pieces in two or more slots, the set's best pieces are simmed together; the gain beyond the pieces' own gains is split over the set's pieces and shown as `set +X.X` in the tier. Biggest: Battlegear of Glory (+39 DPS Arms, +35 Fury, +59 EP Prot), Battlegear of Heroism (+43 DPS Fury), Spirit of Eskhandar (+21 Fury), Dal'Rend's Arms (+15 Fury). New tops: Arms Shoulders of Glory and Greaves of Glory.

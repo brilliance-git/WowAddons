@@ -37,12 +37,13 @@ function Dungeon.RaidFocus()
 end
 function Dungeon.Engaged() return engaged end
 
--- Only items you still need: not owned, not outgrown (Lists.NeededAny).
+-- Items you still need (not owned, not outgrown), plus ones you own that are
+-- a list's BiS (Lists.ShownInDungeons), shown dimmed.
 local function relevant(list)
   local out = {}
   for _, b in ipairs(list or {}) do
     local items = {}
-    for _, id in ipairs(b.items) do if Lists.NeededAny(id) then items[#items + 1] = id end end
+    for _, id in ipairs(b.items) do if Lists.ShownInDungeons(id) then items[#items + 1] = id end end
     out[#out + 1] = { name = b.name, items = items }
   end
   return out
