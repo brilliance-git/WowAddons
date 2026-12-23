@@ -131,7 +131,11 @@ function RP.Ledgers(includeArchived)
   for _, L in pairs(RP.db.ledgers) do
     if includeArchived or not L.archived then out[#out + 1] = L end
   end
-  table.sort(out, function(a, b) return (a.created or 0) < (b.created or 0) end)
+  table.sort(out, function(a, b)
+    local da, db_ = RP.RaidDate(a), RP.RaidDate(b)
+    if da ~= db_ then return da < db_ end
+    return (a.created or 0) < (b.created or 0)
+  end)
   return out
 end
 
@@ -169,19 +173,78 @@ function RP.FindLedgerByName(name)
   end
 end
 
-function RP.NewLedger(group)
-  group = strtrim(group or "")
-  if group == "" then return RP.Error("Give the ledger a group name.") end
-  local base = group .. " - " .. date("%b %d")
+---------------------------------------------------------------------------
+-- Raid date and ledger name. The name is always "<group> - <Mon DD>", built
+-- from the group name and the raid date, both editable.
+---------------------------------------------------------------------------
+function RP.RaidDate(L)
+  return L.raidDate or L.created or 0
+end
+
+local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
+
+-- "2026-12-18", "12/18", "12/18/2026", "Dec 18", "18 Dec", "today", "yesterday" -> timestamp (noon), or nil
+function RP.ParseDate(str)
+  str = strlower(strtrim(str or ""))
+  local now = date("*t")
+  if str == "" or str == "today" then return time({ year = now.year, month = now.month, day = now.day, hour = 12 }) end
+  if str == "yesterday" then return time({ year = now.year, month = now.month, day = now.day - 1, hour = 12 }) end
+  local y, m, d = str:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+  if not y then
+    m, d, y = str:match("^(%d%d?)/(%d%d?)/?(%d*)$")
+  end
+  if not m then
+    local mon, day = str:match("^(%a+)%.?%s*(%d%d?)$")
+    if not mon then day, mon = str:match("^(%d%d?)%s*(%a+)%.?$") end
+    if mon and MONTHS[mon:sub(1, 3)] then m, d = MONTHS[mon:sub(1, 3)], day end
+  end
+  m, d, y = tonumber(m), tonumber(d), tonumber(y)
+  if not m or not d or m < 1 or m > 12 or d < 1 or d > 31 then return nil end
+  if not y then y = now.year elseif y < 100 then y = 2000 + y end
+  local ts = time({ year = y, month = m, day = d, hour = 12 })
+  if tonumber(date("%d", ts)) ~= d then return nil end -- e.g. Feb 30
+  return ts
+end
+
+local function NameTaken(name, except)
+  for _, L in pairs(RP.db.ledgers) do
+    if L ~= except and strlower(L.name) == strlower(name) then return true end
+  end
+end
+
+local function UniqueName(group, ts, except)
+  local base = group .. " - " .. date("%b %d", ts)
   local name, n = base, 2
-  while RP.FindLedgerByName(name) and strlower(RP.FindLedgerByName(name).name) == strlower(name) do
+  while NameTaken(name, except) do
     name = base .. " (" .. n .. ")"
     n = n + 1
   end
+  return name
+end
+
+-- Change a ledger's group name and/or raid date (nil keeps the current value)
+function RP.EditLedger(L, group, ts)
+  if not L then return RP.Error("No ledger selected.") end
+  group = group and strtrim(group) or L.group
+  if group == "" then return RP.Error("The group name can't be empty.") end
+  ts = ts or RP.RaidDate(L)
+  local old = L.name
+  L.group, L.raidDate = group, ts
+  L.name = UniqueName(group, ts, L)
+  if L.name ~= old then RP.Print(("Renamed |cffffff00%s|r to |cffffff00%s|r."):format(old, L.name)) end
+  RP.Refresh()
+  return true
+end
+
+function RP.NewLedger(group, ts)
+  group = strtrim(group or "")
+  if group == "" then return RP.Error("Give the ledger a group name.") end
+  ts = ts or RP.ParseDate("today")
+  local name = UniqueName(group, ts)
   local id = "L" .. RP.db.nextId
   RP.db.nextId = RP.db.nextId + 1
   local L = {
-    id = id, group = group, name = name, created = time(), archived = false,
+    id = id, group = group, name = name, created = time(), raidDate = ts, archived = false,
     items = {},    -- { link, name, itemID, qty, sold, net, kept }
     sales = {},    -- { item, count, gross, cut, net, ts, char }
     adjust = {},   -- { amount (+income / -expense), note, ts }
@@ -346,8 +409,11 @@ local HELP = {
   "/rpot - open the window",
   "/rpot new <group name> - start this week's ledger (named '<group> - <date>')",
   "/rpot use <ledger name> - switch ledger",
+  "/rpot rename <group name> - change the current ledger's group name",
+  "/rpot date <12/18 | 2026-12-18 | Dec 18> - change the current ledger's raid date",
   "/rpot add <item link> [x3] - add items",
   "/rpot snapshot - add everyone in your raid to the ledger",
+  "/rpot minimap - show or hide the minimap button",
   "/rpot income <12g50s> [note]  /  /rpot expense <5g> [note]",
 }
 
@@ -364,6 +430,15 @@ SlashCmdList.RAIDPOT = function(msg)
   elseif cmd == "use" then
     local L = RP.FindLedgerByName(rest)
     if L then RP.SetCurrent(L) RP.Print("Using " .. L.name .. ".") else RP.Error("No ledger matches '" .. rest .. "'.") end
+  elseif cmd == "minimap" then
+    RP.ToggleMinimapButton()
+  elseif cmd == "rename" then
+    if strtrim(rest) == "" then return RP.Error("Usage: /rpot rename <group name>") end
+    RP.EditLedger(RP.Current(), rest, nil)
+  elseif cmd == "date" then
+    local ts = RP.ParseDate(rest)
+    if not ts or strtrim(rest) == "" then return RP.Error("Usage: /rpot date 12/18  (or 2026-12-18, Dec 18)") end
+    RP.EditLedger(RP.Current(), nil, ts)
   elseif cmd == "add" then
     local link = rest:match("(|c%x+|Hitem:.-|h%[.-%]|h|r)")
     if not link then return RP.Error("Usage: /rpot add <shift-click item> [x3]") end
