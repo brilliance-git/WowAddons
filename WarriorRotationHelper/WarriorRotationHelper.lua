@@ -97,6 +97,7 @@ local S = {
 local db
 local debug = false
 local specMode = "fury"   -- "fury" or "arms", set by the spec check
+local hs = { works = false }   -- the small Heroic Strike / Cleave icon (see UI)
 
 -- Logging ----------------------------------------------------------------
 -- Shared Log.lua: saved in WarriorRotationHelperDB (log, logPrev, logErrors).
@@ -151,11 +152,34 @@ local function Dbg(fmt, ...)
     Log("DEBUG", "%s", msg)
 end
 
+-- Talents can replace a spell with a variant under another ID (Arms: Slam
+-- 11605 becomes 1310200). Looking the name up may then return the variant,
+-- which isn't in your spellbook itself, or nothing. So a spell counts as known
+-- when its ID or the spell it replaces is known, with the ranks as a fallback.
+local RANKS = { [S.Slam] = { 11605, 11604, 8820, 1464 } }   -- highest first
+
+local function KnownID(id)
+    if not id then return false end
+    if not IsPlayerSpell then return true end
+    local known = Safe(IsPlayerSpell, id)
+    if known == nil or known then return true end
+    local base = Safe(C_Spell.GetBaseSpell, id)
+    return base ~= nil and base ~= id and Safe(IsPlayerSpell, base) == true
+end
+
 local infoCache = {}
 local function SpellInfo(name)
     local info = infoCache[name]
     if not info then
         info = Safe(C_Spell.GetSpellInfo, name)
+        if RANKS[name] and not (info and KnownID(Clean(info.spellID))) then
+            for _, id in ipairs(RANKS[name]) do
+                if Safe(IsPlayerSpell, id) == true then
+                    info = Safe(C_Spell.GetSpellInfo, id) or info
+                    break
+                end
+            end
+        end
         if info then infoCache[name] = info end   -- don't cache misses (spell may be learned later)
     end
     return info
@@ -165,11 +189,17 @@ local function Known(name)
     local info = SpellInfo(name)
     if not info then return false end
     local id = Clean(info.spellID)
-    if IsPlayerSpell and id then
-        local known = Safe(IsPlayerSpell, id)
-        if known ~= nil then return known end
-    end
-    return true
+    return id == nil or KnownID(id)
+end
+
+-- What to ask the game about: the variant's ID while a spell is replaced
+-- (cooldown, cost and usability are the variant's), else the name.
+local function SpellRef(name)
+    local info = SpellInfo(name)
+    local id = info and Clean(info.spellID)
+    local live = id and Safe(C_Spell.GetOverrideSpell, id)
+    if live and live ~= 0 and live ~= id then return live end
+    return RANKS[name] and id or name
 end
 
 local function Texture(name)
@@ -188,7 +218,7 @@ end
 -- cooldowns but knows stance, target and rage, so it stands in for the hidden
 -- rage: e.g. Bloodthirst "not enough rage" means under 30.
 local function Usable(name)
-    return Safe(C_Spell.IsSpellUsable, name)
+    return Safe(C_Spell.IsSpellUsable, SpellRef(name))
 end
 
 local function Stance()
@@ -198,7 +228,7 @@ end
 -- Seconds left on a real cooldown (the GCD doesn't count). When the game
 -- hides the numbers, falls back to the isActive flag if that is readable.
 local function CooldownLeft(name)
-    local cd = Safe(C_Spell.GetSpellCooldown, name)
+    local cd = Safe(C_Spell.GetSpellCooldown, SpellRef(name))
     if type(cd) ~= "table" then return 0 end
     local start, dur = Clean(cd.startTime), Clean(cd.duration)
     if start and dur then
@@ -215,7 +245,7 @@ local function CooldownLeft(name)
 end
 
 local function RageCost(name)
-    local costs = Safe(C_Spell.GetSpellPowerCost, name)
+    local costs = Safe(C_Spell.GetSpellPowerCost, SpellRef(name))
     if type(costs) == "table" then
         for _, c in ipairs(costs) do
             local cost = Clean(c.cost)
@@ -634,11 +664,11 @@ local function DebuffMissing(name)
 end
 
 -- Sweeping Strikes charges. Your buffs are hidden in combat, so a cast sets 5
--- charges for 30s and each of your melee attack casts uses one. White swings
--- also use charges but can't be seen, so this can overcount; it only gates
--- the Spearing Strike filler and re-casting Sweeping Strikes.
+-- charges for 30s and each of your melee attack casts and auto-attacks
+-- (PLAYER_SWING) uses one. When the buff is readable, its own count wins.
 local SS_CHARGES, SS_DURATION = 5, 30
 local ssCharges, ssExpires = 0, 0
+local nextSwingAt, swingAt = 0, 0   -- last Heroic Strike / Cleave, last auto-attack
 
 local function NoteSweepingCast()
     ssCharges, ssExpires = SS_CHARGES, GetTime() + SS_DURATION
@@ -652,9 +682,28 @@ local function NoteMeleeCastForSweeping()
     end
 end
 
+-- Heroic Strike and Cleave replace an auto-attack: if the game reports both
+-- the cast and the swing, in either order, that is one charge.
+local function NoteNextSwingCast()
+    nextSwingAt = GetTime()
+    if nextSwingAt - swingAt > 0.3 then NoteMeleeCastForSweeping() end
+end
+
+local function NoteAutoAttack()
+    swingAt = GetTime()
+    if swingAt - nextSwingAt > 0.3 then NoteMeleeCastForSweeping() end
+end
+
 local function SweepingCharges()
     if ssCharges > 0 and GetTime() >= ssExpires then ssCharges = 0 end
+    local a = FindAura("player", S.SweepingStrikes, "HELPFUL")
+    if a then return math.max(1, Clean(a.applications) or ssCharges) end
     return ssCharges
+end
+
+-- Cleave mode: while Sweeping Strikes is up, or always with /wrh cleave.
+local function CleaveMode()
+    return specMode == "arms" and (db.cleave or SweepingCharges() > 0)
 end
 
 -- Creature type per mob ("Dragonkin", "Giant", ...). Read on target
@@ -706,8 +755,8 @@ end
 
 -- Arms (Battle Stance, no swapping):
 --   Battle Shout > Sweeping Strikes (cleave) > Rend > Spearing Strike (<85 rage)
---   > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) > Cleave (cleave,
---   75+) / Heroic Strike (80+) > Reckless Swings > Thunder Clap / Demo Shout (if on)
+--   > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) > Reckless Swings > Thunder Clap / Demo Shout (if on)
+-- Cleave (cleave, 75+) / Heroic Strike (80+) show on their own small icon.
 -- Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
 local function ArmsNextAction()
     local pct     = TargetHealthPct()
@@ -767,9 +816,9 @@ local function ArmsNextAction()
     end
 
     -- Rage dump on the next swing: Cleave in cleave mode, else Heroic Strike.
-    -- Needs real rage numbers (hidden in combat: no spell costs this much).
-    if not HeroicStrikeQueued() and not CleaveQueued() then
-        if db.cleave and Known(S.Cleave) then
+    -- Normally the small icon's job; only here if this client can't show that.
+    if db.hsIcon and not hs.works and not HeroicStrikeQueued() and not CleaveQueued() then
+        if CleaveMode() and Known(S.Cleave) then
             if RageAtLeast(75) and Ready(S.Cleave) then return S.Cleave, "rage 75+" end
         elseif RageAtLeast(db.armsHsRage) and Ready(S.HeroicStrike) then
             return S.HeroicStrike, "rage " .. db.armsHsRage .. "+"
@@ -907,9 +956,9 @@ local function FuryNextAction()
     end
 
     -- Heroic Strike is on your next swing (no global cooldown), so it goes
-    -- before the Hamstring filler rather than being starved by it. Needs real
-    -- rage numbers (hidden in combat: no spell costs 60 to test it with).
-    local hsRage = RageAtLeast(db.hsRage)
+    -- before the Hamstring filler rather than being starved by it. Normally the
+    -- small icon's job; only here if this client can't show that.
+    local hsRage = db.hsIcon and not hs.works and RageAtLeast(db.hsRage)
     if hsRage and not HeroicStrikeQueued() and Ready(S.HeroicStrike) then
         return S.HeroicStrike, "rage " .. db.hsRage .. "+"
     end
@@ -1012,12 +1061,20 @@ end
 
 local keyCache, keysDirty = {}, true
 
+-- The name the rotation uses for a spell ID (a variant may be named differently).
+local RANKED = {}
+for name, ids in pairs(RANKS) do for _, id in ipairs(ids) do RANKED[id] = name end end
+local function SpellNameOf(id)
+    local base = Safe(C_Spell.GetBaseSpell, id)
+    return RANKED[id] or (base and RANKED[base]) or Safe(C_Spell.GetSpellName, id)
+end
+
 local function SlotSpellName(slot)
     local kind, id = Safe(GetActionInfo, slot)
-    if kind == "spell" and id then return Safe(C_Spell.GetSpellName, id) end
+    if kind == "spell" and id then return SpellNameOf(id) end
     if kind == "macro" and id then
         local sid = Safe(GetMacroSpell, id)
-        if sid then return Safe(C_Spell.GetSpellName, sid) end
+        if sid then return SpellNameOf(sid) end
     end
     return nil
 end
@@ -1117,6 +1174,65 @@ thenHotkey:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
 thenHotkey:SetTextColor(1, 1, 1)
 thenFrame:Hide()
 
+-- Rage dump icon: Heroic Strike (Cleave in cleave mode), small, to the left of
+-- the main icon. It goes on your next swing without a global cooldown, so it is
+-- pressed alongside the main suggestion. Rage is hidden in combat, so the addon
+-- never learns whether you have enough: it hands the game a curve (0 below the
+-- threshold, 1 from it on) and uses the hidden result as the icon's opacity.
+hs.frame = CreateFrame("Frame", "WarriorRotationHelperRageDump", frame)
+hs.frame:SetSize(34, 34)
+hs.frame:SetPoint("RIGHT", frame, "LEFT", -10, 0)
+hs.icon = hs.frame:CreateTexture(nil, "ARTWORK")
+hs.icon:SetAllPoints()
+hs.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+hs.border = hs.frame:CreateTexture(nil, "BACKGROUND")
+hs.border:SetPoint("TOPLEFT", -1, 1)
+hs.border:SetPoint("BOTTOMRIGHT", 1, -1)
+hs.border:SetColorTexture(0, 0, 0, 1)
+hs.hotkey = hs.frame:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+hs.hotkey:SetPoint("TOPRIGHT", hs.frame, "TOPRIGHT", -1, -2)
+hs.hotkey:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+hs.hotkey:SetTextColor(1, 1, 1)
+hs.frame:Hide()
+
+hs.works = UnitPowerPercent ~= nil and C_CurveUtil ~= nil and C_CurveUtil.CreateCurve ~= nil
+    and Enum ~= nil and Enum.LuaCurveType ~= nil
+
+-- 1 with at least n rage, else 0. The number may be secret: only pass it on.
+function hs.Opacity(n)
+    local max = Safe(UnitPowerMax, "player", Enum.PowerType.Rage)
+    if not max or max <= 0 then max = 100 end
+    local at = math.min(1, math.max(0.001, n / max))
+    if hs.curveAt ~= at then
+        local curve = C_CurveUtil.CreateCurve()
+        curve:SetType(Enum.LuaCurveType.Step)
+        curve:AddPoint(0, 0)
+        curve:AddPoint(at, 1)
+        hs.curve, hs.curveAt = curve, at
+    end
+    return UnitPowerPercent("player", Enum.PowerType.Rage, false, hs.curve)
+end
+
+-- The spell to dump rage with and its threshold, or nil when there is none to
+-- show: no target, under 20% (Execute wants the rage) or one already queued.
+function hs.Pick()
+    if not db.hsIcon or not UnitAffectingCombat("player") or not HasHostileTarget() then return nil end
+    if IsExecutePhase() or HeroicStrikeQueued() or CleaveQueued() then return nil end
+    if CleaveMode() and Known(S.Cleave) then return S.Cleave, 75 end
+    if not Known(S.HeroicStrike) then return nil end
+    return S.HeroicStrike, specMode == "arms" and db.armsHsRage or db.hsRage
+end
+
+function hs.Update()
+    if not hs.works then hs.frame:Hide(); return end
+    local spell, rage = hs.Pick()
+    if not spell then hs.frame:Hide(); return end
+    hs.icon:SetTexture(Texture(spell))
+    hs.hotkey:SetText(KeyFor(spell) or "")
+    hs.frame:SetAlpha(hs.Opacity(rage))
+    hs.frame:Show()
+end
+
 -- Overpower alert: big countdown above the icon and a pulsing orange border
 -- for as long as the Overpower window is open.
 local opBanner = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
@@ -1185,6 +1301,12 @@ local function ShowMoveMode()
     icon:SetVertexColor(1, 1, 1)
     border:SetColorTexture(0, 0, 0, 1)
     thenFrame:Hide()
+    if hs.works and db.hsIcon then
+        hs.icon:SetTexture(Texture(S.HeroicStrike))
+        hs.hotkey:SetText("")
+        hs.frame:SetAlpha(1)
+    end
+    hs.frame:SetShown(hs.works and db.hsIcon)
     opBanner:Hide()
     cleaveBadge:Hide()
     label:SetText("")
@@ -1280,6 +1402,13 @@ local function Update()
         hotkey:SetAlpha(waiting and 0.6 or 1)
         frame:Show()
 
+        local hsOK, hsErr = pcall(hs.Update)
+        if not hsOK then
+            hs.works = false   -- back to the main icon, which needs readable rage
+            hs.frame:Hide()
+            Log("ERROR", "Heroic Strike icon: %s", tostring(hsErr))
+        end
+
         if thenSpell and not waiting then
             thenIcon:SetTexture(Texture(thenSpell))
             thenHotkey:SetText(KeyFor(thenSpell) or "")
@@ -1289,7 +1418,7 @@ local function Update()
         end
 
         -- Overpower alert while the window is open (whatever the main icon says).
-        local cleaveOn = db.cleave and specMode == "arms"
+        local cleaveOn = CleaveMode()
         cleaveBadge:SetShown(cleaveOn)
         local opLeft = OverpowerWindowLeft()
         if opLeft > 0 and Known(S.Overpower) then
@@ -1347,7 +1476,7 @@ local function MinimapTooltip(self)
     GameTooltip:AddLine("Warrior Rotation Helper")
     GameTooltip:AddLine("Rotation icon: " .. (db.enabled and "|cff00ff00on|r" or "|cffff5555off|r"), 1, 1, 1)
     GameTooltip:AddLine("Spec: " .. specText, 1, 1, 1)
-    GameTooltip:AddLine("Cleave mode (/wrh cleave): " .. (db.cleave and "|cff33d9d9on|r" or "off"), 1, 1, 1)
+    GameTooltip:AddLine("Cleave mode (/wrh cleave): " .. (db.cleave and "|cff33d9d9always on|r" or "with Sweeping Strikes"), 1, 1, 1)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Left-click: turn on/off", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Shift+left-click: " .. (db.locked and "move the icon" or "lock the icon"), 0.8, 0.8, 0.8)
@@ -1431,11 +1560,25 @@ local function Probe(quiet)
     add("stance", function() return GetShapeshiftForm() end)
     add("targetHP", function() return UnitHealth("target") end)
     add("targetHPmax", function() return UnitHealthMax("target") end)
-    add("BT.start", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).startTime end)
-    add("BT.duration", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).duration end)
-    add("BT.isActive", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).isActive end)
-    add("BT.usable", function() return C_Spell.IsSpellUsable(S.Bloodthirst) end)
-    add("BT.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Bloodthirst)) end)
+    -- The spec's main spells: every value that decides whether one is suggested.
+    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam, S.SpearingStrike }
+        or { S.Bloodthirst, S.Whirlwind }) do
+        add(name, function()
+            local info = SpellInfo(name)
+            local ref = SpellRef(name)
+            local cd = C_Spell.GetSpellCooldown(ref) or {}
+            local usable, noRage = C_Spell.IsSpellUsable(ref)
+            return string.format("{id=%s ref=%s known=%s cost=%s start=%s active=%s gcd=%s usable=%s noRage=%s ready=%s}",
+                Describe(info and info.spellID), Describe(ref), tostring(Known(name)), tostring(RageCost(name)),
+                Describe(cd.startTime), Describe(cd.isActive), Describe(cd.isOnGCD),
+                Describe(usable), Describe(noRage), tostring(Ready(name)))
+        end)
+    end
+    add("hsIcon", function()
+        if not hs.works then return "not supported" end
+        local spell, rage = hs.Pick()
+        return string.format("{%s at %s opacity=%s}", tostring(spell), tostring(rage), Describe(hs.Opacity(rage or 80)))
+    end)
     add("OP.usable", function() return C_Spell.IsSpellUsable(S.Overpower) end)
     add("Exec.usable", function() return C_Spell.IsSpellUsable(S.Execute) end)
     add("Exec.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Execute)) end)
@@ -1495,6 +1638,7 @@ local KEY_EVENTS = { ACTIONBAR_SLOT_CHANGED = true, UPDATE_BINDINGS = true,
                      UPDATE_BONUS_ACTIONBAR = true, ACTIONBAR_PAGE_CHANGED = true,
                      UPDATE_SHAPESHIFT_FORM = true, UPDATE_MACROS = true }
 for e in pairs(KEY_EVENTS) do SafeRegister(e) end
+SafeRegister("PLAYER_SWING")   -- each auto-attack, for Sweeping Strikes charges
 
 local specTimer
 local function QueueSpecCheck()
@@ -1521,6 +1665,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         if db.showOOC == nil then db.showOOC = false end
         if db.glow == nil then db.glow = (class == "WARRIOR") end
         db.hsRage = db.hsRage or 60
+        if db.hsIcon == nil then db.hsIcon = true end   -- small Heroic Strike icon, /wrh hs on|off
         -- Arms Heroic Strike threshold is 80 (1.8); move an older saved value
         -- up once. /wrh hs <n> (while Arms) changes it.
         if not db.armsHsDefault80 then db.armsHsRage = 80; db.armsHsDefault80 = true end
@@ -1588,15 +1733,18 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         end
         dodgeAt = GetTime()
         Dbg("dodge -> Overpower window")
+    elseif event == "PLAYER_SWING" then
+        NoteAutoAttack()
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
-        local name = spellID and Safe(C_Spell.GetSpellName, spellID)
+        local name = spellID and SpellNameOf(spellID)
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then
             lastCast = GetTime()
             -- A melee attack uses a Sweeping Strikes charge (Thunder Clap isn't a swing).
-            if name ~= S.ThunderClap then NoteMeleeCastForSweeping() end
+            if name == S.HeroicStrike or name == S.Cleave then NoteNextSwingCast()
+            elseif name ~= S.ThunderClap then NoteMeleeCastForSweeping() end
         end
         if name == S.SweepingStrikes then NoteSweepingCast() end
         if name == S.Overpower then dodgeAt = 0; opUsableSince = 0 end
@@ -1655,6 +1803,9 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         end
         Print("Hamstring spam:", db.hamstring == "always" and "always" or db.hamstring == "wf"
             and "only with Windfury Totem" or "off", "| min rage", db.hamstringRage)
+    elseif cmd == "hs" and (arg == "on" or arg == "off") then
+        db.hsIcon = arg == "on"
+        Print("Heroic Strike icon", arg)
     elseif cmd == "hs" and tonumber(arg) then
         if specMode == "arms" then
             db.armsHsRage = tonumber(arg)
@@ -1665,7 +1816,8 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         end
     elseif cmd == "cleave" then
         db.cleave = not db.cleave
-        Print("cleave mode (Arms: Sweeping Strikes, Cleave at 75+ rage)", db.cleave and "|cff33d9d9on|r" or "off")
+        Print("cleave mode:", db.cleave and "|cff33d9d9always on|r (also suggests Sweeping Strikes)"
+            or "only while Sweeping Strikes is up")
     elseif cmd == "debuffs" then
         db.armsDebuffs = not db.armsDebuffs
         Print("Arms: Thunder Clap / Demoralizing Shout", db.armsDebuffs and "on" or "off")
@@ -1722,8 +1874,8 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh opdelay <n>  hold Overpower once usable in Battle Stance:", db.opDelay, "s (0 = off)")
         print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
         print("  /wrh hs <n>     Heroic Strike rage threshold (this spec):",
-            specMode == "arms" and db.armsHsRage or db.hsRage)
-        print("  /wrh cleave     Arms cleave mode (Sweeping Strikes, Cleave):", db.cleave and "on" or "off")
+            specMode == "arms" and db.armsHsRage or db.hsRage, "| icon:", db.hsIcon and "on" or "off", "(/wrh hs on|off)")
+        print("  /wrh cleave     Arms cleave mode:", db.cleave and "always on" or "with Sweeping Strikes")
         print("  /wrh debuffs    Arms: Thunder Clap / Demoralizing Shout:", db.armsDebuffs and "on" or "off")
         print("  /wrh ooc        show out of combat:", db.showOOC and "on" or "off")
         print("  /wrh minimap    show/hide the minimap button")
