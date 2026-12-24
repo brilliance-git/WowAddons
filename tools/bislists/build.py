@@ -100,6 +100,8 @@ SPECS = {
     },
     "prot": {
         "list": "Prot", "kind": "tank",
+        # Hand-set ranks that override the sim order: section -> {item id: rank}.
+        "pins": {"One-handed": {12590: 3}},   # Felstriker, at the user's request
         "sections": ARMOR_SECTIONS + ["One-handed", "Shields", "Ranged"],
         "gear_dir": "ui/specs/warrior/protection/gear_sets",
         "gear_sets": {"prebis": "prebis_balanced", "bis": "bis_balanced",
@@ -272,6 +274,7 @@ def parse_tier(tier):
     labels this script writes: "440 set · sim -3.1 EP · set +2.0 · +10 def · guide BiS",
     "sim best · new pick"."""
     t = re.sub(r"^\d+ set\s*·\s*", "", tier.strip())
+    t = re.sub(r"^ranked \d+\w* by hand\s*·\s*", "", t)
     lm = re.match(r"^sim [^·]*·\s*(.*)$", t)
     if not lm:
         return tier.strip(), True
@@ -693,6 +696,12 @@ def main():
                and (worst_guide is None or x[0] > worst_guide)][:room]
         keep = [x for x in simmed if x[1] in fixed or x in new]
         keep.sort(key=lambda x: (x[1] not in in_set, -x[0]))
+        pins = spec.get("pins", {}).get(sec, {})
+        for pid, prank in sorted(pins.items(), key=lambda kv: kv[1]):
+            hit = [x for x in keep if x[1] == pid] or [x for x in simmed if x[1] == pid]
+            if hit:
+                keep = [x for x in keep if x[1] != pid]
+                keep.insert(min(prank - 1, len(keep)), hit[0])
         dropped = [x for x in simmed if x not in keep]
         best = max(x[0] for x in keep) if keep else 0
         cols = " | ".join("Δ %s" % b for b in bases)
@@ -710,7 +719,9 @@ def main():
                 note = " · guide %s" % g["tier"] if g["tier"] else " · guide"
             else:
                 note = " · new pick"
-            tier = ("%d set · " % dcfg["target"] if i in in_set else "") \
+            pinned = spec.get("pins", {}).get(sec, {}).get(i)
+            tier = ("ranked %d%s by hand · " % (pinned, {1: "st", 2: "nd", 3: "rd"}.get(pinned, "th")) if pinned else "") \
+                + ("%d set · " % dcfg["target"] if i in in_set else "") \
                 + ("sim best" if d >= best else "sim -%.1f %s" % (best - d, unit)) \
                 + (" · set +%.1f" % set_bonus[i] if set_bonus.get(i, 0) >= 0.05 else "") \
                 + (" · +%d def" % df if dcfg and df else "") \

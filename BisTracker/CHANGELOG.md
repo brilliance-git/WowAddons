@@ -1,5 +1,16 @@
 # BiS Tracker changelog
 
+## 1.22.0
+- **The BiS tab is gone; Compare is the main view.** It now has **Prot / Arms / Fury** sub-tabs, all three always visible, and shows the picked spec's full list across the whole window width. Picking Arms or Fury also makes it the active second list (what the old "Use Fury" button did), so tooltips, bag glows and the dungeon panel follow it.
+- **Felstriker is now Prot's #3 one-hander** (after Stormwraith's Talon and Ironfoe), set by hand and labelled `ranked 3rd by hand`; the list builder keeps it there on rebuilds. The Prot list is replaced once on login (version 4); `/bis restore Prot` brings the old one back.
+- The *(dungeon fallback)* rows went with the BiS tab, while a better way to show dungeon targets is worked out. The `dungeon pick` labels stay on the lists.
+
+## 1.21.1
+- A folded slot is now a full item-sized row that still shows each list's top item for the slot (icon, name, rank), with *(+N more)* for what's folded away, instead of a thin row with only "N items". Collapse all no longer leaves you with item counts and nothing to look at.
+
+## 1.21.0
+- **Fold slots on the BiS and Compare tabs.** Click a slot's name (`[-] Head`) to fold it to one short line with each list's item count; click `[+] Head` to open it. **Collapse all** / **Expand all**, above the slot names, does every slot at once. Folded slots are remembered (per character) and shared by both tabs, so you can fold away what you're not looking at.
+
 ## 1.20.0
 - **Every slot on every built-in list has a dungeon fallback.** The sims now also try the best non-epic drops from 5-man dungeon bosses for each slot (epics are left out: dungeon-boss epics are the rare ~1% drops), and the best one per slot (two for rings and trinkets) stays on Prot, Arms and Fury, labelled `dungeon pick`. When you have nothing from a list for a slot, the BiS tab shows it under the BiS pick, marked *(dungeon fallback)*. Examples: Arms Eye of Rend, Battleborn Armbraces, Bloodmail Boots, Hand of Justice, Satyr's Bow; Fury Dal'Rend's Sacred Charge and Talon of Tor'Rel; Prot Ribsteel Footguards, Intricately Runed Shield, Band of Flesh. Every pick is in `tools/bislists/reports/<spec>.md`.
 - Your own lists (no tags) keep 1.19.0's rule: the highest-ranked item the journal says drops from a 5-man boss.

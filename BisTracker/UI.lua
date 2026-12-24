@@ -67,6 +67,17 @@ local function makeCell(i)
   c.band = row:CreateTexture(nil, "BACKGROUND", nil, -1)   -- zebra stripe per slot
   c.band:SetAllPoints()
   c.band:SetColorTexture(1, 1, 1, 0.025)
+  -- Click the slot name to fold the slot away (remembered, shared by the
+  -- BiS and Compare tabs).
+  c.fold = CreateFrame("Button", nil, row)
+  c.fold:SetPoint("TOPLEFT", 0, 0)
+  c.fold:SetSize(SLOT_W, CELL_H)
+  c.fold:SetScript("OnClick", function(self)
+    if not self.key then return end
+    local col = BisTrackerDB.collapsed
+    col[self.key] = not col[self.key] or nil
+    UI.Refresh()
+  end)
   c.side = {}
   for li = 1, Lists.COUNT do
     local b = CreateFrame("Button", nil, row)
@@ -186,67 +197,72 @@ local function visible(li, ids)
   return out, hidden
 end
 
-local function showSlots(bisOnly)
+-- One spec's full list (the sub-tab picked above it), one item per row.
+local function showSlots(li)
+  wipe(UI.sections)
   local width = content:GetWidth()
-  local colW = (width - SLOT_W) / 2
-  local hiddenTotal = 0
-  for li = 1, Lists.COUNT do
-    local ids = bisOnly and allBiS(li) or Lists.data[li].items
-    local _, hidden = visible(li, ids)
-    hiddenTotal = hiddenTotal + hidden
-    colHead[li]:SetText(Lists.Colored(li) .. (bisOnly and " BiS" or "") .. "  |cff888888" .. haveCount(ids) .. " have"
-      .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
-  end
-  local anyOutgrown = hiddenTotal > 0
+  local colW = width - SLOT_W - 6
+  local _, hidden = visible(li, Lists.data[li].items)
+  colHead[1]:SetText("|cff888888" .. haveCount(Lists.data[li].items) .. " have"
+    .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
+  colHead[2]:SetText("")
+  local anyOutgrown = hidden > 0
   if BisTrackerDB.showHidden then
-    for li = 1, Lists.COUNT do
-      for _, id in ipairs(Lists.data[li].items) do if Lists.Outgrown(li, id) then anyOutgrown = true; break end end
-    end
+    for _, id in ipairs(Lists.data[li].items) do if Lists.Outgrown(li, id) then anyOutgrown = true; break end end
   end
-  frame.showHidden:SetText(BisTrackerDB.showHidden and "Hide lower" or ("Show hidden" .. (hiddenTotal > 0 and (" (" .. hiddenTotal .. ")") or "")))
+  frame.showHidden:SetText(BisTrackerDB.showHidden and "Hide lower" or ("Show hidden" .. (hidden > 0 and (" (" .. hidden .. ")") or "")))
   frame.showHidden:SetEnabled(anyOutgrown or BisTrackerDB.showHidden)
   local n, y = 0, 0
+  local function row(i, slotText, foldKey, line)
+    n = n + 1
+    local c = cells[n] or makeCell(n)
+    c.row:ClearAllPoints()
+    c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+    c.row:SetWidth(width)
+    c.row:SetHeight(CELL_H)
+    c.fold:SetHeight(CELL_H)
+    c.fold.key = foldKey
+    c.slot:SetText(slotText)
+    c.line:SetShown(line)
+    for k = 2, Lists.COUNT do c.side[k]:Hide() end
+    local side = c.side[1]
+    side:ClearAllPoints()
+    side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W, 0)
+    side:SetWidth(colW)
+    side:Show()
+    c.row:Show()
+    y = y + CELL_H
+    return side
+  end
   for _, slot in ipairs(Lists.SLOT_ORDER) do
-    local a = visible(1, bisOnly and bisInSlot(1, slot) or Lists.InSlot(1, slot))
-    local b = visible(2, bisOnly and bisInSlot(2, slot) or Lists.InSlot(2, slot))
-    local picks = { {}, {} }
-    if bisOnly then
-      for li, ids in ipairs({ a, b }) do
-        local p = dungeonPick(li, slot)
-        if p then ids[#ids + 1] = p; picks[li][p] = true end
+    local ids = visible(li, Lists.InSlot(li, slot))
+    local full = Lists.InSlot(li, slot)
+    local function rankOf(id) for r, x in ipairs(full) do if x == id then return r end end end
+    local key = "slot:" .. slot
+    if #ids > 0 then
+      UI.sections[#UI.sections + 1] = key
+      if BisTrackerDB.collapsed[key] then
+        -- Folded: one row with the top item and how many more there are.
+        local side = row(1, "|cffaaaaaa[+]|r " .. Lists.SLOT_NAME[slot], key, true)
+        local more = #ids > 1 and (" |cff888888(+" .. (#ids - 1) .. " more)|r") or nil
+        fillSide(side, li, ids[1], rankOf(ids[1]) or 1, #full, slot, false, more)
+      else
+        for i, id in ipairs(ids) do
+          local side = row(i, i == 1 and ("|cffaaaaaa[-]|r " .. Lists.SLOT_NAME[slot]) or "", i == 1 and key or nil, i == 1)
+          fillSide(side, li, id, rankOf(id) or i, #full, slot, false)
+        end
       end
-    end
-    local full = { Lists.InSlot(1, slot), Lists.InSlot(2, slot) }
-    local count = math.max(#a, #b)
-    for i = 1, count do
-      n = n + 1
-      local c = cells[n] or makeCell(n)
-      c.row:ClearAllPoints()
-      c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
-      c.row:SetWidth(width)
-      c.slot:SetText(i == 1 and Lists.SLOT_NAME[slot] or "")
-      c.line:SetShown(i == 1)
-      for li, ids in ipairs({ a, b }) do
-        local side = c.side[li]
-        side:ClearAllPoints()
-        side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W + (li - 1) * colW, 0)
-        side:SetWidth(colW - 6)
-        -- Rank comes from the full slot list, so a co-BiS second pick keeps its place.
-        local rank
-        for r, x in ipairs(full[li]) do if x == ids[i] then rank = r end end
-        local pick = ids[i] and picks[li][ids[i]]
-        fillSide(side, li, ids[i], rank or i, #full[li], slot, bisOnly and not pick, pick and DUNGEON_NOTE)
-      end
-      c.row:Show()
-      y = y + CELL_H
     end
   end
   for i = n + 1, #cells do cells[i].row:Hide() end
   emptyText:SetShown(n == 0)
   local hasSeed = #ns.Core.Specs() > 0
-  emptyText:SetText("No items yet. Type |cffffd100/bis import 1|r or |cffffd100/bis import 2|r and paste a list:\n"
+  emptyText:SetText("No items yet. Type |cffffd100/bis import " .. li .. "|r and paste a list:\n"
     .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide."
-    .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, and Arms or Fury)." or ""))
+    .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, Arms and Fury)." or ""))
+  local allClosed = #UI.sections > 0
+  for _, k in ipairs(UI.sections) do if not BisTrackerDB.collapsed[k] then allClosed = false end end
+  frame.collapseAll:SetText(allClosed and "Expand all" or "Collapse all")
   content:SetHeight(math.max(1, y))
 end
 
@@ -286,7 +302,7 @@ local function sectionHeader(key, text)
   return { section = key, text = (closed and "|cffaaaaaa[+]|r " or "|cffaaaaaa[-]|r ") .. text }
 end
 
-UI.sections = {}   -- section keys shown on the Dungeons tab, for Collapse all
+UI.sections = {}   -- section keys shown on the current tab, for Collapse all
 
 local function showDungeons()
   local lines = {}
@@ -394,22 +410,44 @@ function UI.Refresh()
   for k, t in pairs(tabs) do
     Glass.Select(t, k == tab)
   end
-  if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
+  if not tabs[tab] then tab = "compare"; BisTrackerDB.tab = tab end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
-  frame.collapseAll:SetShown(tab == "dungeons")
+  -- Spec sub-tabs: list 1 (Prot), then every spec list 2 can be (Arms, Fury).
+  -- Picking Arms or Fury makes it list 2, the one tooltips and glows use.
+  local names = { Lists.Name(1) }
+  local specs = ns.Core.Specs()
+  if #specs > 0 then for _, n in ipairs(specs) do names[#names + 1] = n end else names[2] = Lists.Name(2) end
+  local view = BisTrackerDB.view == 2 and 2 or 1
+  for k, b in ipairs(frame.specTabs) do
+    local name = names[k]
+    b:SetShown(tab ~= "dungeons" and name ~= nil and name ~= "")
+    if name then
+      b.specName, b.li = name, (k == 1) and 1 or 2
+      b:SetText(name)
+      Glass.Select(b, (k == 1 and view == 1) or (k > 1 and view == 2 and name == Lists.Name(2)))
+    end
+  end
+  -- Dungeons: next to the panel button. BiS / Compare: above the slot names
+  -- (the top row is full there; the Dungeons tab's mode button sits here).
+  frame.collapseAll:ClearAllPoints()
+  if tab == "dungeons" then
+    frame.collapseAll:SetSize(96, 22)
+    frame.collapseAll:SetPoint("RIGHT", frame.panelBtn, "LEFT", -4, 0)
+  else
+    frame.collapseAll:SetSize(SLOT_W - 4, 20)
+    frame.collapseAll:SetPoint("TOPLEFT", 14, -56)
+  end
+  frame.collapseAll:Show()
   frame.showHidden:SetShown(tab ~= "dungeons")
   frame.mode:SetShown(tab == "dungeons")
   local MODE_TEXT = { dungeons = "Showing: Dungeons", raids = "Showing: Raids", all = "Showing: Both" }
   frame.mode:SetText(MODE_TEXT[BisTrackerDB.dungeonMode] or MODE_TEXT.all)
-  local specs = ns.Core.Specs()
-  frame.spec:SetShown(#specs > 1)
-  for _, n in ipairs(specs) do if n ~= Lists.Name(2) then frame.spec:SetText("Use " .. n) end end
   if tab == "dungeons" then
     for _, c in ipairs(cells) do c.row:Hide() end
     showDungeons()
   else
     for _, r in ipairs(textRows) do r:Hide() end
-    showSlots(tab == "bis")
+    showSlots(view)
   end
   -- Footer: BiS progress per list; a warning only when something's missing.
   local parts = {}
@@ -557,7 +595,7 @@ function UI.Build()
   -- Tabs on the left, window actions on the right.
   tabs = {}
   local prev
-  for _, t in ipairs({ { "bis", "BiS" }, { "compare", "Compare" }, { "dungeons", "Dungeons" } }) do
+  for _, t in ipairs({ { "compare", "Compare" }, { "dungeons", "Dungeons" } }) do
     local b = smallButton(frame, t[2], 90, 22)
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
     b:SetScript("OnClick", function() BisTrackerDB.tab = t[1]; UI.Refresh() end)
@@ -565,21 +603,25 @@ function UI.Build()
     prev = b
   end
 
-  -- Second list: Fury or Arms (/bis spec). Shows the one you'd switch to.
-  frame.spec = smallButton(frame, "Use Fury", 84, 22)
-  frame.spec:SetPoint("LEFT", prev, "RIGHT", 12, 0)
-  frame.spec:SetScript("OnClick", function()
-    local cur = Lists.Name(2)
-    for _, n in ipairs(ns.Core.Specs()) do
-      if n ~= cur then ns.Core.SetSpec(n); return end
-    end
-  end)
+  -- Compare tab: one sub-tab per spec (Prot, Arms, Fury), all always shown.
+  frame.specTabs = {}
+  for k = 1, 3 do
+    local b = smallButton(frame, "", 80, 20)
+    b:SetPoint("TOPLEFT", 14 + SLOT_W + (k - 1) * 84, -56)
+    b:SetScript("OnClick", function(self)
+      if self.li == 2 and self.specName ~= Lists.Name(2) then ns.Core.SetSpec(self.specName, true) end
+      BisTrackerDB.view = self.li
+      UI.Refresh()
+    end)
+    frame.specTabs[k] = b
+  end
 
   local panel = smallButton(frame, "Dungeon panel", 110, 22)
+  frame.panelBtn = panel
   panel:SetPoint("TOPRIGHT", -14, -30)
   panel:SetScript("OnClick", function() ns.Dungeon.Toggle() end)
 
-  -- Dungeons tab only: fold every section, or open them all if all are folded.
+  -- Fold every section (dungeons, or slots on BiS / Compare), or open them all.
   frame.collapseAll = smallButton(frame, "Collapse all", 96, 22)
   frame.collapseAll:SetPoint("RIGHT", panel, "LEFT", -4, 0)
   frame.collapseAll:SetScript("OnClick", function()
@@ -613,7 +655,7 @@ function UI.Build()
   colHead = {}
   for li = 1, Lists.COUNT do
     colHead[li] = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    colHead[li]:SetPoint("TOPLEFT", scroll, "TOPLEFT", SLOT_W + (li - 1) * ((W - 50 - SLOT_W) / 2), 20)
+    colHead[li]:SetPoint("LEFT", frame.specTabs[3], "RIGHT", 10, 0)
     colHead[li]:SetJustifyH("LEFT")
   end
   emptyText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
