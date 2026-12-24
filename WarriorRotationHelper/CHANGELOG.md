@@ -1,5 +1,8 @@
 # Warrior Rotation Helper changelog
 
+## 1.11.1
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 1.11
 - Heroic Strike has its own small icon, left of the main one: it lights up at 80+ rage (Arms) or 60+ (Fury), shows its key, and hides while one is queued and under 20% health. The old suggestion could never show in combat, because the game hides your rage. The icon's opacity is now set by the game from your hidden rage. `/wrh hs on|off` turns it on or off, `/wrh hs <n>` sets the rage.
 - Arms cleave mode switches on when you cast Sweeping Strikes and off when it's used up; the small icon shows Cleave (75+ rage) meanwhile. `/wrh cleave` keeps it always on.

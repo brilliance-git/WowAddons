@@ -1,5 +1,8 @@
 # CarrotSwap changelog
 
+## 1.3.1
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 1.3.0
 - Shared log: `/carrot log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - Logs each swap, and why a swap waited or didn't happen.

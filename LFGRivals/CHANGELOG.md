@@ -1,5 +1,8 @@
 # LFG Rivals changelog
 
+## 0.8.2
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 0.8.1
 - Fix: a Group Finder scan stopped with an error when the game hid a listing's `isDelisted` value from addons. Hidden ("secret") listing, leader and member fields now count as unknown. A listing whose delisted state is hidden stays in the list, and the scan log counts them.
 - Fix: drops were not learned from item links coloured by name (`|cnIQ4:`), as this client writes them, neither from loot chat nor the loot window. Both link forms work now.

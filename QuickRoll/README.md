@@ -2,7 +2,7 @@
 
 A lightweight roll-off for one item: load it, collect `/roll` results, award the winner, and the addon puts the item in the trade window when they trade you.
 
-Version 1.2.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.2.1 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
