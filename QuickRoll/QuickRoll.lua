@@ -90,7 +90,7 @@ local ROLL_PATTERN = MakePattern(RANDOM_ROLL_RESULT)
 local state = {
     item = nil,        -- item link being rolled for
     active = false,    -- accepting rolls?
-    rolls = {},        -- array of { name, roll, low, high, valid, order }
+    rolls = {},        -- array of { name, roll, low, high, spec, order }; spec is "MS", "OS" or nil (wrong range)
     byName = {},       -- name -> entry
     endsAt = nil,
     ticker = nil,
@@ -136,24 +136,32 @@ local function Announce(msg, warn)
     end
 end
 
+-- /roll 100 is main spec, /roll 99 is off spec. Any MS roll beats any OS roll.
+local SPEC_BY_HIGH = { [100] = "MS", [99] = "OS" }
+local SPEC_RANK = { MS = 1, OS = 2 }
+local WRONG_RANGE = 3
+local HOW_TO_ROLL = "MS /roll 100, OS /roll 99"
+
+local function Rank(entry) return SPEC_RANK[entry.spec] or WRONG_RANGE end
+
 local function SortRolls()
     table.sort(state.rolls, function(a, b)
-        if a.valid ~= b.valid then return a.valid end
+        if Rank(a) ~= Rank(b) then return Rank(a) < Rank(b) end
         if a.roll ~= b.roll then return a.roll > b.roll end
         return a.order < b.order
     end)
 end
 
--- Returns the list of names tied for the highest valid roll.
+-- Names tied for the best roll, that roll and its spec: the highest MS roll, or
+-- the highest OS roll if nobody rolled MS. Relies on state.rolls being sorted.
 local function TopRollers()
-    local top, names = nil, {}
+    local best, names = state.rolls[1], {}
+    if not (best and best.spec) then return names end
     for _, r in ipairs(state.rolls) do
-        if not r.valid then break end
-        if not top then top = r.roll end
-        if r.roll ~= top then break end
+        if r.spec ~= best.spec or r.roll ~= best.roll then break end
         names[#names + 1] = r.name
     end
-    return names, top
+    return names, best.roll, best.spec
 end
 
 local function StopTicker()
@@ -183,14 +191,14 @@ local function StopRoll(silent)
     state.active = false
     StopTicker()
     if not silent then
-        local names, top = TopRollers()
+        local names, top, spec = TopRollers()
         if #names == 0 then
             Announce("Rolling closed for " .. state.item .. " - nobody rolled.")
         elseif #names == 1 then
-            Announce(("Rolling closed for %s - highest: %s (%d)"):format(state.item, names[1], top))
+            Announce(("Rolling closed for %s - highest: %s (%s %d)"):format(state.item, names[1], spec, top))
         else
-            Announce(("Rolling closed for %s - TIE at %d: %s. Pick one in the list or reroll."):format(
-                state.item, top, table.concat(names, ", ")))
+            Announce(("Rolling closed for %s - TIE at %s %d: %s. Pick one in the list or reroll."):format(
+                state.item, spec, top, table.concat(names, ", ")))
         end
     end
     Refresh()
@@ -210,7 +218,7 @@ local function StartRoll()
 
     local duration = tonumber(QuickRollDB.duration) or 0
     if duration > 0 then
-        Announce(("Roll for %s - /roll 100 (%d sec)"):format(state.item, duration), true)
+        Announce(("Roll for %s - %s (%d sec)"):format(state.item, HOW_TO_ROLL, duration), true)
         state.endsAt = GetTime() + duration
         local warned = false
         state.ticker = C_Timer.NewTicker(0.25, function()
@@ -226,7 +234,7 @@ local function StartRoll()
             end
         end)
     else
-        Announce(("Roll for %s - /roll 100"):format(state.item), true)
+        Announce(("Roll for %s - %s"):format(state.item, HOW_TO_ROLL), true)
     end
     Refresh()
 end
@@ -239,22 +247,22 @@ local function OnRoll(name, roll, low, high)
         Log.Add("roll", "ignored", name, roll, "- not in the group")
         return
     end
-    local valid = (low == 1 and high == 100)
+    local spec = low == 1 and SPEC_BY_HIGH[high] or nil
     local existing = state.byName[name]
     if existing then
         -- First valid roll counts; a wrong-range roll can be corrected once.
-        if existing.valid or not valid then
+        if existing.spec or not spec then
             Log.Add("roll", "ignored extra roll by", name, roll, low, high)
             return
         end
-        existing.roll, existing.low, existing.high, existing.valid = roll, low, high, true
+        existing.roll, existing.low, existing.high, existing.spec = roll, low, high, spec
     else
         counter = counter + 1
-        local entry = { name = name, roll = roll, low = low, high = high, valid = valid, order = counter }
+        local entry = { name = name, roll = roll, low = low, high = high, spec = spec, order = counter }
         state.rolls[#state.rolls + 1] = entry
         state.byName[name] = entry
     end
-    Log.Add("roll", name, roll, "range", low, high, valid and "" or "(wrong range)")
+    Log.Add("roll", name, roll, "range", low, high, spec or "(wrong range)")
     SortRolls()
     Refresh()
 end
@@ -275,11 +283,12 @@ local function Award()
     if state.active then StopRoll() end
 
     local winner = state.selected
-    local roll
+    local roll, spec
     if winner then
-        roll = state.byName[winner] and state.byName[winner].roll
+        local entry = state.byName[winner]
+        if entry then roll, spec = entry.roll, entry.spec end
     else
-        local names, top = TopRollers()
+        local names, top, topSpec = TopRollers()
         if #names == 0 then
             Print("No valid rolls. Click a name in the list to award anyway.")
             return
@@ -287,16 +296,16 @@ local function Award()
             Print("Tie between " .. table.concat(names, ", ") .. ". Click a name in the list, then Award.")
             return
         end
-        winner, roll = names[1], top
+        winner, roll, spec = names[1], top, topSpec
     end
 
     if roll then
-        Announce(("%s wins %s with a %d!"):format(winner, state.item, roll), true)
+        Announce(("%s wins %s with a %d%s!"):format(winner, state.item, roll, spec and " (" .. spec .. ")" or ""), true)
     else
         Announce(("%s is awarded %s"):format(winner, state.item), true)
     end
     state.awardedTo = winner
-    Log.Add("award", state.item, "to", winner, "roll", roll, state.selected and "(picked by hand)" or "")
+    Log.Add("award", state.item, "to", winner, "roll", roll, spec or "", state.selected and "(picked by hand)" or "")
 
     if QuickRollDB.autoTrade and winner ~= UnitName("player") then
         pendingTrades[#pendingTrades + 1] = {
@@ -587,14 +596,14 @@ Refresh = function()
         UI.status:SetText("")
     end
 
-    local top = select(2, TopRollers())
+    local _, top, topSpec = TopRollers()
     for i, r in ipairs(state.rolls) do
         local row = GetRow(i)
         row.who = r.name
         row.name:SetText(ClassColored(r.name))
-        if r.valid then
-            local txt = tostring(r.roll)
-            if r.roll == top then txt = "|cff00ff00" .. txt .. "|r" end
+        if r.spec then
+            local txt = r.spec .. "  " .. r.roll
+            if r.spec == topSpec and r.roll == top then txt = "|cff00ff00" .. txt .. "|r" end
             row.value:SetText(txt)
             row.name:SetAlpha(1)
         else
@@ -731,6 +740,7 @@ SlashCmdList.QUICKROLL = Log.Guard("/qr", function(msg)
         Print("/qr trades | cleartrades - list / forget pending auto-trades")
         Print("/qr minimap - show / hide the minimap button")
         Print("/qr log - troubleshooting log (log clear | verbose | chat)")
+        Print("Rolls: MS is /roll 100, OS is /roll 99. Any MS roll beats any OS roll.")
         Print("Alt+Click an item or drag it onto the window to load it.")
     else
         ToggleWindow()
