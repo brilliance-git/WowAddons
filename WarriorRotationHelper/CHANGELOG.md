@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.10.1
+- Fixed: Slam was never suggested for Arms. In the Arms build the game replaces Slam with a variant under another spell ID, which the addon took for a spell you don't know. It now follows the link between the variant and Slam, for the suggestion, its cooldown and rage check, and its keybind.
+- `/wrh probe` logs the readiness values of your spec's main spells (Arms: Mortal Strike, Slam, Spearing Strike) instead of Bloodthirst only.
+
 ## 1.10
 - Shared log: `/wrh log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - `/wrh log verbose` still records every decision change. The log now starts fresh each session, with the last one kept.
