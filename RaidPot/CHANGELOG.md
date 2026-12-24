@@ -1,5 +1,8 @@
 # RaidPot changelog
 
+## 1.2.3
+- Internal: name handling moved to `Util.lua`, shared with the other addons. New file: restart the game after updating.
+
 ## 1.2.2
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 

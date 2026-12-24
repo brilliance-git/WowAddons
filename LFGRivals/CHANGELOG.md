@@ -1,5 +1,10 @@
 # LFG Rivals changelog
 
+## 0.8.4
+- Fix: you and your own group members were still listed and suggested, and nobody ever got a `met` tag. The game gives a player's last name separately and it was dropped, so the names never matched. Everyone is now kept by full name.
+- `met` entries saved before this only have first names. They can't be matched and expire after 60 days; favorites, avoids and notes already had full names and are unchanged.
+- Names and hidden-value checks come from `Util.lua`, shared with the other addons. New file: restart the game after updating.
+
 ## 0.8.3
 - Fix: channel chat the game hides from addons (boss fights) caused an error. Those messages are skipped.
 

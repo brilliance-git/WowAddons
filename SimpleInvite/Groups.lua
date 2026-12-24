@@ -12,7 +12,7 @@ local INSPECT_SPACING, INSPECT_TIMEOUT, INSPECT_RETRY = 1.5, 5, 45
 local SPEC_KEEP = 12 * 3600
 local db
 
-local function Secret(v) return issecretvalue ~= nil and issecretvalue(v) == true end
+local Secret = ns.Util.IsSecret
 local function Number(v) return not Secret(v) and type(v) == "number" and v or nil end
 local function Changed() if ns.RefreshGroups then ns.RefreshGroups() end end
 

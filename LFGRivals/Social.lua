@@ -11,10 +11,11 @@ ns.Social = S
 local MET_TTL = 60 * 24 * 60 * 60
 local friends, guild = {}, {}
 
-local function short(name)
-  if not name then return nil end
-  if Ambiguate then return Ambiguate(name, "short") end
-  return (name:gsub("%-.*$", ""))
+-- Everyone is keyed by full name, "First Last" (see Util.lua).
+local fullName = ns.Util.FullName
+local function mark(list, name)
+  name = fullName(name)
+  if name then list[name] = true end
 end
 
 function S.RefreshFriends()
@@ -23,12 +24,11 @@ function S.RefreshFriends()
     local ok, n = pcall(C_FriendList.GetNumFriends)
     for i = 1, (ok and n or 0) do
       local okI, info = pcall(C_FriendList.GetFriendInfoByIndex, i)
-      if okI and type(info) == "table" and info.name then friends[short(info.name)] = true end
+      if okI and type(info) == "table" then mark(friends, info.name) end
     end
   elseif GetNumFriends and GetFriendInfo then
     for i = 1, GetNumFriends() do
-      local name = GetFriendInfo(i)
-      if name then friends[short(name)] = true end
+      mark(friends, (GetFriendInfo(i)))
     end
   end
 end
@@ -37,8 +37,7 @@ function S.RefreshGuild()
   wipe(guild)
   if not (IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo) then return end
   for i = 1, GetNumGuildMembers() do
-    local name = GetGuildRosterInfo(i)
-    if name then guild[short(name)] = true end
+    mark(guild, (GetGuildRosterInfo(i)))
   end
 end
 
@@ -55,10 +54,10 @@ function S.RecordGroup()
   if n == 0 then return end
   local unit = IsInRaid and IsInRaid() and "raid" or "party"
   local now = time()
-  local me = UnitName("player")
+  local me = ns.Util.UnitFullName("player")
   for i = 1, n do
-    local name = UnitName(unit .. i)
-    if name and name ~= me and name ~= UNKNOWNOBJECT then LFGRivalsDB.met[short(name)] = now end
+    local name = ns.Util.UnitFullName(unit .. i)
+    if name and name ~= me then LFGRivalsDB.met[name] = now end
   end
 end
 

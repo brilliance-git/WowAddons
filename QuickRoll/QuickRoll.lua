@@ -33,13 +33,8 @@ local function ItemIcon(item)
     return icon
 end
 
--- Forever 1.60 hides some values from addons ("secret"), e.g. system chat text
--- in combat. Indexing or comparing one errors, so check first.
-local function IsSecret(v)
-    if not issecretvalue then return false end
-    local ok, s = pcall(issecretvalue, v)
-    return ok and s or false
-end
+-- Forever hides some values from addons, e.g. system chat text in combat.
+local IsSecret = ns.Util.IsSecret
 
 local function IsSlotLocked(bag, slot)
     if CC and CC.GetContainerItemInfo then
@@ -70,8 +65,11 @@ local function PlainText(msg)
         :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
-local function ShortName(name)
-    return name and (name:gsub("%-.*$", ""))
+-- Who you're trading with, as "First Last"; nil if the game hides it.
+local function TradePartner()
+    local name = ns.Util.UnitFullName("NPC")
+    local _, full = ns.Util.FindInGroup(name)
+    return full or name
 end
 
 ------------------------------------------------------------------------
@@ -213,7 +211,7 @@ local function StartRoll()
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     state.active = true
-    state.warnedSecret = false
+    state.warnedSecret, state.warnedNames = false, false
     Log.Add("roll", "started for", state.item, "timer", QuickRollDB.duration, "| raid", IsInRaid(), "group", IsInGroup())
 
     local duration = tonumber(QuickRollDB.duration) or 0
@@ -241,9 +239,16 @@ end
 
 local function OnRoll(name, roll, low, high)
     if not state.active then return end
-    name = ShortName(name)
-    if IsInGroup() and name ~= UnitName("player")
-        and not (UnitInRaid(name) or UnitInParty(name)) then
+    -- Players are kept by full name, so two people sharing a first name stay apart.
+    local unit, full, several = ns.Util.FindInGroup(name)
+    name = full or ns.Util.FullName(name)
+    if not name then return end
+    if several and not state.warnedNames then
+        state.warnedNames = true
+        Print("|cffff9933More than one person in the group is called " .. name
+            .. ", and the game didn't say which one rolled. Only the first roll counts.|r")
+    end
+    if IsInGroup() and not unit and not several and not (UnitInRaid(name) or UnitInParty(name)) then
         Log.Add("roll", "ignored", name, roll, "- not in the group")
         return
     end
@@ -258,7 +263,8 @@ local function OnRoll(name, roll, low, high)
         existing.roll, existing.low, existing.high, existing.spec = roll, low, high, spec
     else
         counter = counter + 1
-        local entry = { name = name, roll = roll, low = low, high = high, spec = spec, order = counter }
+        local class = select(2, UnitClass(unit or name))
+        local entry = { name = name, class = ns.Util.Plain(class), roll = roll, low = low, high = high, spec = spec, order = counter }
         state.rolls[#state.rolls + 1] = entry
         state.byName[name] = entry
     end
@@ -270,9 +276,10 @@ end
 local function TryOpenTrade(name)
     if not name then return end
     if TradeFrame and TradeFrame:IsShown() then return end
-    if name == UnitName("player") then return end
-    if CheckInteractDistance(name, 2) then
-        InitiateTrade(name)
+    if ns.Util.IsMe(name) then return end
+    local unit = ns.Util.FindInGroup(name) or name
+    if CheckInteractDistance(unit, 2) then
+        InitiateTrade(unit)
     else
         Print(name .. " is out of trade range. The item will be added when you trade them.")
     end
@@ -307,7 +314,7 @@ local function Award()
     state.awardedTo = winner
     Log.Add("award", state.item, "to", winner, "roll", roll, spec or "", state.selected and "(picked by hand)" or "")
 
-    if QuickRollDB.autoTrade and winner ~= UnitName("player") then
+    if QuickRollDB.autoTrade and not ns.Util.IsMe(winner) then
         pendingTrades[#pendingTrades + 1] = {
             name = winner, itemID = ItemIDFromLink(state.item), link = state.item,
         }
@@ -342,7 +349,7 @@ end
 local tradePartner
 local function FillTrade()
     if not (TradeFrame and TradeFrame:IsShown()) then return end
-    tradePartner = ShortName(UnitName("NPC"))
+    tradePartner = TradePartner()
     Log.Add("trade", "filling trade with", tradePartner, "| pending", #pendingTrades)
     if not tradePartner then return end
     local used, added = {}, 0
@@ -378,8 +385,7 @@ end
 ------------------------------------------------------------------------
 local ROW_H = 16
 
-local function ClassColored(name)
-    local _, class = UnitClass(name)
+local function ClassColored(name, class)
     local c = class and RAID_CLASS_COLORS[class]
     if c then
         return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, name)
@@ -600,7 +606,7 @@ Refresh = function()
     for i, r in ipairs(state.rolls) do
         local row = GetRow(i)
         row.who = r.name
-        row.name:SetText(ClassColored(r.name))
+        row.name:SetText(ClassColored(r.name, r.class))
         if r.spec then
             local txt = r.spec .. "  " .. r.roll
             if r.spec == topSpec and r.roll == top then txt = "|cff00ff00" .. txt .. "|r" end
@@ -785,8 +791,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         local name, roll, low, high = a1:match(ROLL_PATTERN)
         if name then OnRoll(name, tonumber(roll), tonumber(low), tonumber(high)) end
     elseif event == "TRADE_SHOW" then
-        local partner = UnitName("NPC")
-        tradePartner = (not IsSecret(partner) and partner) and ShortName(partner) or nil
+        tradePartner = TradePartner()
         if QuickRollDB.autoTrade and #pendingTrades > 0 then
             C_Timer.After(0.3, FillTrade)
         end

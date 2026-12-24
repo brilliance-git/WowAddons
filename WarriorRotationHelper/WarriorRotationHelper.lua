@@ -116,17 +116,9 @@ end
 
 -- Helpers ----------------------------------------------------------------
 
-local function IsSecret(v)
-    if not issecretvalue then return false end
-    local ok, s = pcall(issecretvalue, v)
-    return ok and s == true
-end
-
+local IsSecret = ns.Util.IsSecret
 -- A value we may compare/test, or nil when it is secret.
-local function Clean(v)
-    if IsSecret(v) then return nil end
-    return v
-end
+local Clean = ns.Util.Plain
 
 -- Run fn safely; any error or secret value becomes nil. Errors are logged.
 local function Safe(fn, ...)

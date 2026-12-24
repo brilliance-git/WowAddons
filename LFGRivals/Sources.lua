@@ -12,30 +12,13 @@ Sources.entries = {}
 
 local CHAT_TTL = 15 * 60
 
--- Forever hides some values from addons ("secret"): testing or comparing one
--- throws. issecretvalue is the only safe thing to ask about it.
-local function isSecret(v)
-  return issecretvalue ~= nil and issecretvalue(v) == true
-end
-
--- The value if it can be used, nil if it's secret. Tables come back as a copy
--- without their secret fields, so the caller can test any field it reads.
-local function plain(v)
-  if isSecret(v) then return nil end
-  if type(v) ~= "table" then return v end
-  local out = {}
-  for k, x in pairs(v) do
-    if not isSecret(k) then out[k] = plain(x) end
-  end
-  return out
-end
+-- Values the game may hide ("secret"): plain gives nil for those, and copies
+-- tables without their hidden fields, so any field it returns can be tested.
+local isSecret, plain = ns.Util.IsSecret, ns.Util.PlainCopy
 Sources.Plain = plain
 
-local function shortName(name)
-  if not name then return nil end
-  if Ambiguate then return Ambiguate(name, "short") end
-  return (name:gsub("%-.*$", ""))
-end
+-- Players are always kept as "First Last" (see Util.lua).
+local fullName = ns.Util.FullName
 
 local function normRole(r)
   if r == "HEALER" or r == "TANK" or r == "DAMAGER" then return r end
@@ -152,7 +135,7 @@ local function groupMembers(resultID, size)
   for i = 1, size do
     local m = memberInfo(resultID, i)
     if m and (m.role or m.class) then
-      members[#members + 1] = { role = normRole(m.role), class = m.class, name = m.name and shortName(m.name),
+      members[#members + 1] = { role = normRole(m.role), class = m.class, name = fullName(m.name),
                                 level = m.level, zone = m.zone }
     end
   end
@@ -231,7 +214,7 @@ function Sources.ScanGroupFinder()
       if class and #ns.Data.SpecsForRole(class, role) == 0 then role = "DAMAGER" end
 
       local entry = name and {
-        name = shortName(name),
+        name = fullName(name) or "?",
         class = class,
         role = role,
         specName = m.specName or extra.specName,
@@ -266,7 +249,7 @@ function Sources.ScanGroupFinder()
         end
         Sources.groups[resultID] = {
           id = resultID,
-          leader = name and shortName(name) or "?",
+          leader = fullName(name) or "?",
           leaderClass = class,
           leaderLevel = m.level or extra.level,
           leaderZone = m.zone or extra.areaName,
@@ -536,7 +519,8 @@ function Sources.OnChat(text, sender, guid)
   -- A class that can't fill the role it typed (e.g. "mage lfg heal") -> trust class.
   if class and #ns.Data.SpecsForRole(class, role) == 0 then role = "DAMAGER" end
 
-  local name = shortName(sender)
+  local name = fullName(sender)
+  if not name then return false end
   local dungeon = ns.Journal.DungeonInText(lower)
   ns.Log.Add("chat", name, class or "?class", role, dungeon or "")
   Sources.entries["chat:" .. name] = {

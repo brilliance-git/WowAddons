@@ -42,10 +42,7 @@ Core.print = print
 -- This client hands addons "secret" values for some unit data (always for
 -- the unit token a tooltip reports, often for names and health in combat).
 -- Passing, testing or comparing one is an error, so treat them as unknown.
-function Core.Plain(v)
-  if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
-  return v
-end
+Core.Plain = ns.Util.Plain
 
 -- name, isDead, isPlayer for a unit token we spell ourselves ("target",
 -- "mouseover"); nil when the unit isn't there or its data is secret.

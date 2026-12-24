@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2
+- Internal: checks for values the game hides now come from `Util.lua`, shared with the other addons. New file: restart the game after updating.
+
 ## 1.2.1
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 

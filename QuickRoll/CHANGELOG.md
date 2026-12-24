@@ -1,5 +1,10 @@
 # QuickRoll changelog
 
+## 1.2.2
+- Players are kept by full name, so two people with the same first name can both roll and can't get each other's item. Auto-trade compares full names too.
+- If the game only gives a first name that several group members share, you get a warning.
+- Names and hidden-value checks come from `Util.lua`, shared with the other addons. New file: restart the game after updating.
+
 ## 1.2.1
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 
