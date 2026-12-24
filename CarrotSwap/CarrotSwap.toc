@@ -2,7 +2,7 @@
 ## Title: CarrotSwap
 ## Notes: Equips Carrot on a Stick when you mount and puts your old trinket back when you dismount.
 ## Author: brilliance-git
-## Version: 1.3.1
+## Version: 1.3.2
 ## Category: Custom
 ## IconTexture: Interface\AddOns\CarrotSwap\CarrotSwap
 ## SavedVariablesPerCharacter: CarrotSwapDB

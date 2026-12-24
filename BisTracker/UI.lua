@@ -551,10 +551,15 @@ local function buildImport()
   clear:SetScript("OnClick", function() f.box:SetText(""); f.box:SetFocus() end)
 
   -- Shift-clicking an item while the box has focus pastes its link.
-  if ChatEdit_InsertLink then
-    hooksecurefunc("ChatEdit_InsertLink", ns.Log.Guard("chatInsertLink", function(link)
-      if f:IsShown() and f.box:HasFocus() and type(link) == "string" then f.box:Insert(link .. "\n") end
-    end))
+  local function onLink(link)
+    if f:IsShown() and f.box:HasFocus() and type(link) == "string" then f.box:Insert(link .. "\n") end
+  end
+  -- Blizzard's own code calls ChatFrameUtil.InsertLink on this client;
+  -- ChatEdit_InsertLink is only a leftover alias, so hooking that catches nothing.
+  if ChatFrameUtil and ChatFrameUtil.InsertLink then
+    hooksecurefunc(ChatFrameUtil, "InsertLink", ns.Log.Guard("chatInsertLink", onLink))
+  elseif ChatEdit_InsertLink then
+    hooksecurefunc("ChatEdit_InsertLink", ns.Log.Guard("chatInsertLink", onLink))
   end
   tinsert(UISpecialFrames, "BisTrackerImportFrame")   -- Escape closes it
   f:SetScript("OnHide", function() f.confirmEmpty = nil end)

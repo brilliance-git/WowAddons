@@ -380,6 +380,7 @@ local function onLootOpened()
 end
 
 local function onLootChat(text)
+  text = Core.Plain(text)   -- the game can hide chat from addons in combat
   if type(text) ~= "string" then return end
   -- Any item link, whatever colour prefix the client gives it.
   for link in text:gmatch("|Hitem:.-|h.-|h") do

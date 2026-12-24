@@ -520,6 +520,8 @@ local function isLFGMessage(lower)
 end
 
 function Sources.OnChat(text, sender, guid)
+  -- The game can hide chat from addons (boss fights): skip those messages.
+  text, sender, guid = plain(text), plain(sender), plain(guid)
   if not (text and sender) then return false end
   local lower = text:lower()
   if not isLFGMessage(lower) then return false end

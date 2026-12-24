@@ -601,10 +601,15 @@ local function BuildUI()
     countText:SetPoint("BOTTOMRIGHT", -14, 18)
 
     -- Shift-click an item/quest/spell link while typing to insert it.
-    if ChatEdit_InsertLink then
-        hooksecurefunc("ChatEdit_InsertLink", Safe("ChatEdit_InsertLink hook", function(link)
-            if link and input:HasFocus() then input:Insert(link) end
-        end))
+    local OnLink = Safe("InsertLink hook", function(link)
+        if link and input:HasFocus() then input:Insert(link) end
+    end)
+    -- Blizzard's own code calls ChatFrameUtil.InsertLink on this client;
+    -- ChatEdit_InsertLink is only a leftover alias, so hooking that catches nothing.
+    if ChatFrameUtil and ChatFrameUtil.InsertLink then
+        hooksecurefunc(ChatFrameUtil, "InsertLink", OnLink)
+    elseif ChatEdit_InsertLink then
+        hooksecurefunc("ChatEdit_InsertLink", OnLink)
     end
 
     SetView(false)

@@ -125,6 +125,13 @@ f:SetScript("OnEvent", function(_, event, unit)
   if event == "UNIT_AURA" and unit ~= "player" then return end
   if event == "PLAYER_REGEN_ENABLED" and not pending then return end
   if event == "PLAYER_EQUIPMENT_CHANGED" then RememberTrinkets(); return end
+  -- In combat your buffs change constantly and nothing can be swapped: just
+  -- note that a check is due, and do it once when combat ends.
+  if InCombatLockdown() then
+    if not pending then Debug("in combat, swap check waits") end
+    pending = true
+    return
+  end
   -- small delay: the mount aura and IsMounted() don't always update on the same frame
   C_Timer.After(0.1, Update)
 end)
