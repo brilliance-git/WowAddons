@@ -149,7 +149,18 @@ end
 -- built-in lists mark them from the sims ("dungeon pick" in the tier: the
 -- best-simming 5-man boss drop that isn't a rare epic; two for rings and
 -- trinkets). Lists without those marks use their highest-ranked items the
--- journal says drop from a 5-man boss.
+-- journal says drop from a 5-man boss. Only upgrades are kept: not ones you
+-- have, and not ones below gear you own (Lists.Outgrown, with two worn for
+-- rings and trinkets), whatever the "hide lower" option says.
+local function upgrade(li, id)
+  if ns.Core.Have(id) or Lists.ValorFor(id) then return false end
+  local was = Lists.filterEnabled
+  Lists.filterEnabled = true
+  local better = Lists.Outgrown(li, id)
+  Lists.filterEnabled = was
+  return not better
+end
+
 local function dungeonTargets(li, slot)
   local ids = Lists.InSlot(li, slot)
   local tiers = Lists.data[li].tiers or {}
@@ -161,7 +172,7 @@ local function dungeonTargets(li, slot)
   for _, id in ipairs(ids) do
     local hit
     if tagged then hit = (tiers[id] or ""):find("dungeon pick", 1, true) else hit = Sources.FromDungeon(id) end
-    if hit and #out < want then out[#out + 1] = id end
+    if hit and #out < want and upgrade(li, id) then out[#out + 1] = id end
   end
   return out
 end
@@ -200,7 +211,7 @@ local function showSlots(li, targets)
       for _, id in ipairs(dungeonTargets(li, slot)) do all[#all + 1] = id end
     end
     hidden = 0
-    colHead[1]:SetText("|cff888888" .. haveCount(all) .. " dungeon targets have|r")
+    colHead[1]:SetText("|cff888888" .. #all .. " dungeon upgrade" .. (#all == 1 and "" or "s") .. "|r")
   else
     colHead[1]:SetText("|cff888888" .. haveCount(Lists.data[li].items) .. " have"
       .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
@@ -258,7 +269,7 @@ local function showSlots(li, targets)
   emptyText:SetShown(n == 0)
   local hasSeed = #ns.Core.Specs() > 0
   if targets then
-    emptyText:SetText("Nothing on this list drops from a 5-man dungeon boss.")
+    emptyText:SetText("No dungeon upgrades left: what you have beats every dungeon target on this list.")
   else emptyText:SetText("No items yet. Type |cffffd100/bis import " .. li .. "|r and paste a list:\n"
     .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide."
     .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, Arms and Fury)." or "")) end

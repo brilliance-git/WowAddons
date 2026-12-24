@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.24.0
+- **Dungeon targets shows only upgrades.** A target you already have, or one ranked below gear you own for that slot (two worn for rings and trinkets; your Valor upgrades and higher-item-level gear off the list count too), is left out, whatever the "hide lower" option says. The header counts the dungeon upgrades left for the picked spec.
+
 ## 1.23.0
 - **New Dungeon targets tab**, between Compare and Dungeons: for the spec picked with the Prot / Arms / Fury sub-tabs, one row per slot (two for rings and trinkets) with the dungeon item to farm, whether you have it, and the boss and dungeon that drop it. These are the sims' `dungeon pick`s: the best-simming non-epic 5-man boss drop per slot. Lists without those labels use their highest-ranked journal dungeon drops. Slots fold here as on Compare (remembered separately).
 
