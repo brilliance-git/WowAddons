@@ -22,7 +22,8 @@ local DEFAULTS = {
   raidFocus = true,     -- in raids the panel shows only the boss you're fighting
   panelPos = nil,       -- { point, x, y }
   windowPos = nil,
-  tab = "bis",          -- main window tab: "bis", "compare" or "dungeons"
+  tab = "compare",      -- main window tab: "compare" or "dungeons"
+  view = 1,             -- Compare sub-tab: 1 = list 1 (Prot), 2 = list 2 (Arms or Fury)
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
   specLists = {},       -- list 2's choices by name ("Fury", "Arms"), see Core.SetSpec
   owned = {},           -- [itemID] = "worn" | "bags" | "bank": gear you have, see Core.ScanOwned

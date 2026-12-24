@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.22.0
+- **The BiS tab is gone; Compare is the main view.** It now has **Prot / Arms / Fury** sub-tabs, all three always visible, and shows the picked spec's full list across the whole window width. Picking Arms or Fury also makes it the active second list (what the old "Use Fury" button did), so tooltips, bag glows and the dungeon panel follow it.
+- **Felstriker is now Prot's #3 one-hander** (after Stormwraith's Talon and Ironfoe), set by hand and labelled `ranked 3rd by hand`; the list builder keeps it there on rebuilds. The Prot list is replaced once on login (version 4); `/bis restore Prot` brings the old one back.
+- The *(dungeon fallback)* rows went with the BiS tab, while a better way to show dungeon targets is worked out. The `dungeon pick` labels stay on the lists.
+
 ## 1.21.1
 - A folded slot is now a full item-sized row that still shows each list's top item for the slot (icon, name, rank), with *(+N more)* for what's folded away, instead of a thin row with only "N items". Collapse all no longer leaves you with item counts and nothing to look at.
 

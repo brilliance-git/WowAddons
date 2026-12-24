@@ -14,7 +14,7 @@ ns.Seed.WARRIOR = {
   {
     name = "Prot",
     source = "WoWSims sims (66440f2, prebis+bis gear, Tauren, 440 defense set)",
-    version = 3,
+    version = 4,
     text = [[
 # Head
 280910  Greathelm of Glory ; 440 set · sim best · +11 def · new pick
@@ -175,13 +175,13 @@ ns.Seed.WARRIOR = {
 # One-handed
 Main Hand: 278220  Stormwraith's Talon ; 440 set · sim best · new pick
 Main Hand: 11684  Ironfoe ; sim -14.4 EP · guide BiS
+Main Hand: 12590  Felstriker ; ranked 3rd by hand · sim -35.5 EP · guide Great
 Main Hand: 18683  Hammer of the Vesper ; sim -25.7 EP · dungeon pick · new pick
 Main Hand: 22384  Persuader ; sim -25.9 EP · guide Great
 Main Hand: 2244  Krol Blade ; sim -29.6 EP · guide Good
 Main Hand: 280029  Cinderedge Crescent ; sim -30.6 EP · guide Option
 Main Hand: 280022  Scaleguard Scimitar ; sim -31.1 EP · guide Great
 Main Hand: 17705  Thrash Blade ; sim -34.3 EP · guide Good
-Main Hand: 12590  Felstriker ; sim -35.5 EP · guide Great
 Main Hand: 12940  Dal'Rend's Sacred Charge ; sim -37.5 EP · guide Great
 Main Hand: 13952  Iceblade Hacker ; sim -41.4 EP · guide Great
 Main Hand: 280012  Talon of Tor'Rel ; sim -45.3 EP · guide Good
