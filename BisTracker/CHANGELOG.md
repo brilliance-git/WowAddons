@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.21.1
+- A folded slot is now a full item-sized row that still shows each list's top item for the slot (icon, name, rank), with *(+N more)* for what's folded away, instead of a thin row with only "N items". Collapse all no longer leaves you with item counts and nothing to look at.
+
 ## 1.21.0
 - **Fold slots on the BiS and Compare tabs.** Click a slot's name (`[-] Head`) to fold it to one short line with each list's item count; click `[+] Head` to open it. **Collapse all** / **Expand all**, above the slot names, does every slot at once. Folded slots are remembered (per character) and shared by both tabs, so you can fold away what you're not looking at.
 

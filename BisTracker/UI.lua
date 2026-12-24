@@ -197,8 +197,6 @@ local function visible(li, ids)
   return out, hidden
 end
 
-local FOLDED_H = 18
-
 local function showSlots(bisOnly)
   wipe(UI.sections)
   local width = content:GetWidth()
@@ -236,14 +234,15 @@ local function showSlots(bisOnly)
     if count > 0 then UI.sections[#UI.sections + 1] = key end
     local folded = BisTrackerDB.collapsed[key]
     if folded and count > 0 then
-      -- One short row: "[+] Head", and how many items are folded per list.
+      -- One item-sized row: "[+] Head" and each list's first item, with how
+      -- many more are folded away.
       n = n + 1
       local c = cells[n] or makeCell(n)
       c.row:ClearAllPoints()
       c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
       c.row:SetWidth(width)
-      c.row:SetHeight(FOLDED_H)
-      c.fold:SetHeight(FOLDED_H)
+      c.row:SetHeight(CELL_H)
+      c.fold:SetHeight(CELL_H)
       c.fold.key = key
       c.slot:SetText("|cffaaaaaa[+]|r " .. Lists.SLOT_NAME[slot])
       c.line:SetShown(true)
@@ -252,11 +251,15 @@ local function showSlots(bisOnly)
         side:ClearAllPoints()
         side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W + (li - 1) * colW, 0)
         side:SetWidth(colW - 6)
-        fillSide(side, li, nil)
-        side.name:SetText(#ids > 0 and ("|cff888888" .. #ids .. " item" .. (#ids > 1 and "s" or "") .. "|r") or "")
+        local id = ids[1]
+        local rank
+        for r, x in ipairs(full[li]) do if x == id then rank = r end end
+        local pick = id and picks[li][id]
+        local more = #ids > 1 and (" |cff888888(+" .. (#ids - 1) .. " more)|r") or ""
+        fillSide(side, li, id, rank or 1, #full[li], slot, bisOnly and not pick, (pick and DUNGEON_NOTE or "") .. more)
       end
       c.row:Show()
-      y = y + FOLDED_H
+      y = y + CELL_H
       count = 0
     end
     for i = 1, count do
