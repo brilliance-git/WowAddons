@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 1.2.0
 - Shared log: `/si log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - Logs keyword whispers, invites, who is waiting and raid conversion. `log` can no longer be used as a keyword through `/si log`.

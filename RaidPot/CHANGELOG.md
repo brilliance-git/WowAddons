@@ -1,5 +1,8 @@
 # RaidPot changelog
 
+## 1.2.2
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 1.2.1
 - Fix: `/rpot add` and the Items tab (shift-click, typed links) didn't recognise item links on this client, which colours them by name (`|cnIQ4:`) instead of by hex code. Both forms work now.
 

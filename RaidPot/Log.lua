@@ -291,7 +291,10 @@ function Log.Attach(savedDB, slashCommand)
   if db.verboseLog ~= nil then db.logVerbose = db.verboseLog or nil; db.verboseLog = nil end
   local early = Log.errors
   Log.errors = type(db.logErrors) == "table" and db.logErrors or {}
-  for _, e in ipairs(early) do Log.errors[#Log.errors + 1] = e end
+  -- Attached twice (the same saved table): don't copy the list into itself.
+  if early ~= Log.errors then
+    for _, e in ipairs(early) do Log.errors[#Log.errors + 1] = e end
+  end
   db.logErrors = Log.errors
   Log.prev = type(db.logPrev) == "table" and db.logPrev or nil
 
