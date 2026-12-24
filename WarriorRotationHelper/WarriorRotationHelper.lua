@@ -151,11 +151,34 @@ local function Dbg(fmt, ...)
     Log("DEBUG", "%s", msg)
 end
 
+-- Talents can replace a spell with a variant under another ID (Arms: Slam
+-- 11605 becomes 1310200). Looking the name up may then return the variant,
+-- which isn't in your spellbook itself, or nothing. So a spell counts as known
+-- when its ID or the spell it replaces is known, with the ranks as a fallback.
+local RANKS = { [S.Slam] = { 11605, 11604, 8820, 1464 } }   -- highest first
+
+local function KnownID(id)
+    if not id then return false end
+    if not IsPlayerSpell then return true end
+    local known = Safe(IsPlayerSpell, id)
+    if known == nil or known then return true end
+    local base = Safe(C_Spell.GetBaseSpell, id)
+    return base ~= nil and base ~= id and Safe(IsPlayerSpell, base) == true
+end
+
 local infoCache = {}
 local function SpellInfo(name)
     local info = infoCache[name]
     if not info then
         info = Safe(C_Spell.GetSpellInfo, name)
+        if RANKS[name] and not (info and KnownID(Clean(info.spellID))) then
+            for _, id in ipairs(RANKS[name]) do
+                if Safe(IsPlayerSpell, id) == true then
+                    info = Safe(C_Spell.GetSpellInfo, id) or info
+                    break
+                end
+            end
+        end
         if info then infoCache[name] = info end   -- don't cache misses (spell may be learned later)
     end
     return info
@@ -165,11 +188,17 @@ local function Known(name)
     local info = SpellInfo(name)
     if not info then return false end
     local id = Clean(info.spellID)
-    if IsPlayerSpell and id then
-        local known = Safe(IsPlayerSpell, id)
-        if known ~= nil then return known end
-    end
-    return true
+    return id == nil or KnownID(id)
+end
+
+-- What to ask the game about: the variant's ID while a spell is replaced
+-- (cooldown, cost and usability are the variant's), else the name.
+local function SpellRef(name)
+    local info = SpellInfo(name)
+    local id = info and Clean(info.spellID)
+    local live = id and Safe(C_Spell.GetOverrideSpell, id)
+    if live and live ~= 0 and live ~= id then return live end
+    return RANKS[name] and id or name
 end
 
 local function Texture(name)
@@ -188,7 +217,7 @@ end
 -- cooldowns but knows stance, target and rage, so it stands in for the hidden
 -- rage: e.g. Bloodthirst "not enough rage" means under 30.
 local function Usable(name)
-    return Safe(C_Spell.IsSpellUsable, name)
+    return Safe(C_Spell.IsSpellUsable, SpellRef(name))
 end
 
 local function Stance()
@@ -198,7 +227,7 @@ end
 -- Seconds left on a real cooldown (the GCD doesn't count). When the game
 -- hides the numbers, falls back to the isActive flag if that is readable.
 local function CooldownLeft(name)
-    local cd = Safe(C_Spell.GetSpellCooldown, name)
+    local cd = Safe(C_Spell.GetSpellCooldown, SpellRef(name))
     if type(cd) ~= "table" then return 0 end
     local start, dur = Clean(cd.startTime), Clean(cd.duration)
     if start and dur then
@@ -215,7 +244,7 @@ local function CooldownLeft(name)
 end
 
 local function RageCost(name)
-    local costs = Safe(C_Spell.GetSpellPowerCost, name)
+    local costs = Safe(C_Spell.GetSpellPowerCost, SpellRef(name))
     if type(costs) == "table" then
         for _, c in ipairs(costs) do
             local cost = Clean(c.cost)
@@ -1012,12 +1041,20 @@ end
 
 local keyCache, keysDirty = {}, true
 
+-- The name the rotation uses for a spell ID (a variant may be named differently).
+local RANKED = {}
+for name, ids in pairs(RANKS) do for _, id in ipairs(ids) do RANKED[id] = name end end
+local function SpellNameOf(id)
+    local base = Safe(C_Spell.GetBaseSpell, id)
+    return RANKED[id] or (base and RANKED[base]) or Safe(C_Spell.GetSpellName, id)
+end
+
 local function SlotSpellName(slot)
     local kind, id = Safe(GetActionInfo, slot)
-    if kind == "spell" and id then return Safe(C_Spell.GetSpellName, id) end
+    if kind == "spell" and id then return SpellNameOf(id) end
     if kind == "macro" and id then
         local sid = Safe(GetMacroSpell, id)
-        if sid then return Safe(C_Spell.GetSpellName, sid) end
+        if sid then return SpellNameOf(sid) end
     end
     return nil
 end
@@ -1431,11 +1468,20 @@ local function Probe(quiet)
     add("stance", function() return GetShapeshiftForm() end)
     add("targetHP", function() return UnitHealth("target") end)
     add("targetHPmax", function() return UnitHealthMax("target") end)
-    add("BT.start", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).startTime end)
-    add("BT.duration", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).duration end)
-    add("BT.isActive", function() return C_Spell.GetSpellCooldown(S.Bloodthirst).isActive end)
-    add("BT.usable", function() return C_Spell.IsSpellUsable(S.Bloodthirst) end)
-    add("BT.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Bloodthirst)) end)
+    -- The spec's main spells: every value that decides whether one is suggested.
+    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam, S.SpearingStrike }
+        or { S.Bloodthirst, S.Whirlwind }) do
+        add(name, function()
+            local info = SpellInfo(name)
+            local ref = SpellRef(name)
+            local cd = C_Spell.GetSpellCooldown(ref) or {}
+            local usable, noRage = C_Spell.IsSpellUsable(ref)
+            return string.format("{id=%s ref=%s known=%s cost=%s start=%s active=%s gcd=%s usable=%s noRage=%s ready=%s}",
+                Describe(info and info.spellID), Describe(ref), tostring(Known(name)), tostring(RageCost(name)),
+                Describe(cd.startTime), Describe(cd.isActive), Describe(cd.isOnGCD),
+                Describe(usable), Describe(noRage), tostring(Ready(name)))
+        end)
+    end
     add("OP.usable", function() return C_Spell.IsSpellUsable(S.Overpower) end)
     add("Exec.usable", function() return C_Spell.IsSpellUsable(S.Execute) end)
     add("Exec.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Execute)) end)
@@ -1591,7 +1637,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
-        local name = spellID and Safe(C_Spell.GetSpellName, spellID)
+        local name = spellID and SpellNameOf(spellID)
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then
             lastCast = GetTime()
