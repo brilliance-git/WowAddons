@@ -67,6 +67,17 @@ local function makeCell(i)
   c.band = row:CreateTexture(nil, "BACKGROUND", nil, -1)   -- zebra stripe per slot
   c.band:SetAllPoints()
   c.band:SetColorTexture(1, 1, 1, 0.025)
+  -- Click the slot name to fold the slot away (remembered, shared by the
+  -- BiS and Compare tabs).
+  c.fold = CreateFrame("Button", nil, row)
+  c.fold:SetPoint("TOPLEFT", 0, 0)
+  c.fold:SetSize(SLOT_W, CELL_H)
+  c.fold:SetScript("OnClick", function(self)
+    if not self.key then return end
+    local col = BisTrackerDB.collapsed
+    col[self.key] = not col[self.key] or nil
+    UI.Refresh()
+  end)
   c.side = {}
   for li = 1, Lists.COUNT do
     local b = CreateFrame("Button", nil, row)
@@ -186,7 +197,10 @@ local function visible(li, ids)
   return out, hidden
 end
 
+local FOLDED_H = 18
+
 local function showSlots(bisOnly)
+  wipe(UI.sections)
   local width = content:GetWidth()
   local colW = (width - SLOT_W) / 2
   local hiddenTotal = 0
@@ -218,13 +232,43 @@ local function showSlots(bisOnly)
     end
     local full = { Lists.InSlot(1, slot), Lists.InSlot(2, slot) }
     local count = math.max(#a, #b)
+    local key = "slot:" .. slot
+    if count > 0 then UI.sections[#UI.sections + 1] = key end
+    local folded = BisTrackerDB.collapsed[key]
+    if folded and count > 0 then
+      -- One short row: "[+] Head", and how many items are folded per list.
+      n = n + 1
+      local c = cells[n] or makeCell(n)
+      c.row:ClearAllPoints()
+      c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+      c.row:SetWidth(width)
+      c.row:SetHeight(FOLDED_H)
+      c.fold:SetHeight(FOLDED_H)
+      c.fold.key = key
+      c.slot:SetText("|cffaaaaaa[+]|r " .. Lists.SLOT_NAME[slot])
+      c.line:SetShown(true)
+      for li, ids in ipairs({ a, b }) do
+        local side = c.side[li]
+        side:ClearAllPoints()
+        side:SetPoint("TOPLEFT", c.row, "TOPLEFT", SLOT_W + (li - 1) * colW, 0)
+        side:SetWidth(colW - 6)
+        fillSide(side, li, nil)
+        side.name:SetText(#ids > 0 and ("|cff888888" .. #ids .. " item" .. (#ids > 1 and "s" or "") .. "|r") or "")
+      end
+      c.row:Show()
+      y = y + FOLDED_H
+      count = 0
+    end
     for i = 1, count do
       n = n + 1
       local c = cells[n] or makeCell(n)
       c.row:ClearAllPoints()
       c.row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
       c.row:SetWidth(width)
-      c.slot:SetText(i == 1 and Lists.SLOT_NAME[slot] or "")
+      c.row:SetHeight(CELL_H)
+      c.fold:SetHeight(CELL_H)
+      c.fold.key = i == 1 and key or nil
+      c.slot:SetText(i == 1 and ("|cffaaaaaa[-]|r " .. Lists.SLOT_NAME[slot]) or "")
       c.line:SetShown(i == 1)
       for li, ids in ipairs({ a, b }) do
         local side = c.side[li]
@@ -247,6 +291,9 @@ local function showSlots(bisOnly)
   emptyText:SetText("No items yet. Type |cffffd100/bis import 1|r or |cffffd100/bis import 2|r and paste a list:\n"
     .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide."
     .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, and Arms or Fury)." or ""))
+  local allClosed = #UI.sections > 0
+  for _, k in ipairs(UI.sections) do if not BisTrackerDB.collapsed[k] then allClosed = false end end
+  frame.collapseAll:SetText(allClosed and "Expand all" or "Collapse all")
   content:SetHeight(math.max(1, y))
 end
 
@@ -286,7 +333,7 @@ local function sectionHeader(key, text)
   return { section = key, text = (closed and "|cffaaaaaa[+]|r " or "|cffaaaaaa[-]|r ") .. text }
 end
 
-UI.sections = {}   -- section keys shown on the Dungeons tab, for Collapse all
+UI.sections = {}   -- section keys shown on the current tab, for Collapse all
 
 local function showDungeons()
   local lines = {}
@@ -396,7 +443,17 @@ function UI.Refresh()
   end
   if not tabs[tab] then tab = "bis"; BisTrackerDB.tab = tab end
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
-  frame.collapseAll:SetShown(tab == "dungeons")
+  -- Dungeons: next to the panel button. BiS / Compare: above the slot names
+  -- (the top row is full there; the Dungeons tab's mode button sits here).
+  frame.collapseAll:ClearAllPoints()
+  if tab == "dungeons" then
+    frame.collapseAll:SetSize(96, 22)
+    frame.collapseAll:SetPoint("RIGHT", frame.panelBtn, "LEFT", -4, 0)
+  else
+    frame.collapseAll:SetSize(SLOT_W - 4, 18)
+    frame.collapseAll:SetPoint("TOPLEFT", 14, -57)
+  end
+  frame.collapseAll:Show()
   frame.showHidden:SetShown(tab ~= "dungeons")
   frame.mode:SetShown(tab == "dungeons")
   local MODE_TEXT = { dungeons = "Showing: Dungeons", raids = "Showing: Raids", all = "Showing: Both" }
@@ -576,10 +633,11 @@ function UI.Build()
   end)
 
   local panel = smallButton(frame, "Dungeon panel", 110, 22)
+  frame.panelBtn = panel
   panel:SetPoint("TOPRIGHT", -14, -30)
   panel:SetScript("OnClick", function() ns.Dungeon.Toggle() end)
 
-  -- Dungeons tab only: fold every section, or open them all if all are folded.
+  -- Fold every section (dungeons, or slots on BiS / Compare), or open them all.
   frame.collapseAll = smallButton(frame, "Collapse all", 96, 22)
   frame.collapseAll:SetPoint("RIGHT", panel, "LEFT", -4, 0)
   frame.collapseAll:SetScript("OnClick", function()

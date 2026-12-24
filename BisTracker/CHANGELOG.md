@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.21.0
+- **Fold slots on the BiS and Compare tabs.** Click a slot's name (`[-] Head`) to fold it to one short line with each list's item count; click `[+] Head` to open it. **Collapse all** / **Expand all**, above the slot names, does every slot at once. Folded slots are remembered (per character) and shared by both tabs, so you can fold away what you're not looking at.
+
 ## 1.20.0
 - **Every slot on every built-in list has a dungeon fallback.** The sims now also try the best non-epic drops from 5-man dungeon bosses for each slot (epics are left out: dungeon-boss epics are the rare ~1% drops), and the best one per slot (two for rings and trinkets) stays on Prot, Arms and Fury, labelled `dungeon pick`. When you have nothing from a list for a slot, the BiS tab shows it under the BiS pick, marked *(dungeon fallback)*. Examples: Arms Eye of Rend, Battleborn Armbraces, Bloodmail Boots, Hand of Justice, Satyr's Bow; Fury Dal'Rend's Sacred Charge and Talon of Tor'Rel; Prot Ribsteel Footguards, Intricately Runed Shield, Band of Flesh. Every pick is in `tools/bislists/reports/<spec>.md`.
 - Your own lists (no tags) keep 1.19.0's rule: the highest-ranked item the journal says drops from a 5-man boss.
