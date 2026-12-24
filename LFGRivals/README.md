@@ -20,6 +20,7 @@ After an update with new files (like the `.tga` icon), restart the game fully; `
 | `Loot.lua` | Dungeon loot profiles (journal addon, client journal, drops seen) |
 | `Journal.lua` | ForeverDungeonJournal lookups: level ranges, loot, dungeon locations |
 | `Social.lua` | Friends, guild, favorites, avoid, notes, "met"; right-click menu and note editor |
+| `Util.lua` | Player names and hidden values, shared with the other addons (edit `shared/Util.lua`) |
 | `UI.lua` | Main window, rows, tabs, headers, scrolling |
 | `Options.lua` | Options panel |
 | `Minimap.lua` | Minimap button |

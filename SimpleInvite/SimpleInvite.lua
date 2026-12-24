@@ -215,7 +215,7 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2)
     -- CHAT_MSG_WHISPER: arg1 = text, arg2 = sender
     if not db or not db.enabled then return end
     -- The game can hide chat text from addons (boss fights): leave those alone.
-    if issecretvalue and (issecretvalue(arg1) or issecretvalue(arg2)) then
+    if ns.Util.IsSecret(arg1) or ns.Util.IsSecret(arg2) then
         Log.Add("invite", "a whisper was hidden by the game")
         return
     end

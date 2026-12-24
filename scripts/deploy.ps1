@@ -39,14 +39,16 @@ if (-not (Test-Path $AddOnsPath)) { throw "AddOns folder not found: $AddOnsPath 
 # Absolute path: the stale-file cleanup below compares full paths, and a relative one would match nothing.
 $AddOnsPath = (Resolve-Path $AddOnsPath).ProviderPath
 
-$sharedLog = Join-Path $root "shared\Log.lua"
+$shared = Get-ChildItem (Join-Path $root "shared") -Filter *.lua
 
 foreach ($a in $all) {
-  # Every addon carries the same Log.lua; shared\Log.lua is the one to edit.
-  $log = Join-Path $a.FullName "Log.lua"
-  if ((Test-Path $log) -and (Get-FileHash $log).Hash -ne (Get-FileHash $sharedLog).Hash) {
-    Copy-Item $sharedLog $log -Force
-    Write-Host "$($a.Name): Log.lua updated from shared\Log.lua (commit it)"
+  # Addons carry copies of the files in shared\; the ones in shared\ are the ones to edit.
+  foreach ($s in $shared) {
+    $copy = Join-Path $a.FullName $s.Name
+    if ((Test-Path $copy) -and (Get-FileHash $copy).Hash -ne (Get-FileHash $s.FullName).Hash) {
+      Copy-Item $s.FullName $copy -Force
+      Write-Host "$($a.Name): $($s.Name) updated from shared\$($s.Name) (commit it)"
+    }
   }
 
   $dst = Join-Path $AddOnsPath $a.Name

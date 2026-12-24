@@ -172,12 +172,7 @@ function Core.CurrentProfile()
 end
 
 local function inMyGroup(name)
-  if not (UnitName and GetNumGroupMembers) or GetNumGroupMembers() == 0 then return false end
-  local unit = IsInRaid and IsInRaid() and "raid" or "party"
-  for i = 1, GetNumGroupMembers() do
-    if UnitName(unit .. i) == name then return true end
-  end
-  return false
+  return GetNumGroupMembers() > 0 and ns.Util.FindInGroup(name) ~= nil
 end
 
 local function specsFor(e)
@@ -205,7 +200,7 @@ function Core.BuildList(opts)
   local db = LFGRivalsDB
   local strict = opts and opts.strict
   local meClass, meSpec = Core.Me()
-  local myName = UnitName and UnitName("player")
+  local myName = ns.Util.UnitFullName("player")
   local profile, dungeon = Core.CurrentProfile()
   local lo, hi = Core.LevelWindow()
   local wantDungeon = dungeon and ns.Journal.Find(dungeon)
@@ -396,8 +391,8 @@ end
 
 local function onInvite(inviter)
   if not (LFGRivalsDB.autoAccept and inviter) then return end
-  local name = Ambiguate and Ambiguate(inviter, "short") or inviter
-  local t = Core.pendingJoin[name]
+  local name = ns.Util.FullName(inviter)
+  local t = name and Core.pendingJoin[name]
   if not t or GetTime() - t > JOIN_WINDOW then return end
   if inGroup() then return end   -- already in a group: leave the popup to you
   -- One group is enough: forget the other Joins too.

@@ -64,58 +64,14 @@ function RP.ParseMoney(str)
 end
 
 ---------------------------------------------------------------------------
--- Player names. Forever has no realms: every character has a last name
--- ("Cline Gloomhaunt"). UnitName returns it where the realm usually goes.
--- We store "First Last"; mail wants "First-Last".
+-- Player names (Util.lua). Stored as "First Last"; mail wants "First-Last".
 ---------------------------------------------------------------------------
-local function IsRealmLabel(value)
-  if type(value) ~= "string" or value == "" then return false end
-  local realm = (GetRealmName() or ""):gsub("[%s%-]", "")
-  return realm ~= "" and strlower((value:gsub("[%s%-]", ""))) == strlower(realm)
-end
-
-local function Capitalize(name)
-  return (name:gsub("(%S+)", function(w) return w:sub(1, 1):upper() .. w:sub(2) end))
-end
-
--- Normalize any spelling ("cline-gloomhaunt", "Cline Gloomhaunt-Server") to "Cline Gloomhaunt"
-function RP.StoredName(name)
-  if type(name) ~= "string" then return "" end
-  name = strtrim(name)
-  local before, after = name:match("^(.*)%-(.+)$")
-  if before and before ~= "" and IsRealmLabel(after) then name = before end
-  if not name:find(" ", 1, true) then
-    local first, last = name:match("^([^%-]+)%-(.+)$")
-    if first and last then name = first .. " " .. last end
-  end
-  return Capitalize(name)
-end
-
-function RP.NameKey(name)
-  return strlower(RP.StoredName(name))
-end
-
-function RP.MailName(name)
-  local stored = RP.StoredName(name)
-  local first, last = stored:match("^(%S+)%s+(.+)$")
-  if first and last then return first .. "-" .. last end
-  return stored
-end
-
-function RP.UnitFullName(unit)
-  local first, last = UnitName(unit)
-  if not first or first == "" or first == UNKNOWNOBJECT then return nil end
-  if type(last) == "string" and last ~= "" and not IsRealmLabel(last)
-      and not first:find(" ", 1, true) and not first:find("-", 1, true) then
-    return RP.StoredName(first .. " " .. last)
-  end
-  return RP.StoredName(first)
-end
-
-function RP.IsMe(name)
-  local me = RP.UnitFullName("player")
-  return me ~= nil and RP.NameKey(me) == RP.NameKey(name)
-end
+local Util = RP.Util
+function RP.StoredName(name) return Util.FullName(name) or "" end
+function RP.NameKey(name) return Util.NameKey(name) or "" end
+function RP.MailName(name) return Util.MailName(name) or "" end
+RP.UnitFullName = Util.UnitFullName
+RP.IsMe = Util.IsMe
 
 ---------------------------------------------------------------------------
 -- Database

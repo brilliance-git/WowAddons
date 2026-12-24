@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.24.2
+- Internal: checks for values the game hides now come from `Util.lua`, shared with the other addons. New file: restart the game after updating.
+
 ## 1.24.1
 - Fix: shift-clicking an item while the import box has focus inserts its link again. It was hooked to an old function name Blizzard's code no longer calls.
 - Loot chat the game hides from addons in combat is skipped instead of risking an error.
