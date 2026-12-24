@@ -2,7 +2,7 @@
 
 A lightweight roll-off for one item: load it, collect `/roll` results, award the winner, and the addon puts the item in the trade window when they trade you.
 
-Version 1.1.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.2.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -11,8 +11,8 @@ Run `.\scripts\deploy.ps1 QuickRoll` from the repo root (see the [repo README](.
 ## Use
 
 1. **Load an item:** drag it onto the window, Alt+Click it (bags, loot window or a chat link), or type `/qr [item link]`, which also starts the roll.
-2. **Start** announces the roll. Rolls are read from the `/roll` messages in chat. The roll stops after 15 seconds by default (0 = no timer, stop it yourself).
-3. **Award** gives the item to the highest roll, or to the name you clicked in the list. On a tie, click one of the tied names, then Award.
+2. **Start** announces the roll. Main spec is `/roll 100` and off spec is `/roll 99`, read from the roll messages in chat. Each player's first MS or OS roll counts; any other range is greyed out and can be corrected once. The roll stops after 15 seconds by default (0 = no timer, stop it yourself).
+3. **Award** gives the item to the highest MS roll (or the highest OS roll if nobody rolled MS), or to the name you clicked in the list. On a tie, click one of the tied names, then Award.
 4. **Auto-trade** (on by default): when the winner opens a trade with you, the item is put in the trade window. Check it and accept. Up to 6 items per trade.
 
 The minimap button toggles the window. Drag it to move it around the minimap.

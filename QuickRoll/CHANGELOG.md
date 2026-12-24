@@ -1,5 +1,9 @@
 # QuickRoll changelog
 
+## 1.2.0
+- Main spec and off spec: `/roll 100` is MS, `/roll 99` is OS. Any MS roll beats any OS roll; an OS roll wins only if nobody rolled MS.
+- The roll announcement says how to roll for each, and the list, the result and the award show MS or OS.
+
 ## 1.1.0
 - Shared log: `/qr log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - Logs item loads, every roll (and why one was ignored), announcements chat rejected, awards and trades. `/qr log verbose` also logs each modified item click.
