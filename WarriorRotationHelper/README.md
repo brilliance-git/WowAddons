@@ -9,7 +9,7 @@ Run `.\scripts\deploy.ps1 WarriorRotationHelper` from the repo root (see the [re
 ## The rotation icon
 
 Single target:
-Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 (off by default) > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Heroic Strike (60+ rage) > Hamstring spam (30+ rage)
+Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 (off by default) > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Hamstring spam (30+ rage)
 
 Execute (under 20%):
 Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute > Berserker Rage (when you can't Execute)
@@ -18,7 +18,9 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 **Rend weave:** when Rend is missing, Bloodthirst and Whirlwind are both 4s+ away and you have under 30 rage, it sends you to Battle Stance for Rend and back. `/wrh rend` turns it off.
 
-**Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage, after Heroic Strike. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
+**Heroic Strike:** has its own small icon to the left of the main one, because it goes on your next swing without a global cooldown: press it alongside the main suggestion. It lights up at 60+ rage (Arms 80+, `/wrh hs <n>`) and hides while one is queued and under 20% health. The game hides your rage in combat, so the addon never knows whether it is lit: it gives the game a threshold and the game sets the icon's opacity. `/wrh hs off` turns it off.
+
+**Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
 
 It only shows for Fury (you know Bloodthirst) or Arms (you know Mortal Strike), not when you know Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
@@ -33,17 +35,16 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Cleave (cleave mode, 75+ rage) or Heroic Strike (80+ rage) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
+Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
 
 Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike > Mortal Strike > Overpower > Execute > Reckless Swings. No Slam.
 
 - **Rend** comes first, in execute phase too: with Bloodthrill, your main-hand hits only give Overpower procs while your Rend is on the target.
 - **Spearing Strike** is used on cooldown because it generates 15 rage, as long as you're under 85 (with rage hidden in combat, assumed under). It's skipped while Sweeping Strikes has charges, except on Giants and Dragonkin, where it deals double damage. The creature type is remembered per mob from when it was last readable; an unknown type counts as a normal mob.
-- **Cleave mode** (`/wrh cleave`, off by default, works from a macro mid-fight): adds Sweeping Strikes and swaps the Heroic Strike rage dump for Cleave at 75+ rage. While it's on the icon shows a small "CLEAVE" badge and a teal border (orange still wins while Overpower is up). Sweeping Strikes charges are counted from your casts: 5 charges for 30s, one per melee attack you cast. White swings also use charges but can't be seen, so the count can run high.
+- **Cleave mode** switches on when you cast Sweeping Strikes and off when it's used up. The small icon then shows Cleave at 75+ rage instead of Heroic Strike, with a "CLEAVE" badge and a teal border on the main icon (orange still wins while Overpower is up). `/wrh cleave` keeps it always on, which also suggests Sweeping Strikes itself. Your buffs are hidden in combat, so charges are counted: 5 for 30s, one per melee cast or auto-attack. Misses or swings with no second enemy nearby may not use a real charge, so it can switch off a little early.
 - **Per-target tracking:** Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are remembered per mob (debuffs are hidden in combat), so swapping to an add and back keeps the boss's timers. If the game also hides the mob's ID (instances), it is recognised by its nameplate; without a readable nameplate, timers only last until you switch target. Everything is cleared when combat ends. Another warrior's casts during combat aren't seen.
 - Thunder Clap and Demoralizing Shout are off by default (watch them on your CDM); `/wrh debuffs` turns them on.
 - The pre-pull Battle Shout and Reckless Swings only show out of combat with `/wrh ooc` on.
-- With rage hidden in combat, Heroic Strike at 80 and Cleave at 75 aren't suggested (no spell costs that much to test rage with).
 - `/wrh rend` turns Rend off; `/wrh hs <n>` sets the Arms threshold (default 80) while you're Arms.
 - No name or reason text under the icon for Arms: just the icon and its keybind.
 
@@ -72,8 +73,8 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
 - `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
-- `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 80)
-- `/wrh cleave`: Arms cleave mode on/off (Sweeping Strikes, Cleave at 75+ rage; off by default)
+- `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 80); `/wrh hs on|off` shows or hides its icon
+- `/wrh cleave`: Arms cleave mode always on, or only while Sweeping Strikes is up (default)
 - `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off (off by default)
 - `/wrh scale <n>`: icon scale
 - `/wrh ooc`: show the icon out of combat
