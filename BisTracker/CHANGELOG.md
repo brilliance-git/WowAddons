@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.24.1
+- Fix: shift-clicking an item while the import box has focus inserts its link again. It was hooked to an old function name Blizzard's code no longer calls.
+- Loot chat the game hides from addons in combat is skipped instead of risking an error.
+
 ## 1.24.0
 - **Dungeon targets shows only upgrades.** A target you already have, or one ranked below gear you own for that slot (two worn for rings and trinkets; your Valor upgrades and higher-item-level gear off the list count too), is left out, whatever the "hide lower" option says. The header counts the dungeon upgrades left for the picked spec.
 

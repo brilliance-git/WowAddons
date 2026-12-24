@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.11.2
+- The Overpower glow no longer searches every global in the game every 2 seconds when Overpower isn't on your cooldown bars. The bars are remembered and looked up again at most once a minute, after a spec change, or with `/wrh glow test`.
+- "Unreadable value" warnings are built and logged once per value per session, not many times a second in combat.
+
 ## 1.11.1
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 

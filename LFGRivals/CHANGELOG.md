@@ -1,5 +1,8 @@
 # LFG Rivals changelog
 
+## 0.8.3
+- Fix: channel chat the game hides from addons (boss fights) caused an error. Those messages are skipped.
+
 ## 0.8.2
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 

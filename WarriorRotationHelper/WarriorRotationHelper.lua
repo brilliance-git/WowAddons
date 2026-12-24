@@ -140,8 +140,13 @@ local function Safe(fn, ...)
 end
 
 -- Note a value we couldn't read (once per kind per session, in the log).
-local function Unreadable(what)
-    Log("WARN", "unreadable (secret) value: %s", what)
+-- Called many times a second in combat, so repeats must cost nothing.
+local notedUnreadable = {}
+local function Unreadable(kind, name)
+    local key = name or kind
+    if notedUnreadable[key] then return end
+    notedUnreadable[key] = true
+    Log("WARN", "unreadable (secret) value: %s", name and (kind .. " " .. name) or kind)
 end
 
 -- Debug message: printed to chat while /wrh debug is on, logged while verbose logging is on.
@@ -240,7 +245,7 @@ local function CooldownLeft(name)
         if active and not gcd then return math.huge end   -- on cooldown, length unknown
         return 0
     end
-    Unreadable("cooldown " .. name)
+    Unreadable("cooldown", name)
     return 0
 end
 
@@ -447,21 +452,39 @@ local function SearchIcon(frame, depth, opTex)
     end
 end
 
--- CDM bars are named ECME_CDMBar_<key>; icons may also still sit in Blizzard's viewers.
+-- CDM bars are named ECME_CDMBar_<key>. Finding them means walking every global
+-- in the game, which can stutter, so the list is kept and only looked up again
+-- after BAR_RESCAN seconds, a spec or talent change, or /wrh glow test.
+local BAR_RESCAN = 60
+local cdmBars, cdmBarsAt
+
+local function ForgetCDMBars() cdmBars = nil end
+
+local function CDMBars()
+    if cdmBars and GetTime() - cdmBarsAt < BAR_RESCAN then return cdmBars end
+    cdmBars, cdmBarsAt = {}, GetTime()
+    for name, obj in pairs(_G) do
+        if type(name) == "string" and name:find("^ECME_CDMBar_") and type(obj) == "table" and obj.GetChildren then
+            cdmBars[#cdmBars + 1] = obj
+        end
+    end
+    return cdmBars
+end
+
+-- The Overpower icon on a CDM bar; it may also still sit in Blizzard's viewers.
 local function FindGlowIcon()
     local opTex = Texture(S.Overpower)
     if glowIcon and FrameShown(glowIcon) and IsOverpowerIcon(glowIcon, opTex) then return glowIcon end
     glowIcon = nil
-    local roots = { EssentialCooldownViewer, UtilityCooldownViewer }
-    for name, obj in pairs(_G) do
-        if type(name) == "string" and name:find("^ECME_CDMBar_") and type(obj) == "table" and obj.GetChildren then
-            roots[#roots + 1] = obj
+    local hit = SearchIcon(EssentialCooldownViewer, 1, opTex) or SearchIcon(UtilityCooldownViewer, 1, opTex)
+    if not hit then
+        for _, bar in ipairs(CDMBars()) do
+            hit = SearchIcon(bar, 1, opTex)
+            if hit then break end
         end
     end
-    for _, root in pairs(roots) do
-        local hit = SearchIcon(root, 1, opTex)
-        if hit then glowIcon = hit; return hit end
-    end
+    glowIcon = hit
+    return hit
 end
 
 local function GlowAvailable()
@@ -1647,6 +1670,7 @@ local function QueueSpecCheck()
     specTimer = C_Timer.NewTimer(0.5, function()
         specTimer = nil
         wipe(infoCache)
+        ForgetCDMBars()
         local ok, err = pcall(CheckSpec)
         if not ok then Log("ERROR", "spec check: %s", tostring(err)) end
     end)
@@ -1834,6 +1858,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         Print("minimap button", db.minimap.hide and "hidden" or "shown")
     elseif cmd == "glow" then
         if arg == "test" then
+            ForgetCDMBars()
             if not GlowAvailable() then
                 Print("CDM glow needs EllesmereUI loaded")
             elseif StartCDMGlow() then

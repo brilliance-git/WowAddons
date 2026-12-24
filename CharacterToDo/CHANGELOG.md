@@ -1,5 +1,8 @@
 # Character To-Do changelog
 
+## 1.5.2
+- Fix: shift-clicking an item, quest or spell while typing a task inserts its link again. It was hooked to an old function name Blizzard's code no longer calls.
+
 ## 1.5.1
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 

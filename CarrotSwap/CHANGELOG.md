@@ -1,5 +1,8 @@
 # CarrotSwap changelog
 
+## 1.3.2
+- Less work in combat: buff changes no longer start a timer and a log entry each. One check runs when combat ends.
+
 ## 1.3.1
 - Shared log updated: setting the log up twice with saved errors no longer freezes the game.
 
