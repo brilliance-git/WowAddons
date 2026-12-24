@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.23.0
+- **New Dungeon targets tab**, between Compare and Dungeons: for the spec picked with the Prot / Arms / Fury sub-tabs, one row per slot (two for rings and trinkets) with the dungeon item to farm, whether you have it, and the boss and dungeon that drop it. These are the sims' `dungeon pick`s: the best-simming non-epic 5-man boss drop per slot. Lists without those labels use their highest-ranked journal dungeon drops. Slots fold here as on Compare (remembered separately).
+
 ## 1.22.0
 - **The BiS tab is gone; Compare is the main view.** It now has **Prot / Arms / Fury** sub-tabs, all three always visible, and shows the picked spec's full list across the whole window width. Picking Arms or Fury also makes it the active second list (what the old "Use Fury" button did), so tooltips, bag glows and the dungeon panel follow it.
 - **Felstriker is now Prot's #3 one-hander** (after Stormwraith's Talon and Ironfoe), set by hand and labelled `ranked 3rd by hand`; the list builder keeps it there on rebuilds. The Prot list is replaced once on login (version 4); `/bis restore Prot` brings the old one back.

@@ -145,35 +145,25 @@ local function bisInSlot(li, slot)
   return out
 end
 
--- You have nothing from list li for this slot (two for rings and trinkets):
--- a target you can farm while the BiS is a raid drop. The built-in lists mark
--- one per slot from the sims ("dungeon pick" in the tier: the best-simming
--- 5-man boss drop that isn't a rare epic); other lists fall back to their
--- highest-ranked item that the journal says drops in a 5-man dungeon. Nil
--- when that's the BiS itself (already shown) or there's none.
-local DUNGEON_NOTE = " |cff66ccff(dungeon fallback)|r"
-local function dungeonPick(li, slot)
+-- Dungeon targets tab: what to farm in 5-mans for each slot of list li. The
+-- built-in lists mark them from the sims ("dungeon pick" in the tier: the
+-- best-simming 5-man boss drop that isn't a rare epic; two for rings and
+-- trinkets). Lists without those marks use their highest-ranked items the
+-- journal says drop from a 5-man boss.
+local function dungeonTargets(li, slot)
   local ids = Lists.InSlot(li, slot)
-  local worn = (slot == "FINGER" or slot == "TRINKET") and 2 or 1
-  local have = 0
-  for _, id in ipairs(ids) do if ns.Core.Have(id) or Lists.ValorFor(id) then have = have + 1 end end
-  if have >= worn then return nil end
   local tiers = Lists.data[li].tiers or {}
-  local tagged = false
-  for _, id in ipairs(ids) do
-    if (tiers[id] or ""):find("dungeon pick", 1, true) then
-      tagged = true
-      if not Lists.IsBiS(li, id) and not Lists.Outgrown(li, id) then return id end
-    end
+  local want = (slot == "FINGER" or slot == "TRINKET") and 2 or 1
+  local out, tagged = {}, false
+  for _, id in ipairs(Lists.data[li].items) do
+    if (tiers[id] or ""):find("dungeon pick", 1, true) then tagged = true; break end
   end
-  if tagged then return nil end
   for _, id in ipairs(ids) do
-    if Sources.FromDungeon(id) then
-      if Lists.IsBiS(li, id) or Lists.Outgrown(li, id) then return nil end
-      return id
-    end
+    local hit
+    if tagged then hit = (tiers[id] or ""):find("dungeon pick", 1, true) else hit = Sources.FromDungeon(id) end
+    if hit and #out < want then out[#out + 1] = id end
   end
-  return nil
+  return out
 end
 
 -- Every BiS pick on a list.
@@ -197,14 +187,24 @@ local function visible(li, ids)
   return out, hidden
 end
 
--- One spec's full list (the sub-tab picked above it), one item per row.
-local function showSlots(li)
+-- One spec's full list (the sub-tab picked above it), one item per row. With
+-- targets, only its dungeon targets per slot (Dungeon targets tab).
+local function showSlots(li, targets)
   wipe(UI.sections)
   local width = content:GetWidth()
   local colW = width - SLOT_W - 6
   local _, hidden = visible(li, Lists.data[li].items)
-  colHead[1]:SetText("|cff888888" .. haveCount(Lists.data[li].items) .. " have"
-    .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
+  if targets then
+    local all = {}
+    for _, slot in ipairs(Lists.SLOT_ORDER) do
+      for _, id in ipairs(dungeonTargets(li, slot)) do all[#all + 1] = id end
+    end
+    hidden = 0
+    colHead[1]:SetText("|cff888888" .. haveCount(all) .. " dungeon targets have|r")
+  else
+    colHead[1]:SetText("|cff888888" .. haveCount(Lists.data[li].items) .. " have"
+      .. (hidden > 0 and (", " .. hidden .. " hidden") or "") .. "|r")
+  end
   colHead[2]:SetText("")
   local anyOutgrown = hidden > 0
   if BisTrackerDB.showHidden then
@@ -235,10 +235,10 @@ local function showSlots(li)
     return side
   end
   for _, slot in ipairs(Lists.SLOT_ORDER) do
-    local ids = visible(li, Lists.InSlot(li, slot))
+    local ids = targets and dungeonTargets(li, slot) or visible(li, Lists.InSlot(li, slot))
     local full = Lists.InSlot(li, slot)
     local function rankOf(id) for r, x in ipairs(full) do if x == id then return r end end end
-    local key = "slot:" .. slot
+    local key = (targets and "target:" or "slot:") .. slot
     if #ids > 0 then
       UI.sections[#UI.sections + 1] = key
       if BisTrackerDB.collapsed[key] then
@@ -257,9 +257,11 @@ local function showSlots(li)
   for i = n + 1, #cells do cells[i].row:Hide() end
   emptyText:SetShown(n == 0)
   local hasSeed = #ns.Core.Specs() > 0
-  emptyText:SetText("No items yet. Type |cffffd100/bis import " .. li .. "|r and paste a list:\n"
+  if targets then
+    emptyText:SetText("Nothing on this list drops from a 5-man dungeon boss.")
+  else emptyText:SetText("No items yet. Type |cffffd100/bis import " .. li .. "|r and paste a list:\n"
     .. "item IDs, item links, Wowhead item URLs, or a gear table copied from a guide."
-    .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, Arms and Fury)." or ""))
+    .. (hasSeed and "\n|cffffd100/bis reset confirm|r loads the built-in guide lists (Prot, Arms and Fury)." or "")) end
   local allClosed = #UI.sections > 0
   for _, k in ipairs(UI.sections) do if not BisTrackerDB.collapsed[k] then allClosed = false end end
   frame.collapseAll:SetText(allClosed and "Expand all" or "Collapse all")
@@ -438,7 +440,7 @@ function UI.Refresh()
     frame.collapseAll:SetPoint("TOPLEFT", 14, -56)
   end
   frame.collapseAll:Show()
-  frame.showHidden:SetShown(tab ~= "dungeons")
+  frame.showHidden:SetShown(tab == "compare")
   frame.mode:SetShown(tab == "dungeons")
   local MODE_TEXT = { dungeons = "Showing: Dungeons", raids = "Showing: Raids", all = "Showing: Both" }
   frame.mode:SetText(MODE_TEXT[BisTrackerDB.dungeonMode] or MODE_TEXT.all)
@@ -447,7 +449,7 @@ function UI.Refresh()
     showDungeons()
   else
     for _, r in ipairs(textRows) do r:Hide() end
-    showSlots(view)
+    showSlots(view, tab == "targets")
   end
   -- Footer: BiS progress per list; a warning only when something's missing.
   local parts = {}
@@ -595,8 +597,8 @@ function UI.Build()
   -- Tabs on the left, window actions on the right.
   tabs = {}
   local prev
-  for _, t in ipairs({ { "compare", "Compare" }, { "dungeons", "Dungeons" } }) do
-    local b = smallButton(frame, t[2], 90, 22)
+  for _, t in ipairs({ { "compare", "Compare", 90 }, { "targets", "Dungeon targets", 118 }, { "dungeons", "Dungeons", 90 } }) do
+    local b = smallButton(frame, t[2], t[3], 22)
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
     b:SetScript("OnClick", function() BisTrackerDB.tab = t[1]; UI.Refresh() end)
     tabs[t[1]] = b

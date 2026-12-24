@@ -5,7 +5,7 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 | Addon | Version | What it does |
 |---|---|---|
 | [LFG Rivals](LFGRivals/README.md) | 0.8.1 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
-| [BiS Tracker](BisTracker/README.md) | 1.22.0 | Two BiS lists side by side: tooltips show where an item sits on each, list items glow in bags and loot, and a dungeon panel lists the bosses that drop your BiS. `/bis` |
+| [BiS Tracker](BisTracker/README.md) | 1.23.0 | Two BiS lists side by side: tooltips show where an item sits on each, list items glow in bags and loot, and a dungeon panel lists the bosses that drop your BiS. `/bis` |
 | [CarrotSwap](CarrotSwap/README.md) | 1.3.0 | Wears Carrot on a Stick while you're mounted and puts your old trinket back when you dismount. `/carrot` |
 | [Warrior Rotation Helper](WarriorRotationHelper/README.md) | 1.10 | Next Fury ability to press (single target + execute), and glows your EllesmereUI CDM Overpower icon after a dodge in any stance. `/wrh` |
 | [Character To-Do](CharacterToDo/README.md) | 1.5.0 | A running to-do list per character, numbered by priority: drag to reorder, tick off to a separate Done list, edit, link items. Glass look, minimap button, error log. `/todo` |
