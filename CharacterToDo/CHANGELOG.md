@@ -1,5 +1,8 @@
 # Character To-Do changelog
 
+## 1.5.1
+- Shared log updated: setting the log up twice with saved errors no longer freezes the game.
+
 ## 1.5.0
 - Shared log: `/todo log` opens one window with the logs of all these addons (also `/alog`). This session, last session and an error list that is kept across sessions with counts.
 - `/todo errors` opens the shared window's error list. The old separate error file (`CharacterToDoErrors`) is gone.

@@ -2,7 +2,7 @@
 ## Title: Character To-Do
 ## Notes: A running, numbered to-do list for each character. Drag to reprioritize. /todo
 ## Author: brilliance-git
-## Version: 1.5.0
+## Version: 1.5.1
 ## Category: Custom
 ## IconTexture: Interface\AddOns\CharacterToDo\CharacterToDo
 ## SavedVariablesPerCharacter: CharacterToDoDB
