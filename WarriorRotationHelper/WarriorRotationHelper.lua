@@ -1479,78 +1479,34 @@ end)
 -- Right-click: open the log. Drag: move it around the minimap.
 
 local mmButton
-local function PlaceMinimapButton()
-    local a = math.rad(db.minimap.angle or 200)
-    local r = (Minimap:GetWidth() / 2) + 6
-    mmButton:ClearAllPoints()
-    mmButton:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
-end
-
-local function MinimapTooltip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Warrior Rotation Helper")
-    GameTooltip:AddLine("Rotation icon: " .. (db.enabled and "|cff00ff00on|r" or "|cffff5555off|r"), 1, 1, 1)
-    GameTooltip:AddLine("Spec: " .. specText, 1, 1, 1)
-    GameTooltip:AddLine("Cleave mode (/wrh cleave): " .. (db.cleave and "|cff33d9d9always on|r" or "with Sweeping Strikes"), 1, 1, 1)
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Left-click: turn on/off", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Shift+left-click: " .. (db.locked and "move the icon" or "lock the icon"), 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Right-click: open log", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Drag: move this button", 0.8, 0.8, 0.8)
-    GameTooltip:Show()
-end
-
 local function CreateMinimapButton()
-    if mmButton then return end
-    mmButton = CreateFrame("Button", "WarriorRotationHelperMinimapButton", Minimap)
-    mmButton:SetSize(31, 31)
-    mmButton:SetFrameStrata("MEDIUM")
-    mmButton:SetFrameLevel(8)
-    mmButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    mmButton:RegisterForDrag("LeftButton")
-    mmButton:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-
-    local bg = mmButton:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
-    bg:SetPoint("CENTER")
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-
-    local tex = mmButton:CreateTexture(nil, "ARTWORK")
-    tex:SetSize(20, 20)
-    tex:SetPoint("CENTER")
-    tex:SetTexture("Interface\\AddOns\\WarriorRotationHelper\\WarriorRotationHelper")
-
-    local ring = mmButton:CreateTexture(nil, "OVERLAY")
-    ring:SetSize(53, 53)
-    ring:SetPoint("TOPLEFT")
-    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-
-    mmButton:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then
-            ns.Log.Show()
-        elseif IsShiftKeyDown() then
-            LockIcon(not db.locked)
-        else
-            db.enabled = not db.enabled
-            Print("rotation icon", db.enabled and "on" or "off")
-        end
-        if GameTooltip:IsOwned(self) then MinimapTooltip(self) end
-    end)
-    mmButton:SetScript("OnEnter", MinimapTooltip)
-    mmButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    mmButton:SetScript("OnDragStart", function(self)
-        self:SetScript("OnUpdate", function()
-            local mx, my = Minimap:GetCenter()
-            local cx, cy = GetCursorPosition()
-            local scale = Minimap:GetEffectiveScale()
-            db.minimap.angle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
-            PlaceMinimapButton()
-        end)
-    end)
-    mmButton:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-
-    PlaceMinimapButton()
-    mmButton:SetShown(not db.minimap.hide)
+    mmButton = ns.MinimapButton.Create({
+        name = "WarriorRotationHelperMinimapButton",
+        icon = "Interface\\AddOns\\WarriorRotationHelper\\WarriorRotationHelper", crop = false,
+        db = db.minimap, angleKey = "angle", hideKey = "hide", angle = 200,
+        onClick = function(mouse)
+            if mouse == "RightButton" then
+                ns.Log.Show()
+            elseif IsShiftKeyDown() then
+                LockIcon(not db.locked)
+            else
+                db.enabled = not db.enabled
+                Print("rotation icon", db.enabled and "on" or "off")
+            end
+            mmButton.RefreshTooltip()
+        end,
+        tooltip = function(tip)
+            tip:AddLine("Warrior Rotation Helper")
+            tip:AddLine("Rotation icon: " .. (db.enabled and "|cff00ff00on|r" or "|cffff5555off|r"), 1, 1, 1)
+            tip:AddLine("Spec: " .. specText, 1, 1, 1)
+            tip:AddLine("Cleave mode (/wrh cleave): " .. (db.cleave and "|cff33d9d9always on|r" or "with Sweeping Strikes"), 1, 1, 1)
+            tip:AddLine(" ")
+            tip:AddLine("Left-click: turn on/off", 0.8, 0.8, 0.8)
+            tip:AddLine("Shift+left-click: " .. (db.locked and "move the icon" or "lock the icon"), 0.8, 0.8, 0.8)
+            tip:AddLine("Right-click: open log", 0.8, 0.8, 0.8)
+            tip:AddLine("Drag: move this button", 0.8, 0.8, 0.8)
+        end,
+    })
 end
 
 -- Probe ---------------------------------------------------------------------------
@@ -1845,9 +1801,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         db.showOOC = not db.showOOC
         Print("show out of combat", db.showOOC and "on" or "off")
     elseif cmd == "minimap" then
-        db.minimap.hide = not db.minimap.hide
-        if mmButton then mmButton:SetShown(not db.minimap.hide) end
-        Print("minimap button", db.minimap.hide and "hidden" or "shown")
+        Print("minimap button", mmButton.ToggleHidden() and "shown" or "hidden")
     elseif cmd == "glow" then
         if arg == "test" then
             ForgetCDMBars()

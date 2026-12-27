@@ -45,4 +45,5 @@ Data is saved in `RaidPotDB`.
 | `Payout.lua` | One-mail-per-click payouts, confirmed before marking paid |
 | `UI.lua` | Main window: Items, Roster, Money and Export tabs |
 | `MailUI.lua` | Payout panel next to the mailbox |
+| `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button |

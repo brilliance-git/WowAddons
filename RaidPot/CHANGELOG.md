@@ -1,5 +1,10 @@
 # RaidPot changelog
 
+## 1.2.4
+- The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
+- Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.
+- New file: restart the game after updating.
+
 ## 1.2.3
 - Internal: name handling moved to `Util.lua`, shared with the other addons. New file: restart the game after updating.
 

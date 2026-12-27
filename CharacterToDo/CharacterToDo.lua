@@ -191,7 +191,6 @@ local function InitDB()
     end
     db.hideDone = nil
     if db.shown == nil then db.shown = true end
-    db.minimapAngle = db.minimapAngle or 200
     db.opacity = db.opacity or 80
     Log.snapshot = function()
         Log.Add("snapshot", "open", #db.tasks, "done", #db.done, "| shown", db.shown, "opacity", db.opacity)
@@ -623,62 +622,21 @@ end
 ------------------------------------------------------------
 -- Minimap button (drag to move around the minimap)
 ------------------------------------------------------------
+local minimapButton
 local function BuildMinimapButton()
-    local b = NewFrame("Button", "CharacterToDoMinimapButton", Minimap)
-    b:SetSize(31, 31)
-    b:SetFrameStrata("MEDIUM")
-    b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:RegisterForDrag("LeftButton")
-    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    bg:SetPoint("TOPLEFT", 7, -5)
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(17, 17)
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Note_01")
-    icon:SetPoint("TOPLEFT", 7, -6)
-    local border = b:CreateTexture(nil, "OVERLAY")
-    border:SetSize(53, 53)
-    border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    border:SetPoint("TOPLEFT")
-
-    local function Place()
-        local a = math.rad(db.minimapAngle)
-        b:ClearAllPoints()
-        b:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * 80, math.sin(a) * 80)
-    end
-    Place()
-
-    b:SetScript("OnDragStart", function(self)
-        self:SetScript("OnUpdate", function()
-            local mx, my = Minimap:GetCenter()
-            local cx, cy = GetCursorPosition()
-            local s = Minimap:GetEffectiveScale()
-            db.minimapAngle = math.deg(math.atan2(cy / s - my, cx / s - mx))
-            Place()
-        end)
-    end)
-    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    b:SetScript("OnClick", Toggle)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("Character To-Do")
-        local open = 0
-        for _, t in ipairs(db.tasks) do
-            if not t.done then
-                open = open + 1
-                if open <= 10 then GameTooltip:AddLine("- " .. t.text, 1, 1, 1) end
-            end
-        end
-        if open == 0 then GameTooltip:AddLine("Nothing left to do!", 0.5, 1, 0.5) end
-        if open > 10 then GameTooltip:AddLine("...and " .. (open - 10) .. " more", 0.7, 0.7, 0.7) end
-        GameTooltip:AddLine("Click to open. Drag to move.", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    minimapButton = ns.MinimapButton.Create({
+        name = "CharacterToDoMinimapButton",
+        icon = "Interface\\Icons\\INV_Misc_Note_01",
+        db = db, angleKey = "minimapAngle", hideKey = "minimapHide", angle = 200,
+        onClick = Toggle,
+        tooltip = function(tip)
+            tip:AddLine("Character To-Do")
+            for i = 1, math.min(10, #db.tasks) do tip:AddLine("- " .. db.tasks[i].text, 1, 1, 1) end
+            if #db.tasks == 0 then tip:AddLine("Nothing left to do!", 0.5, 1, 0.5) end
+            if #db.tasks > 10 then tip:AddLine("...and " .. (#db.tasks - 10) .. " more", 0.7, 0.7, 0.7) end
+            tip:AddLine("Click to open. Drag to move. /todo minimap to hide.", 0.6, 0.6, 0.6)
+        end,
+    })
 end
 
 ------------------------------------------------------------
@@ -704,6 +662,8 @@ SlashCmdList.CHARACTERTODO = Safe("/todo", function(msg)
             ApplyOpacity()
         end
         print("|cff66ccffTo-Do:|r glass opacity is " .. db.opacity .. "%. Change it with /todo opacity 20-100.")
+    elseif cmd == "minimap" then
+        print("|cff66ccffTo-Do:|r minimap button " .. (minimapButton.ToggleHidden() and "shown." or "hidden. /todo minimap brings it back."))
     elseif cmd == "log" then
         Log.Command(rest)
     elseif cmd == "errors" then
