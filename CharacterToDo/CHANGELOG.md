@@ -1,5 +1,12 @@
 # Character To-Do changelog
 
+## 1.6.0
+- `/todo minimap` hides or shows the minimap button.
+- The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
+- Fix: dragging the button while a minimap addon has collected it no longer pulls it out of that addon's group.
+- On a square minimap the button follows the edge, and it adjusts to the minimap's size.
+- New file: restart the game after updating.
+
 ## 1.5.2
 - Fix: shift-clicking an item, quest or spell while typing a task inserts its link again. It was hooked to an old function name Blizzard's code no longer calls.
 

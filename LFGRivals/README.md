@@ -23,6 +23,7 @@ After an update with new files (like the `.tga` icon), restart the game fully; `
 | `Util.lua` | Player names and hidden values, shared with the other addons (edit `shared/Util.lua`) |
 | `UI.lua` | Main window, rows, tabs, headers, scrolling |
 | `Options.lua` | Options panel |
+| `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button |
 | `Log.lua` | Troubleshooting log |
 | `Bindings.xml` | Key bindings (toggle, refresh) |

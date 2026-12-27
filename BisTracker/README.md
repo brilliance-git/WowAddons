@@ -15,6 +15,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 | `Log.lua` | Troubleshooting log and its viewer |
 | `Glass.lua` | The glass window style (`/bis classic` for Blizzard's look, `/bis opacity`) |
 | `Options.lua` | The settings panel |
+| `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button and keybinds (`Bindings.xml`) |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
 | `Seed.lua` | Built-in lists (Warrior: Prot, Fury and Arms ordered by WoWSims sims, starting from the Wowhead WoW: Forever guides; built by `tools/bislists`) and each item's source |

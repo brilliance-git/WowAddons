@@ -59,7 +59,7 @@ The rules (who gets how much from which buff) are in the table at the top of `Op
 - `/si raid`: turn converting to a raid on/off
 - `/si groups`: raid groups window
 - `/si test`: raid groups window with an example raid
-- `/si button`: show/hide the minimap button
+- `/si minimap` (or `/si button`): show/hide the minimap button
 - `/si help`
 
 `/simpleinvite` works too. The words `on`, `off`, `toggle`, `status`, `raid`, `groups`, `test`, `help` and `button` can't be keywords.
