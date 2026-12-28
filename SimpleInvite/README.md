@@ -1,6 +1,6 @@
 # Simple Invite
 
-Invites anyone who whispers you exactly your keyword (default `inv`). Turn it on when you're forming a group, off when you're done.
+Invites anyone who whispers you something starting with your keyword (default `inv`). Turn it on when you're forming a group, off when you're done.
 
 It also sorts your raid groups by spec and buffs: see [Raid groups](#raid-groups).
 
@@ -11,7 +11,7 @@ Run `.\scripts\deploy.ps1 SimpleInvite` from the repo root (see the [repo README
 ## How it works
 
 - Starts **off**. The on/off state and keyword are saved account-wide.
-- A whisper must be just the keyword. Case and surrounding spaces are ignored, so `INV` works but `inv pls` doesn't.
+- A whisper must start with the keyword. Case and surrounding spaces are ignored, so `INV`, `invite` and `inv pls` all work, but `can I get an inv` doesn't.
 - When the party is full (5, counting unanswered invites) and someone else whispers, it converts the party to a raid and then invites them. You must be the leader and out of combat. The game can't convert while you're alone, so if nobody has accepted yet, the extra players wait until the first one does. `/si raid` turns this off, for example for dungeons.
 
 ## Raid groups

@@ -172,8 +172,9 @@ f:SetScript("OnEvent", function(_, event, arg1, arg2)
         return
     end
     local text = (arg1 or ""):match("^%s*(.-)%s*$"):lower()
-    if text == db.keyword:lower() then
-        Log.Add("invite", "keyword from", arg2)
+    -- Anything that starts with the keyword counts: "inv", "invite", "inv pls".
+    if text:sub(1, #db.keyword) == db.keyword:lower() then
+        Log.Add("invite", "keyword from", arg2, "text", text)
         Invite(arg2)
     end
 end)
