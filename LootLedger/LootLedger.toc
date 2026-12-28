@@ -12,6 +12,7 @@
 Log.lua
 Util.lua
 MinimapButton.lua
+GlassLook.lua
 Core.lua
 Glass.lua
 Import.lua

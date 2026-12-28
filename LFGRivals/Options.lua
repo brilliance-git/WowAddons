@@ -133,7 +133,7 @@ end
 function Options.Refresh()
   if not (panel and panel:IsShown()) then return end
   for _, f in ipairs(controls) do f() end
-  ns.UI.ApplyGlassAlpha(panel)
+  ns.UI.ApplyOpacity()
   local p, name = ns.Core.CurrentProfile()
   controls.loot:SetText(ns.Loot.Describe(p, name))
   controls.journal:SetText(ns.Journal.Available()

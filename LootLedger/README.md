@@ -88,7 +88,7 @@ On your computer, in `WTF\Account\<account>\SavedVariables\LootLedger.lua`. The 
 | File | What it does |
 |---|---|
 | `Core.lua` | Database, ledgers, roster, money, slash commands |
-| `Glass.lua` | The glass look: windows, buttons, boxes, scroll bars, "are you sure?" |
+| `Glass.lua` | LootLedger's green glass and the "are you sure?" window |
 | `Import.lua` | Copies ledgers from RaidPot |
 | `Drops.lua` | Loot records, +1 counts, automatic capture |
 | `Roll.lua`, `RollUI.lua` | Roll-offs and their window |
@@ -97,4 +97,4 @@ On your computer, in `WTF\Account\<account>\SavedVariables\LootLedger.lua`. The 
 | `TradeTime.lua` | Time left to trade bound loot |
 | `Sales.lua`, `Payout.lua` | Sale credits and payout mails |
 | `UI.lua`, `MailUI.lua`, `Minimap.lua` | Main window, mailbox panel, minimap button |
-| `Log.lua`, `Util.lua`, `MinimapButton.lua` | Shared with the other addons (edit the ones in `shared/`) |
+| `Log.lua`, `Util.lua`, `MinimapButton.lua`, `GlassLook.lua` | Shared with the other addons (edit the ones in `shared/`) |

@@ -13,7 +13,8 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 | File | What it does |
 |---|---|
 | `Log.lua` | Troubleshooting log and its viewer |
-| `Glass.lua` | The glass window style (`/bis classic` for Blizzard's look, `/bis opacity`) |
+| `GlassLook.lua` | The glass windows and buttons, shared with the other addons (edit `shared/GlassLook.lua`) |
+| `Glass.lua` | BiS Tracker's gold glass, or Blizzard's look (`/bis classic`, `/bis opacity`) |
 | `Options.lua` | The settings panel |
 | `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button and keybinds (`Bindings.xml`) |
