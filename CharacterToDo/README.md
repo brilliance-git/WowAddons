@@ -13,7 +13,7 @@ Run `.\scripts\deploy.ps1 CharacterToDo` from the repo root (see the [repo READM
 - **Reorder:** drag a task up or down (a gold line shows where it lands; dragging near the edge scrolls). The arrow buttons move it one place; Shift-click an arrow to send it to the top or bottom.
 - **Done / edit / delete:** left-click a task to tick it off (it moves to the Done list), right-click to edit it, red button to delete.
 - **Done list:** the **Show done** button switches to your finished tasks, newest first; hover one to see when you finished it. Click a task there to put it back on the to-do list at its old spot. **Clear done** empties the Done list for good.
-- **Minimap button:** click to open or close; hover to see your open tasks; drag to move it round the minimap.
+- **Minimap button:** click to open or close; hover to see your open tasks; drag to move it round the minimap. `/todo minimap` hides it.
 
 Each character has its own list (`CharacterToDoDB`, saved per character). The window remembers where you put it and whether it was open.
 
@@ -24,6 +24,7 @@ Each character has its own list (`CharacterToDoDB`, saved per character). The wi
 - `/todo done`: open the Done list
 - `/todo clear`: empty the Done list
 - `/todo opacity <20-100>`: how solid the glass window is (default 80)
+- `/todo minimap`: show or hide the minimap button
 - `/todo log`: the log (`/todo log errors | clear | verbose | chat`)
 - `/todo errors`: the error list
 

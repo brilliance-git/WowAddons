@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.3
+- The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
+- `/si minimap` hides or shows the button, like the other addons. `/si button` still works.
+- Fix: dragging the button while a minimap addon has collected it no longer pulls it out of that addon's group.
+- On a square minimap the button follows the edge.
+- New file: restart the game after updating.
+
 ## 1.2.2
 - Internal: checks for values the game hides now come from `Util.lua`, shared with the other addons. New file: restart the game after updating.
 

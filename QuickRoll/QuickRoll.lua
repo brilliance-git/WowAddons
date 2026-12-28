@@ -645,70 +645,19 @@ end
 
 local minimapButton
 
-local function PositionMinimapButton()
-    local angle = math.rad(QuickRollDB.minimapAngle or 220)
-    local x, y = math.cos(angle), math.sin(angle)
-    local shape = GetMinimapShape and GetMinimapShape() or "ROUND"
-    if shape == "SQUARE" then
-        -- Push the button out to the edge of a square minimap
-        local m = math.max(math.abs(x), math.abs(y))
-        x, y = x / m, y / m
-    end
-    local w = Minimap:GetWidth() / 2 + 5
-    local h = Minimap:GetHeight() / 2 + 5
-    minimapButton:ClearAllPoints()
-    minimapButton:SetPoint("CENTER", Minimap, "CENTER", x * w, y * h)
-end
-
 local function BuildMinimapButton()
-    local b = CreateFrame("Button", "QuickRollMinimapButton", Minimap)
-    b:SetSize(31, 31)
-    b:SetFrameStrata("MEDIUM")
-    b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:RegisterForDrag("LeftButton")
-    b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-
-    local overlay = b:CreateTexture(nil, "OVERLAY")
-    overlay:SetSize(53, 53)
-    overlay:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-    overlay:SetPoint("TOPLEFT")
-
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetSize(20, 20)
-    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-    bg:SetPoint("TOPLEFT", 7, -5)
-
-    local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(18, 18)
-    icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Dice-Up")
-    icon:SetPoint("TOPLEFT", 7, -6)
-
-    b:SetScript("OnClick", ToggleWindow)
-    b:SetScript("OnDragStart", function(self)
-        self:SetScript("OnUpdate", function()
-            local mx, my = Minimap:GetCenter()
-            local px, py = GetCursorPosition()
-            local scale = Minimap:GetEffectiveScale()
-            px, py = px / scale, py / scale
-            QuickRollDB.minimapAngle = math.deg(math.atan2(py - my, px - mx))
-            PositionMinimapButton()
-        end)
-    end)
-    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("QuickRoll")
-        GameTooltip:AddLine("Click to open/close the window", 1, 1, 1)
-        GameTooltip:AddLine("Drag to move this button", 1, 1, 1)
-        GameTooltip:AddLine("/qr minimap to hide it", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", GameTooltip_Hide)
-
-    minimapButton = b
-    PositionMinimapButton()
-    b:SetShown(not QuickRollDB.hideMinimap)
+    minimapButton = ns.MinimapButton.Create({
+        name = "QuickRollMinimapButton",
+        icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", crop = false,
+        db = QuickRollDB, angleKey = "minimapAngle", hideKey = "hideMinimap", angle = DEFAULTS.minimapAngle,
+        onClick = ToggleWindow,
+        tooltip = function(tip)
+            tip:AddLine("QuickRoll")
+            tip:AddLine("Click to open/close the window", 1, 1, 1)
+            tip:AddLine("Drag to move this button", 1, 1, 1)
+            tip:AddLine("/qr minimap to hide it", 0.6, 0.6, 0.6)
+        end,
+    })
 end
 
 ------------------------------------------------------------------------
@@ -736,9 +685,7 @@ SlashCmdList.QUICKROLL = Log.Guard("/qr", function(msg)
     elseif cmd == "cleartrades" then
         wipe(pendingTrades); Print("Pending trades cleared."); Refresh()
     elseif cmd == "minimap" then
-        QuickRollDB.hideMinimap = not QuickRollDB.hideMinimap
-        minimapButton:SetShown(not QuickRollDB.hideMinimap)
-        Print("Minimap button " .. (QuickRollDB.hideMinimap and "hidden" or "shown") .. ".")
+        Print("Minimap button " .. (minimapButton.ToggleHidden() and "shown" or "hidden") .. ".")
     elseif cmd == "help" then
         Print("/qr - toggle window")
         Print("/qr [item] - load item and start rolling")

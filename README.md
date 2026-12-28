@@ -4,15 +4,15 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 
 | Addon | Version | What it does |
 |---|---|---|
-| [LFG Rivals](LFGRivals/README.md) | 0.8.4 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
-| [BiS Tracker](BisTracker/README.md) | 1.24.2 | Simmed Prot, Arms and Fury BiS lists with a tab per spec, plus each slot's best dungeon target: tooltips show where an item sits, list items glow in bags and loot, and a dungeon panel lists the bosses that drop your BiS. `/bis` |
+| [LFG Rivals](LFGRivals/README.md) | 0.8.5 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
+| [BiS Tracker](BisTracker/README.md) | 1.24.3 | Simmed Prot, Arms and Fury BiS lists with a tab per spec, plus each slot's best dungeon target: tooltips show where an item sits, list items glow in bags and loot, and a dungeon panel lists the bosses that drop your BiS. `/bis` |
 | [CarrotSwap](CarrotSwap/README.md) | 1.3.2 | Wears Carrot on a Stick while you're mounted and puts your old trinket back when you dismount. `/carrot` |
-| [Warrior Rotation Helper](WarriorRotationHelper/README.md) | 1.11.3 | Next Fury ability to press (single target + execute), and glows your EllesmereUI CDM Overpower icon after a dodge in any stance. `/wrh` |
-| [Character To-Do](CharacterToDo/README.md) | 1.5.2 | A running to-do list per character, numbered by priority: drag to reorder, tick off to a separate Done list, edit, link items. Glass look, minimap button, error log. `/todo` |
-| [Simple Invite](SimpleInvite/README.md) | 1.2.2 | Invites anyone who whispers you a keyword (default `inv`), and sorts raid groups by spec and party-only buffs (Tremor first for fear fights). `/si`, `/si groups` |
-| [QuickRoll](QuickRoll/README.md) | 1.2.2 | Roll-off for one item: collects MS (`/roll 100`) and OS (`/roll 99`) rolls, awards the winner and puts the item in the trade window. `/qr` |
-| [RaidPot](RaidPot/README.md) | 1.2.3 | Weekly raid loot ledger: tracks AH sales from your mail and vendor sales, splits the pot evenly and mails everyone their share. `/rpot` |
-| [LootLedger](LootLedger/README.md) | 0.1.0 | Test version of RaidPot and QuickRoll in one: raid loot, rolls with +1 priority, trades and the pot in one ledger per raid. Runs next to both. `/ll` |
+| [Warrior Rotation Helper](WarriorRotationHelper/README.md) | 1.11.4 | Next Fury ability to press (single target + execute), and glows your EllesmereUI CDM Overpower icon after a dodge in any stance. `/wrh` |
+| [Character To-Do](CharacterToDo/README.md) | 1.6.0 | A running to-do list per character, numbered by priority: drag to reorder, tick off to a separate Done list, edit, link items. Glass look, minimap button, error log. `/todo` |
+| [Simple Invite](SimpleInvite/README.md) | 1.2.3 | Invites anyone who whispers you a keyword (default `inv`), and sorts raid groups by spec and party-only buffs (Tremor first for fear fights). `/si`, `/si groups` |
+| [QuickRoll](QuickRoll/README.md) | 1.2.3 | Roll-off for one item: collects MS (`/roll 100`) and OS (`/roll 99`) rolls, awards the winner and puts the item in the trade window. `/qr` |
+| [RaidPot](RaidPot/README.md) | 1.2.4 | Weekly raid loot ledger: tracks AH sales from your mail and vendor sales, splits the pot evenly and mails everyone their share. `/rpot` |
+| [LootLedger](LootLedger/README.md) | 0.2.0 | Test version of RaidPot and QuickRoll in one: raid loot, rolls with +1 priority, trades and the pot in one ledger per raid. Glass look. Runs next to both. `/ll` |
 | [Auto Replace Enchant](AutoReplaceEnchant/README.md) | 1.0.0 | Presses Yes on the "replace existing enchant?" pop-up for you while it's on. `/are` |
 
 ## Install
@@ -61,6 +61,7 @@ The code is `shared/Log.lua`; each addon carries an identical `Log.lua` so it al
   *.lua, *.xml
 shared/Log.lua      the log every addon uses (copied into each as Log.lua)
 shared/Util.lua     player names and hidden values (copied into the addons that use it)
+shared/MinimapButton.lua   the minimap button (copied into the addons that have one)
 scripts/deploy.ps1  sync shared files, install, zip
 tools/bislists/     builds BiS Tracker lists from WoWSims sims (see its README)
 ```

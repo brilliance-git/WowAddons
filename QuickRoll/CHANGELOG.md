@@ -1,5 +1,11 @@
 # QuickRoll changelog
 
+## 1.2.3
+- The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
+- Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.
+- Fix: dragging the button while a minimap addon has collected it no longer pulls it out of that addon's group.
+- New file: restart the game after updating.
+
 ## 1.2.2
 - Players are kept by full name, so two people with the same first name can both roll and can't get each other's item. Auto-trade compares full names too.
 - If the game only gives a first name that several group members share, you get a warning.
