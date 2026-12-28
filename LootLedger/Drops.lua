@@ -44,6 +44,17 @@ function Drops.FindOpen(L, link)
   end
 end
 
+-- Shadow mode: loot that RaidPot's pot decided, but which was rolled off after all
+function Drops.FindMirrored(L, link)
+  local id = tonumber(link:match("item:(%d+)"))
+  for _, d in ipairs(L.drops) do
+    if d.status == "pot" and d.mirrored and d.itemID == id then
+      d.status, d.mirrored = "open", nil
+      return d
+    end
+  end
+end
+
 function Drops.Listed(L, link)
   local id = tonumber(link:match("item:(%d+)"))
   for _, d in ipairs(L.drops) do if d.itemID == id then return d end end
@@ -213,6 +224,11 @@ end
 
 function LL.RaidLedger()
   local cur = LL.Current()
+  if LL.db.shadow then -- the one RaidPot is using, if it has one tonight
+    for _, L in ipairs(LL.Ledgers(false)) do
+      if L.importedFrom and LL.IsTonight(L) then return L end
+    end
+  end
   if cur and not cur.archived and LL.IsTonight(cur) then return cur end
   local list = LL.Ledgers(false)
   for i = #list, 1, -1 do if LL.IsTonight(list[i]) then return list[i] end end
@@ -300,6 +316,7 @@ ev:SetScript("OnEvent", function(_, _, msg)
   local q = Quality(link)
   if q and q < LL.db.quality and not ALWAYS[tonumber(link:match("item:(%d+)"))] then return LL.Log.Debug("loot", "below the quality limit:", link, q) end
   if not q then LL.Log.Warn("loot", "unknown quality, added anyway:", link) end
+  LL.Shadow.Mirror()
   local L = LL.RaidLedger()
   if not L then
     local held = {}

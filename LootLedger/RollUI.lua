@@ -187,11 +187,12 @@ local function Update()
   UI.slot.icon:SetTexture(state.link and Icon(state.link) or nil)
   UI.itemText:SetText(state.link or "|cff888888No item loaded|r")
   UI.start:SetText(state.active and "Stop" or "Start")
-  UI.start:SetEnabled(state.link ~= nil)
-  UI.award:SetEnabled(state.link ~= nil and #state.rolls > 0 and not state.awardedTo)
+  UI.start:SetEnabled(state.link ~= nil and not LL.db.shadow)
+  UI.title:SetText(LL.db.shadow and "LootLedger roll |cff33ccff- shadow, only watching|r" or "LootLedger roll")
+  UI.award:SetEnabled(state.link ~= nil and #state.rolls > 0 and not state.awardedTo and not LL.db.shadow)
 
   if state.active then
-    if not state.endsAt then UI.status:SetText("Rolling... (press Stop to close)") end
+    if not state.endsAt then UI.status:SetText(LL.db.shadow and "Watching the roll" or "Rolling... (press Stop to close)") end
   elseif state.awardedTo then
     UI.status:SetText("|cff00ff00Awarded to " .. state.awardedTo .. "|r")
   elseif state.link then

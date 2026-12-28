@@ -1,5 +1,8 @@
 # LootLedger changelog
 
+## 0.6.0
+- **Shadow mode** (`/ll shadow on`, off by default): run the raid with QuickRoll and RaidPot while LootLedger only watches, then see where it agrees and where it doesn't with `/ll shadow report`. It covers rolls, trades, loot capture, sales and payouts, and sends nothing.
+
 ## 0.5.0
 From a comparison with Gargul.
 - **Payouts:** the game's own "someone you don't know" pop-up can't lead to paying twice. Nothing is asked while it's open, and a mail that leaves after you answered "Not sent" is still recorded as paid.
