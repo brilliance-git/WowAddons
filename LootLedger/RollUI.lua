@@ -10,7 +10,7 @@ local ROW_H = 16
 local UI
 
 local function BuildUI()
-  local f = Glass.Window("LootLedgerRollFrame", "LootLedger roll", 300, 380)
+  local f = Glass.Window("LootLedgerRollFrame", "LootLedger roll", 300, 400)
   f:SetPoint("CENTER", 0, 0)
   f:SetFrameStrata("DIALOG")
 
@@ -114,9 +114,12 @@ local function BuildUI()
   end)
   f.plus:SetScript("OnLeave", GameTooltip_Hide)
 
+  f.whisper = Glass.Check(f, "Whisper winners I can't trade", function(on) LL.SetOption("whisper", on) end)
+  f.whisper:SetPoint("TOPLEFT", 14, -128)
+
   -- Roll list
   local listBg = CreateFrame("Frame", nil, f)
-  listBg:SetPoint("TOPLEFT", 12, -132)
+  listBg:SetPoint("TOPLEFT", 12, -152)
   listBg:SetPoint("BOTTOMRIGHT", -12, 30)
   Glass.Inset(listBg)
 
@@ -180,6 +183,7 @@ local function Update()
   if not UI.dur:HasFocus() then UI.dur:SetText(tostring(LL.db.duration)) end
   UI.auto:SetChecked(LL.db.autoTrade)
   UI.plus:SetChecked(state.givePlus)
+  UI.whisper:SetChecked(LL.db.whisper)
   UI.slot.icon:SetTexture(state.link and Icon(state.link) or nil)
   UI.itemText:SetText(state.link or "|cff888888No item loaded|r")
   UI.start:SetText(state.active and "Stop" or "Start")
@@ -218,7 +222,8 @@ local function Update()
   UI.content:SetHeight(math.max(1, #state.rolls * ROW_H))
 
   local owed = #LL.Trade.Owed()
-  UI.pending:SetText(owed > 0 and ("Still to trade: " .. owed) or "")
+  local soonest = LL.TradeTime.Soonest()
+  UI.pending:SetText(owed > 0 and ("Still to trade: " .. owed .. (soonest and " (" .. LL.TradeTime.Short(soonest) .. ")" or "")) or "")
 end
 table.insert(LL.refreshers, Update)
 
@@ -238,13 +243,13 @@ end
 
 ---------------------------------------------------------------------------
 -- Alt+Click any item (bags, loot window, chat link) to load it. Left to
--- QuickRoll while that addon is enabled, or both windows would open.
+-- QuickRoll or Gargul while one is enabled, or both windows would open.
 ---------------------------------------------------------------------------
 if HandleModifiedItemClick then
   hooksecurefunc("HandleModifiedItemClick", LL.Log.Guard("altClick", function(link)
     LL.Log.Debug("click", link, "alt", IsAltKeyDown(), "shift", IsShiftKeyDown(), "ctrl", IsControlKeyDown())
     if not (link and IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()) then return end
-    if LL.QuickRollLoaded() then return end
+    if LL.QuickRollLoaded() or LL.GargulLoaded() then return end
     link = LL.FindItemLink(link)
     if link then Roll.SetItem(link) end
   end))

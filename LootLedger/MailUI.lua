@@ -95,7 +95,8 @@ local function Update()
   if sending then
     panel.send:SetText("Sending to " .. sending.name .. "...")
     panel.send:Disable()
-    panel.status:SetText("Waiting for the server to confirm.")
+    panel.status:SetText(LL.Payout.sending.popup and "|cffff9933The game is asking you to confirm this mail. Accept or cancel its pop-up.|r"
+      or "Waiting for the server to confirm.")
   elseif pending then
     panel.send:SetText("Did " .. pending.name .. "'s mail go out?")
     panel.send:Enable()

@@ -1,5 +1,13 @@
 # LootLedger changelog
 
+## 0.5.0
+From a comparison with Gargul.
+- **Payouts:** the game's own "someone you don't know" pop-up can't lead to paying twice. Nothing is asked while it's open, and a mail that leaves after you answered "Not sent" is still recorded as paid.
+- **Trades:** items go in one at a time, and one the game throws back out is tried again.
+- **Time left to trade:** shown on the Loot tab and in the roll window for bound loot that's undecided or owed, with warnings at 30 and 10 minutes. The copy that runs out first is traded first, and your own bound copy last.
+- **Whisper to winners you can't trade**, off by default: a box in the roll window, or `/ll whisper on`.
+- Alt+Click is left to Gargul while it's enabled. Loot isn't added to a trade while the auction house or guild bank is open.
+
 ## 0.4.0
 Fixes from a full code review.
 

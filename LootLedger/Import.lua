@@ -18,6 +18,10 @@ end
 -- True while the old addon runs next to this one
 function LL.RaidPotLoaded() return _G.RaidPot ~= nil end
 function LL.QuickRollLoaded() return _G.QuickRollDB ~= nil end
+function LL.GargulLoaded()
+  local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  return loaded and loaded("Gargul") and true or false
+end
 
 -- RaidPot numbers its ledgers and never reuses a number, so this names one for good
 local function SourceKey(id, old) return "RaidPot:" .. tostring(id) .. ":" .. tostring(old.created or 0) end

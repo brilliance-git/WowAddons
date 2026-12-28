@@ -353,7 +353,7 @@ function Roll.Award()
   end
   Announce(("%s wins %s (%s)%s"):format(winner, state.link, Describe(r),
     plus and (" - now at +" .. LL.Drops.Plus(L, winner)) or ""), true)
-  LL.Trade.Open(winner)
+  LL.Trade.Open(winner, state.link)
 end
 
 -- The Loot tab took this award back: the rolls stand, so someone else can have it

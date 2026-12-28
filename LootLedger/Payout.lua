@@ -9,13 +9,21 @@ local C_Timer = LL.Log.Timer
 -- The mail in flight is saved in LL.db.pendingPay, so a reload or disconnect
 -- can't lose track of it. If there's no clear answer, nobody is paid until you
 -- say whether that mail went out: guessing could pay someone twice.
+--
+-- For someone you may not know, the game first asks in a pop-up of its own and
+-- the mail only leaves when you accept that. No answer is asked for while it's
+-- open, and gold that leaves after you said "Not sent" still counts as paid.
 ---------------------------------------------------------------------------
 local Payout = {}
 LL.Payout = Payout
 
 local TIMEOUT = 15
 local REFUSED_AFTER = 3 -- seconds to wait for the gold after a "mail failed"
-Payout.sending = nil    -- { gold = your gold at the last look } while waiting for the server
+local AFTER_POPUP = 5   -- seconds to wait for the gold once the game's pop-up is closed
+Payout.sending = nil    -- { popup = the game is asking you first } while waiting for the server
+local lastGold          -- your gold at the last look
+local unsent            -- the last mail that counted as not sent, in case it leaves after all
+local asked             -- text of our open question
 local gen = 0
 
 -- Members still owed money, in roster order
@@ -35,7 +43,11 @@ local function Finish(success, why)
   local p = LL.db.pendingPay
   Payout.sending = nil
   LL.db.pendingPay = nil
+  local ask = _G.LootLedgerConfirm
+  if asked and ask and ask.text:GetText() == asked then ask:Hide() end
+  asked = nil
   if not p then return end
+  unsent = not success and p or nil
   if success then
     local L = LL.db.ledgers[p.ledger]
     local m = L and LL.FindMember(L, p.name)
@@ -55,9 +67,9 @@ end
 function Payout.AskPending()
   local p = LL.db.pendingPay
   if not p or Payout.sending then return end
-  LL.Glass.Confirm(("The game never confirmed the mail of %s to |cffffff00%s|r (%s).\n\nYou had %s before it, and have %s now. Did it go out? If you're not sure, ask them before you answer."):format(
-    LL.Money(p.amount), p.name, date("%b %d %H:%M", p.ts), LL.Money(p.before), LL.Money(GetMoney())),
-    "It was sent", function() if LL.db.pendingPay == p then Finish(true) end end,
+  asked = ("The game never confirmed the mail of %s to |cffffff00%s|r (%s).\n\nYou had %s before it, and have %s now. Did it go out? If you're not sure, ask them before you answer."):format(
+    LL.Money(p.amount), p.name, date("%b %d %H:%M", p.ts), LL.Money(p.before), LL.Money(GetMoney()))
+  LL.Glass.Confirm(asked, "It was sent", function() if LL.db.pendingPay == p then Finish(true) end end,
     "Not sent", function() if LL.db.pendingPay == p then Finish(false, "you said it didn't go out. It's back in the list.") end end)
 end
 
@@ -75,6 +87,9 @@ local function Unclear()
 end
 
 function Payout.SendNext(L)
+  if Payout.sending and Payout.sending.popup then
+    return LL.Error("Answer the game's own question about this mail first.")
+  end
   if Payout.sending then return LL.Error("Still waiting for the last mail to go through.") end
   -- Both addons hold a copy of the same ledgers; only one of them may pay out.
   if LL.RaidPotLoaded() then
@@ -118,39 +133,76 @@ function Payout.SendNext(L)
   gen = gen + 1
   local myGen = gen
   LL.db.pendingPay = { ledger = L.id, name = m.name, amount = amount, before = money, ts = time() }
-  Payout.sending = { gold = money }
+  Payout.sending = {}
+  lastGold, unsent = money, nil -- the game holds one mail at a time, so this replaces any older one
   LL.Log.Add("payout", "mailing", LL.MailName(m.name), "copper", amount, "| gold before", money)
   SendMail(LL.MailName(m.name), subject, body)
   LL.Refresh()
 
   C_Timer.After(TIMEOUT, function()
-    if not Payout.sending or myGen ~= gen then return end
+    if not Payout.sending or myGen ~= gen or Payout.sending.popup ~= nil then return end
     if IsThisMail(money - GetMoney()) then Finish(true) else Unclear() end
   end)
 end
 
-local ev = CreateFrame("Frame")
-for _, e in ipairs({ "MAIL_SEND_SUCCESS", "MAIL_SUCCESS", "MAIL_FAILED", "PLAYER_MONEY" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event, itemID)
+-- The game's pop-up was answered or cancelled; which one, only your gold tells
+local function PopupClosed(why)
   local s = Payout.sending
-  if not s then return end
+  if not (s and s.popup) then return end
+  s.popup = false
+  LL.Log.Add("payout", "the game's pop-up closed:", why)
+  LL.Refresh()
+  local myGen = gen
+  C_Timer.After(AFTER_POPUP, function()
+    if Payout.sending == s and myGen == gen and not s.popup then Unclear() end
+  end)
+end
+
+-- Closing it with Cancel sends no event, but it always gives the mail window its
+-- Send button back. Closing the mailbox ends it too.
+local canSeeClose = type(SendMailFrame_EnableSendMailButton) == "function"
+if canSeeClose then
+  hooksecurefunc("SendMailFrame_EnableSendMailButton", LL.Log.Guard("mailPopupClosed", function() PopupClosed("answered") end))
+end
+if MailFrame then
+  MailFrame:HookScript("OnHide", LL.Log.Guard("payout:MailFrame:OnHide", function() PopupClosed("mailbox closed") end))
+end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "MAIL_SEND_SUCCESS", "MAIL_SUCCESS", "MAIL_FAILED", "PLAYER_MONEY", "PLAYER_LOGIN",
+  "SECURE_TRANSFER_CONFIRM_SEND_MAIL", "SECURE_TRANSFER_CANCEL" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event, itemID)
+  if not LL.db then return end
   local gold = GetMoney()
-  local drop = s.gold - gold
-  s.gold = gold
-  if IsThisMail(drop) then
+  local drop = (lastGold or gold) - gold
+  lastGold = gold
+  if IsThisMail(drop) then -- also after a timeout, while the question is still open
     LL.Log.Add("payout", event, "| gold dropped by", drop)
     return Finish(true)
   end
-  if event == "PLAYER_MONEY" then return end
+  if unsent and not LL.db.pendingPay and drop == unsent.amount + LL.MAIL_COST then
+    LL.Log.Warn("payout", "mail to", unsent.name, "left after it counted as not sent")
+    LL.Print("That mail went out after all, so " .. unsent.name .. " counts as paid.")
+    LL.db.pendingPay = unsent
+    return Finish(true)
+  end
+  local s = Payout.sending
+  if not s or event == "PLAYER_MONEY" or event == "PLAYER_LOGIN" then return end
   LL.Log.Add("payout", event, itemID)
-  if event == "MAIL_SEND_SUCCESS" then return Finish(true) end
-  -- The other two also fire for mail you take from the inbox, with the item's ID
-  -- when there is one. So a success waits for the gold to drop, and a failure
-  -- only counts if it hasn't dropped a moment later.
-  if event == "MAIL_FAILED" and itemID == nil then
+  if event == "SECURE_TRANSFER_CONFIRM_SEND_MAIL" then
+    if canSeeClose then s.popup = true end
+    LL.Refresh()
+  elseif event == "SECURE_TRANSFER_CANCEL" then
+    PopupClosed("cancelled")
+  elseif event == "MAIL_SEND_SUCCESS" then
+    Finish(true)
+  elseif event == "MAIL_FAILED" and itemID == nil and not s.popup then
+    -- MAIL_SUCCESS and MAIL_FAILED also fire for mail you take from the inbox, with
+    -- the item's ID when there is one. So a success waits for the gold to drop, and
+    -- a failure only counts if it hasn't dropped a moment later.
     local myGen = gen
     C_Timer.After(REFUSED_AFTER, function()
-      if Payout.sending and myGen == gen then
+      if Payout.sending == s and myGen == gen and not s.popup then
         Finish(false, "the game refused the mail (wrong name, mailbox full, or too far from the mailbox?)")
       end
     end)
