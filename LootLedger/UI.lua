@@ -194,7 +194,7 @@ local function ShowTab(key)
   LL.Refresh()
 end
 
-local tabOrder = { { "loot", "Loot" }, { "items", "Pot items" }, { "roster", "Roster" }, { "money", "Money" }, { "export", "Export" } }
+local tabOrder = { { "loot", "Loot" }, { "items", "Pot items" }, { "roster", "Roster" }, { "money", "Money" }, { "export", "Export" }, { "shadow", "Shadow" } }
 for i, t in ipairs(tabOrder) do
   local b = W.Button(f, t[2], 90)
   b:SetPoint("TOPLEFT", 14 + (i - 1) * 94, -60)
@@ -617,6 +617,14 @@ function LL.ExportText(L)
       m.keep and "keeps share" or ("paid " .. LL.MoneyPlain(m.paid or 0)),
       owed > 0 and (", owed " .. LL.MoneyPlain(owed)) or "")
   end
+  if L.shadow then
+    out[#out + 1] = ""
+    out[#out + 1] = "Shadow mode: " .. LL.Shadow.Summary(L)
+    for _, e in ipairs(LL.Shadow.Lines(L)) do
+      out[#out + 1] = "  " .. LL.Plain(LL.Shadow.LABEL[e.verdict] .. ": " .. e.text)
+      if e.detail and e.verdict ~= "ok" then out[#out + 1] = "    " .. LL.Plain(e.detail) end
+    end
+  end
   return table.concat(out, "\n")
 end
 
@@ -649,11 +657,54 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Shadow tab: how LootLedger compares with QuickRoll and RaidPot. Only there
+-- while shadow mode is on or the ledger has notes from it.
+---------------------------------------------------------------------------
+do
+  local c = tabs.shadow
+  local head = W.Label(c, "")
+  head:SetPoint("TOPLEFT", 4, 0)
+  local list = W.List(c, LW, 20, function(r)
+    r.verdict = Col(r, 4, 62)
+    r.text = Col(r, 70, LW - 74)
+    r:EnableMouse(true)
+    r:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+      GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+      if self.detail then GameTooltip:AddLine(self.detail, 0.7, 0.7, 0.7, true) end
+      GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", GameTooltip_Hide)
+  end)
+  list.sf:SetPoint("TOPLEFT", 0, -18)
+  list.sf:SetPoint("BOTTOMRIGHT", -26, 6)
+  c.Update = function(L)
+    local lines = LL.Shadow.Lines(L)
+    head:SetText(LL.Shadow.Summary(L))
+    list:Fill(#lines, function(r, i)
+      local e = lines[#lines + 1 - i] -- newest first
+      r.verdict:SetText(LL.Shadow.LABEL[e.verdict])
+      r.text:SetText(e.text)
+      r.tip, r.detail = e.text, e.detail
+    end, "Nothing to compare yet. Hover a line for the details once there is.")
+  end
+end
+
+function LL.ShowShadowTab()
+  activeTab = "shadow"
+  if f:IsShown() then ShowTab("shadow") else f:Show() end
+end
+
+---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
 local function Update()
   if not f:IsShown() or not LL.db then return end
   local L = LL.Current()
+  local shadow = LL.db.shadow or (L and L.shadow ~= nil) or false
+  tabButtons.shadow:SetShown(shadow)
+  if activeTab == "shadow" and not shadow then return ShowTab("loot") end
+  f.title:SetText(LL.db.shadow and "LootLedger |cff33ccff- shadow mode, only watching|r" or "LootLedger")
   local t = LL.Totals(L)
   if L then
     ledgerName:SetText(L.name .. (L.archived and " |cff888888(archived)|r" or ""))

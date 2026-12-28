@@ -29,12 +29,8 @@ Roll.state = state
 local counter = 0
 local JUST_CLOSED = 2 -- seconds after the timer ends in which Start is ignored
 
-local function PlainText(msg)
-  return (msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|cn[^:|]*:", "")
-    :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-end
-
 local function Announce(msg, warn)
+  if LL.db.shadow then return LL.Log.Add("announce", "(shadow, not sent)", msg) end
   local channel
   if IsInRaid() then
     channel = warn and (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) and "RAID_WARNING" or "RAID"
@@ -46,7 +42,7 @@ local function Announce(msg, warn)
   local ok, err = pcall(SendChatMessage, msg, channel)
   if not ok then
     LL.Log.Warn("announce", channel, "rejected the item link:", err)
-    ok, err = pcall(SendChatMessage, PlainText(msg), channel)
+    ok, err = pcall(SendChatMessage, LL.Plain(msg), channel)
     if not ok then
       LL.Log.Warn("announce", channel, "rejected plain text too:", err)
       LL.Print("|cffff9933Couldn't send to chat:|r " .. msg)
@@ -115,6 +111,7 @@ end
 -- ledger and drop come from the Loot tab; without them tonight's ledger is used.
 -- start = true starts the roll too. It may ask first; `sure` holds what was answered.
 function Roll.SetItem(link, ledger, drop, start, sure)
+  if LL.Shadow.Blocks("Roll it in QuickRoll.") then return false end
   sure = sure or {}
   local function Ask(what, text, yes)
     LL.Glass.Confirm(text, yes, function()
@@ -248,6 +245,7 @@ end
 
 -- sure = true skips the question about throwing away rolls
 function Roll.Start(sure)
+  if LL.Shadow.Blocks("Roll in QuickRoll.") then return end
   if not state.link then return LL.Print("Load an item first: drag it onto the window, or press Roll on the Loot tab.") end
   if state.active then return end
   if LL.db.ledgers[state.ledger.id] ~= state.ledger then return LL.Error("That ledger was deleted. Load the item again.") end
@@ -313,6 +311,7 @@ function Roll.OnRoll(name, roll, low, high)
 end
 
 function Roll.Award()
+  if LL.Shadow.Blocks("Award in QuickRoll.") then return end
   if not state.link then return end
   if state.awardedTo then
     return LL.Print("Already awarded to " .. state.awardedTo .. ". Undo it on the Loot tab, or press Start to roll another copy.")
@@ -366,7 +365,25 @@ function Roll.Undone(d)
   end
 end
 
+-- Shadow mode: collect the rolls of a roll-off that another addon runs
+function Roll.Watch(link, ledger)
+  Roll.Unwatch()
+  state.link, state.ledger = link, ledger
+  state.drop = LL.Drops.FindOpen(ledger, link)
+  state.active, state.warnedSecret, state.warnedNames = true, false, false
+  LL.Log.Add("roll", "watching", link, "on", ledger.name)
+  LL.Refresh()
+end
+
+function Roll.Unwatch()
+  state.active = false
+  StopTicker()
+  state.link, state.ledger, state.drop = nil, nil, nil
+  ResetRolls()
+end
+
 function Roll.AskClear()
+  if LL.Shadow.Blocks() then return end
   if not state.active and not HasRolls() then return Roll.Clear() end
   local link = state.link
   LL.Glass.Confirm(("The rolls for %s haven't been awarded. Throw them away?"):format(link), "Throw away",

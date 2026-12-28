@@ -87,6 +87,7 @@ local function Unclear()
 end
 
 function Payout.SendNext(L)
+  if LL.Shadow.Blocks("Pay from RaidPot.") then return end
   if Payout.sending and Payout.sending.popup then
     return LL.Error("Answer the game's own question about this mail first.")
   end

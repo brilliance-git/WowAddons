@@ -74,6 +74,7 @@ function Sales.OnTake(index)
   if taken[sale.key] == inboxSize then return end
   taken[sale.key] = inboxSize
 
+  LL.Shadow.Mirror() -- items just added in RaidPot
   local L, it = Sales.Match(sale.item)
   LL.Log.Add("sales", "mail gold:", sale.item, "x", sale.count or 1, "net", sale.net, "->", L and L.name or "not on a ledger")
   if not L then return end
@@ -142,6 +143,7 @@ function Sales.OnVendor(bag, slot)
   if lastUse[key] and now - lastUse[key] < 0.5 then return end
   lastUse[key] = now
 
+  LL.Shadow.Mirror()
   local link, stack = BagItem(bag, slot)
   local name = LL.ItemNameFromLink(link)
   if not name then return end

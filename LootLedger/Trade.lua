@@ -53,7 +53,7 @@ local flight           -- the item just put in: { bag, slot, id, had, waits }, u
 
 -- Off unless switched on (/ll whisper on, or the box in the roll window)
 local function Whisper(name, link)
-  if not LL.db.whisper then return end
+  if not LL.db.whisper or LL.db.shadow then return end
   local msg = ("You won %s, but I can't trade you right now. Come and trade me to get it."):format(link)
   local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
   local ok, err = pcall(send, msg, "WHISPER", nil, LL.MailName(name))
@@ -63,7 +63,7 @@ end
 
 -- link: what they just won
 function Trade.Open(name, link)
-  if LL.IsMe(name) then return end
+  if LL.IsMe(name) or LL.db.shadow then return end
   if not LL.db.autoTrade then return end
   local function Cant()
     LL.Print(name .. " can't be traded right now. The item will be added when you trade them.")
@@ -172,6 +172,7 @@ end
 -- again. Once nothing is left to add, it looks a last time before it reports.
 local STEP, MAX_WAITS = 0.3, 8
 function Trade.Fill()
+  if LL.db.shadow then return end
   fillGen = fillGen + 1
   local gen, tries, settled, startCount = fillGen, {}, false, nil
 
@@ -218,6 +219,7 @@ function Trade.Fill()
 end
 
 function Trade.Complete()
+  LL.Shadow.OnTrade(partner, inWindow, partner and Trade.Owed(partner) or {})
   if not partner then return end
   local owed, left, count = Trade.Owed(partner), {}, 0
   for id, n in pairs(inWindow or {}) do left[id] = n end
@@ -247,7 +249,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
       LL.Print("The game is hiding who you're trading with. Put the loot in yourself, then press Owed on the Loot tab.")
     end
     LL.Log.Add("trade", "window opened with", partner or "(hidden)", "| owed", partner and #Trade.Owed(partner))
-    if LL.db.autoTrade and partner and #Trade.Owed(partner) > 0 then C_Timer.After(0.3, function() Trade.Fill() end) end
+    if LL.db.autoTrade and not LL.db.shadow and partner and #Trade.Owed(partner) > 0 then C_Timer.After(0.3, function() Trade.Fill() end) end
   elseif event == "TRADE_CLOSED" then
     fillGen = fillGen + 1
     LL.Log.Add("trade", "window closed") -- done or cancelled; "complete" follows if it went through

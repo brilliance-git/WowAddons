@@ -34,14 +34,16 @@ end
 
 -- Payouts are never dropped, whichever addon made them: both lists are joined,
 -- and nobody counts as paid less than what was mailed to them.
+local function PayKey(p) return LL.NameKey(p.to) .. "|" .. p.amount .. "|" .. (p.ts or 0) end
+
 local function MergePaid(L, roster, payouts)
   local seen, sum = {}, {}
   for _, p in ipairs(L.payouts) do
-    seen[LL.NameKey(p.to) .. "|" .. p.amount .. "|" .. (p.ts or 0)] = true
+    seen[PayKey(p)] = true
   end
   local added = 0
   for _, p in ipairs(payouts or {}) do
-    if not seen[LL.NameKey(p.to) .. "|" .. p.amount .. "|" .. (p.ts or 0)] then
+    if not seen[PayKey(p)] then
       L.payouts[#L.payouts + 1] = LL.Util.PlainCopy(p)
       added = added + 1
     end
@@ -62,9 +64,38 @@ local function MergePaid(L, roster, payouts)
   return added
 end
 
+-- RaidPot's ledgers with our copy of each: { L, old }
+function Import.Pairs()
+  local out, src = {}, Source()
+  for id, old in pairs(src and src.ledgers or {}) do
+    local L = type(old) == "table" and FindImported(SourceKey(id, old))
+    if L then out[#out + 1] = { L = L, old = old } end
+  end
+  return out
+end
+
+function Import.HasNew()
+  local src = Source()
+  for id, old in pairs(src and src.ledgers or {}) do
+    if type(old) == "table" and not FindImported(SourceKey(id, old)) then return true end
+  end
+  return false
+end
+
+-- RaidPot's payouts our copy doesn't have yet, oldest first
+function Import.NewPayouts(L, old)
+  local seen, out = {}, {}
+  for _, p in ipairs(L.payouts) do seen[PayKey(p)] = true end
+  for _, p in ipairs(old.payouts or {}) do if not seen[PayKey(p)] then out[#out + 1] = p end end
+  return out
+end
+
+function Import.TakePayout(L, p) MergePaid(L, {}, { p }) end
+
 -- Takes over who RaidPot has paid. Runs at login and logout while RaidPot is
 -- enabled, so the copies are right once it's switched off.
 function Import.SyncPaid()
+  LL.Shadow.Mirror() -- compares new payouts before they're taken over
   local src = Source()
   if not src then return end
   for id, old in pairs(src.ledgers) do

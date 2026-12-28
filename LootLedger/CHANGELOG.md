@@ -1,5 +1,8 @@
 # LootLedger changelog
 
+## 0.6.0
+- **Shadow mode** (`/ll shadow on`, off by default): run the raid with QuickRoll and RaidPot while LootLedger only watches, then see where it agrees and where it doesn't with `/ll shadow report`. It covers rolls, trades, loot capture, sales and payouts, and sends nothing.
+
 ## 0.5.1
 - The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
 - New file: restart the game after updating.
