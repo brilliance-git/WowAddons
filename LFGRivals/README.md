@@ -113,7 +113,7 @@ Loot comes from up to three places:
 - The log also records every `C_LFGList.Search` call, including Blizzard's own, so running one search in Blizzard's LFG window shows the arguments this client uses.
 - The log is saved in `WTF/Account/<account>/SavedVariables/LFGRivals.lua` (`log` = this session, `logPrev` = last session).
 - If the game blocks one of the addon's searches ("Interface action failed because of an AddOn"), it's logged and the next key press or Refresh click tries again. Searching in Blizzard's LFG window also fills this window.
-- A "LFGRivals has been blocked from an action only available to the Blizzard UI" popup means something tainted Blizzard code. Paste the `blocked ADDON_ACTION_FORBIDDEN` line from `/rivals log` into an issue.
+- A "LFGRivals has been blocked from an action only available to the Blizzard UI" popup means something tainted Blizzard code. Paste the `[blocked]` lines from `/rivals log` (function and call stack) into an issue.
 
 ## Searching on WoW Forever
 
