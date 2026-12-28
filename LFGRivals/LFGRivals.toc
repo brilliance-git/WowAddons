@@ -2,7 +2,7 @@
 ## Title: LFG Rivals
 ## Notes: Find healers first, then DPS ranked by how little they compete with you for loot.
 ## Author: brilliance-git
-## Version: 0.8.6
+## Version: 0.8.7
 ## Category: Custom
 ## IconTexture: Interface\AddOns\LFGRivals\LFGRivals
 ## SavedVariables: LFGRivalsDB
@@ -14,6 +14,7 @@ Log.lua
 Util.lua
 JournalData.lua
 MinimapButton.lua
+GlassLook.lua
 Journal.lua
 Loot.lua
 Sources.lua

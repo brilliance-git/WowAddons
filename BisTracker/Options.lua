@@ -163,9 +163,7 @@ local function build()
     function() return db().glassAlpha end,
     function(v)
       db().glassAlpha = v
-      for _, n in ipairs({ "BisTrackerFrame", "BisTrackerDungeonFrame", "BisTrackerImportFrame", "BisTrackerOptionsFrame" }) do
-        Glass.ApplyAlpha(_G[n])
-      end
+      Glass.ApplyOpacity()
     end, 40)
   opac[1].b:ClearAllPoints()
   opac[1].b:SetPoint("TOPLEFT", panel, "TOPLEFT", 100, y)

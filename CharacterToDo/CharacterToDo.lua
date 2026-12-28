@@ -22,156 +22,16 @@ local viewDone = false -- false = To-Do list, true = Done list
 local Safe, NewFrame = Log.Guard, Log.CreateFrame
 
 ------------------------------------------------------------
--- Glass look (same style as BiS Tracker and LFG Rivals)
--- WoW can't blur what's behind a frame, so the glass is layered: a dark
--- see-through tint, a soft white sheen, and a thin bright edge.
+-- Glass look: GlassLook.lua, shared with the other addons.
 ------------------------------------------------------------
-local ACCENT_R, ACCENT_G, ACCENT_B = 0.4, 0.8, 1
-local tints = {} -- background tint of every glass window, for /todo opacity
-
-local function ApplyOpacity()
-    for _, t in ipairs(tints) do t:SetColorTexture(0.05, 0.07, 0.11, db.opacity / 100) end
-end
-
--- Vertical fade from alpha a1 (bottom) to a2 (top).
-local function Gradient(tex, r, g, b, a1, a2)
-    tex:SetColorTexture(1, 1, 1, 1)
-    if CreateColor and tex.SetGradient
-        and pcall(tex.SetGradient, tex, "VERTICAL", CreateColor(r, g, b, a1), CreateColor(r, g, b, a2)) then
-        return
-    end
-    tex:SetColorTexture(r, g, b, (a1 + a2) / 2)
-end
-
--- 1px outline, `inset` pixels inside the frame's edge.
-local function Outline(f, r, g, b, a, inset)
-    local function Line(p1, x1, y1, p2, x2, y2)
-        local t = f:CreateTexture(nil, "BORDER")
-        t:SetColorTexture(r, g, b, a)
-        t:SetPoint(p1, x1, y1)
-        t:SetPoint(p2, x2, y2)
-        return t
-    end
-    local i = inset
-    Line("TOPLEFT", i, -i, "TOPRIGHT", -i, -i):SetHeight(1)
-    Line("BOTTOMLEFT", i, i, "BOTTOMRIGHT", -i, i):SetHeight(1)
-    Line("TOPLEFT", i, -i, "BOTTOMLEFT", i, i):SetWidth(1)
-    Line("TOPRIGHT", -i, -i, "BOTTOMRIGHT", -i, i):SetWidth(1)
-end
-
-local function Hover(f, r, g, b, a)
-    local hl = f:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(r, g, b, a)
-end
-
--- A strip across the top or bottom of a window.
-local function Band(f, edge, height, sublevel)
-    local t = f:CreateTexture(nil, "BACKGROUND", nil, sublevel)
-    local y = edge == "TOP" and -1 or 1
-    t:SetPoint(edge .. "LEFT", 1, y)
-    t:SetPoint(edge .. "RIGHT", -1, y)
-    t:SetHeight(height)
-    return t
-end
-
-local function GlassButton(parent, text, w, h)
-    local b = NewFrame("Button", nil, parent)
-    b:SetSize(w, h)
-    local bg = b:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    Gradient(bg, 1, 1, 1, 0.05, 0.16)
-    Outline(b, 1, 1, 1, 0.22, 0)
-    Hover(b, ACCENT_R, ACCENT_G, ACCENT_B, 0.2)
-    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    fs:SetPoint("CENTER", 0, 0)
-    b:SetFontString(fs)
-    b:SetPushedTextOffset(1, -1)
-    b:SetText(text)
-    return b
-end
-
--- A small borderless "x" that glows red.
-local function CrossButton(parent, size, onClick)
-    local b = NewFrame("Button", nil, parent)
-    b:SetSize(size, size)
-    Hover(b, 1, 0.3, 0.3, 0.35)
-    local x = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    x:SetPoint("CENTER", 0, 1)
-    x:SetTextColor(0.8, 0.85, 0.9)
-    x:SetText("x")
-    b:SetScript("OnClick", onClick)
-    return b
-end
-
--- Movable glass window that Escape closes. Returns the frame and its title.
-local function GlassWindow(name, w, h)
-    local f = NewFrame("Frame", name, UIParent)
-    f:SetSize(w, h)
-    local tint = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-    tint:SetAllPoints()
-    table.insert(tints, tint)
-    ApplyOpacity()
-    Gradient(Band(f, "TOP", 110, -7), 1, 1, 1, 0, 0.08)
-    Gradient(Band(f, "BOTTOM", 60, -7), ACCENT_R, ACCENT_G, ACCENT_B, 0.08, 0)
-    Gradient(Band(f, "TOP", 26, -6), 1, 1, 1, 0.03, 0.10)
-    local sep = f:CreateTexture(nil, "BORDER")
-    sep:SetPoint("TOPLEFT", 1, -27)
-    sep:SetPoint("TOPRIGHT", -1, -27)
-    sep:SetHeight(1)
-    sep:SetColorTexture(1, 1, 1, 0.12)
-    Outline(f, 1, 1, 1, 0.24, 0)
-    Outline(f, 0, 0, 0, 0.55, 1)
-
-    local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    t:SetPoint("TOPLEFT", 12, -8)
-    t:SetTextColor(ACCENT_R, ACCENT_G, ACCENT_B)
-    CrossButton(f, 20, function() f:Hide() end):SetPoint("TOPRIGHT", -4, -4)
-
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:SetClampedToScreen(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    tinsert(UISpecialFrames, name)
-    return f, t
-end
-
--- Scroll area with a slim bar that only shows when there is something to scroll.
-local function GlassScroll(name, parent)
-    local sf = NewFrame("ScrollFrame", name, parent)
-    local bar = NewFrame("Slider", nil, parent)
-    bar:SetOrientation("VERTICAL")
-    bar:SetWidth(6)
-    bar:SetPoint("TOPLEFT", sf, "TOPRIGHT", 5, 0)
-    bar:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 5, 0)
-    local track = bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    track:SetColorTexture(1, 1, 1, 0.06)
-    local thumb = bar:CreateTexture(nil, "ARTWORK")
-    thumb:SetColorTexture(ACCENT_R, ACCENT_G, ACCENT_B, 0.55)
-    thumb:SetSize(6, 40)
-    bar:SetThumbTexture(thumb)
-    bar:SetMinMaxValues(0, 0)
-    bar:SetValue(0)
-    bar:Hide()
-    bar:SetScript("OnValueChanged", function(_, value) sf:SetVerticalScroll(value) end)
-
-    sf:SetScript("OnVerticalScroll", function(_, offset) bar:SetValue(offset) end)
-    sf:SetScript("OnScrollRangeChanged", function(self, _, range)
-        range = range or 0
-        bar:SetMinMaxValues(0, range)
-        bar:SetShown(range > 0.5)
-        if self:GetVerticalScroll() > range then self:SetVerticalScroll(range) end
-    end)
-    sf:EnableMouseWheel(true)
-    sf:SetScript("OnMouseWheel", function(self, delta)
-        local pos = self:GetVerticalScroll() - delta * ROW_H * 2
-        self:SetVerticalScroll(math.max(0, math.min(pos, self:GetVerticalScrollRange())))
-    end)
-    return sf
-end
+local Glass = ns.GlassLook.New({
+    accent = { 0.4, 0.8, 1 },
+    opacity = function() return db and db.opacity or 80 end,
+    titleHeight = 26, titleX = 12, titleY = -8, close = 4,
+    glow = 0.08, hover = 0.2,
+    buttonFade = { 0.05, 0.16 },
+})
+local ACCENT_R, ACCENT_G, ACCENT_B = unpack(Glass.ACCENT)
 
 ------------------------------------------------------------
 -- Data
@@ -281,7 +141,7 @@ local function ArrowButton(parent, texture, onClick)
     local t = b:GetNormalTexture()
     t:SetDesaturated(true)
     t:SetVertexColor(0.75, 0.9, 1)
-    Hover(b, ACCENT_R, ACCENT_G, ACCENT_B, 0.25)
+    Glass.Hover(b, 0.25)
     b:SetScript("OnClick", onClick)
     return b
 end
@@ -378,11 +238,9 @@ local function GetRow(i)
     r.check = NewFrame("CheckButton", nil, r)
     r.check:SetSize(14, 14)
     r.check:SetPoint("LEFT", 6, 1)
-    local box = r.check:CreateTexture(nil, "BACKGROUND")
-    box:SetAllPoints()
-    box:SetColorTexture(0, 0, 0, 0.35)
-    Outline(r.check, 1, 1, 1, 0.35, 0)
-    Hover(r.check, ACCENT_R, ACCENT_G, ACCENT_B, 0.35)
+    Glass.Fill(r.check, 0, 0, 0, 0.35)
+    Glass.Outline(r.check, 1, 1, 1, 0.35)
+    Glass.Hover(r.check, 0.35)
     local mark = r.check:CreateTexture(nil, "ARTWORK")
     mark:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     mark:SetPoint("CENTER", 0, 0)
@@ -394,7 +252,7 @@ local function GetRow(i)
         if viewDone then RestoreTask(r.index) else CompleteTask(r.index) end
     end)
 
-    r.del = CrossButton(r, 16, function()
+    r.del = Glass.Cross(r, 16, function()
         table.remove(viewDone and db.done or db.tasks, r.index)
         if editingIndex then StopEdit() end
         Refresh()
@@ -519,7 +377,9 @@ end
 -- Main window
 ------------------------------------------------------------
 local function BuildUI()
-    frame, title = GlassWindow("CharacterToDoFrame", 340, 420)
+    frame = Glass.Window("CharacterToDoFrame", "", 340, 420)
+    title = frame.title
+    frame:Show()
     frame:SetFrameStrata("MEDIUM")
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
@@ -534,36 +394,19 @@ local function BuildUI()
     frame:SetScript("OnShow", function() db.shown = true end)
     frame:SetScript("OnHide", function() db.shown = false end)
 
-    input = NewFrame("EditBox", nil, frame)
-    input:SetSize(254, 22)
+    input = Glass.EditBox(frame, 254, 22)
     input:SetPoint("TOPLEFT", 12, -37)
-    input:SetFontObject(ChatFontNormal)
     input:SetTextInsets(8, 8, 0, 0)
-    local inputBg = input:CreateTexture(nil, "BACKGROUND")
-    inputBg:SetAllPoints()
-    inputBg:SetColorTexture(0, 0, 0, 0.35)
-    Outline(input, 1, 1, 1, 0.2, 0)
-    local focusLine = input:CreateTexture(nil, "ARTWORK")
-    focusLine:SetPoint("BOTTOMLEFT", 1, 1)
-    focusLine:SetPoint("BOTTOMRIGHT", -1, 1)
-    focusLine:SetHeight(1)
-    focusLine:SetColorTexture(ACCENT_R, ACCENT_G, ACCENT_B, 0.9)
-    focusLine:Hide()
     local hint = input:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     hint:SetPoint("LEFT", 8, 0)
     hint:SetText("Add a task...")
     local function UpdateHint(self) hint:SetShown(self:GetText() == "" and not self:HasFocus()) end
     input:SetScript("OnTextChanged", UpdateHint)
-    input:SetScript("OnEditFocusGained", function()
-        focusLine:Show()
-        hint:Hide()
-    end)
-    input:SetScript("OnEditFocusLost", function(self)
-        focusLine:Hide()
+    input:HookScript("OnEditFocusGained", function() hint:Hide() end)
+    input:HookScript("OnEditFocusLost", function(self)
         self:HighlightText(0, 0)
         hint:SetShown(self:GetText() == "")
     end)
-    input:SetAutoFocus(false)
     input:SetMaxLetters(255)
     input:SetScript("OnEnterPressed", Submit)
     input:SetScript("OnEscapePressed", function(self)
@@ -571,11 +414,11 @@ local function BuildUI()
         self:ClearFocus()
     end)
 
-    addBtn = GlassButton(frame, "Add", 56, 22)
+    addBtn = Glass.Button(frame, "Add", 56, 22)
     addBtn:SetPoint("LEFT", input, "RIGHT", 6, 0)
     addBtn:SetScript("OnClick", Submit)
 
-    scroll = GlassScroll("CharacterToDoScroll", frame)
+    scroll = Glass.Scroll(frame, ROW_H * 2, "CharacterToDoScroll")
     scroll:SetPoint("TOPLEFT", 12, -68)
     scroll:SetPoint("BOTTOMRIGHT", -20, 44)
 
@@ -588,11 +431,11 @@ local function BuildUI()
     dropIndicator:SetColorTexture(ACCENT_R, ACCENT_G, ACCENT_B, 1)
     dropIndicator:Hide()
 
-    viewBtn = GlassButton(frame, "", 130, 22)
+    viewBtn = Glass.Button(frame, "", 130, 22)
     viewBtn:SetPoint("BOTTOMLEFT", 12, 12)
     viewBtn:SetScript("OnClick", function() SetView(not viewDone) end)
 
-    clearBtn = GlassButton(frame, "Clear done", 90, 22)
+    clearBtn = Glass.Button(frame, "Clear done", 90, 22)
     clearBtn:SetPoint("LEFT", viewBtn, "RIGHT", 6, 0)
     clearBtn:SetScript("OnClick", ClearDone)
 
@@ -659,7 +502,7 @@ SlashCmdList.CHARACTERTODO = Safe("/todo", function(msg)
         local n = tonumber(rest)
         if n then
             db.opacity = math.max(20, math.min(100, n))
-            ApplyOpacity()
+            Glass.ApplyOpacity()
         end
         print("|cff66ccffTo-Do:|r glass opacity is " .. db.opacity .. "%. Change it with /todo opacity 20-100.")
     elseif cmd == "minimap" then

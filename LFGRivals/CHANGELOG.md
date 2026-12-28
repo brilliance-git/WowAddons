@@ -1,5 +1,9 @@
 # LFG Rivals changelog
 
+## 0.8.7
+- The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
+- New file: restart the game after updating.
+
 ## 0.8.6
 - Fix: for a listing that covers several wings (Stratholme, Dire Maul, Scarlet Monastery, Blackrock Spire), loot scores and level ranges came from one wing, which could change between sessions. All its wings count now.
 - Fix: people asking for one wing in chat are no longer hidden while you search the whole dungeon.

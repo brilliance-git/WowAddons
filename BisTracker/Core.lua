@@ -953,7 +953,7 @@ SlashCmdList.BISTRACKER = function(msg)
     local n = tonumber(rest)
     if not n then print("usage: /bis opacity 20-100 (now " .. BisTrackerDB.glassAlpha .. ")"); return end
     BisTrackerDB.glassAlpha = math.max(20, math.min(100, math.floor(n)))
-    ns.Glass.ApplyAlpha(_G.BisTrackerFrame); ns.Glass.ApplyAlpha(_G.BisTrackerDungeonFrame); ns.Glass.ApplyAlpha(_G.BisTrackerImportFrame)
+    ns.Glass.ApplyOpacity()
     print("glass opacity " .. BisTrackerDB.glassAlpha .. "%.")
   elseif cmd == "hidden" or cmd == "showall" then
     local on = ns.UI.ToggleHidden()
