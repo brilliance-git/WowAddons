@@ -26,10 +26,13 @@ What it optimizes, on WoW Forever, where most buffs (Battle Shout, Trueshot, Lea
 
 - **Tremor Totem** first, when *Fear fight* is ticked (Onyxia). Order: tanks, then healers, then other DPS. Fury and Arms warriors come last, since Berserker Rage breaks fear. Offline players count for half.
 - **Mana Spring** for healers and casters, with melee kept near a melee shaman and ranged near a ranged one.
-- **Blood Pact** and **Devotion Aura** for the tanks, **Concentration Aura** for healers, **Vampiric Embrace** for the shadow priest's group.
+- **Blood Pact** and **Devotion Aura** for the tanks, **Concentration Aura** for healers.
+- **Shadow priests** with healers, one per group. Dark Inspiration gives their group 15% Spirit (two don't stack), worth most to Holy priests and Restoration druids and least to Holy paladins. The addon can't tell whether a shadow priest took that talent, so ask them. Vampiric Embrace also heals the group for 10% of their damage.
+- **Restoration shamans** with healers, for Mana Tide and a stronger Mana Spring.
+- **Stoneskin Totem** for tanks, only when *Fear fight* is off (it takes Tremor's place).
 - As few moves as possible.
 
-Each group shows the party-only buffs it gets, and **No Tremor** in red when it has none.
+Each group shows the party-only buffs it gets (Mana = Mana Spring, Conc. = Concentration Aura, VE = Vampiric Embrace), and **No Tremor** in red when it has none.
 
 ### Specs
 

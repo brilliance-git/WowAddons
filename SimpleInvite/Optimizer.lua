@@ -13,7 +13,8 @@ Opt.GROUPS, Opt.SIZE = 8, 5
 ---------------------------------------------------------------------------
 -- Not listed because they reach the whole raid on Forever, so the group
 -- does not matter: Battle Shout, Trueshot Aura, Leader of the Pack, Moonkin
--- Aura, Windfury, Strength of Earth, Grace of Air.
+-- Aura, Windfury, Flametongue, Strength of Earth, Grace of Air, resistance
+-- auras and totems. Checked against tooltips of client 1.60.1 (Dec 2026).
 Opt.RULES = {
     -- Value of having a shaman (Tremor Totem) in your group, by kind
     tremor = { T = 40, H = 30, M = 12, C = 12, R = 12 },
@@ -22,12 +23,28 @@ Opt.RULES = {
     -- Mana Spring / Mana Tide from that shaman
     mana = { T = 0, H = 6, M = 0, C = 4, R = 3 },
     manaHybrid = 2,         -- paladin and shaman tanks / melee
+    -- Extra for a Restoration shaman: Mana Tide, and talents for Mana Spring
+    -- (+25%) and Healing Stream (+50%)
+    restoTotems = { H = 2, C = 1 },
+    -- Stoneskin takes Tremor's place, so only counts when Tremor is not needed
+    stoneskin = { tank = 3 },
     -- Melee grouped with only a ranged shaman (or the reverse) stand far from the totem
     farFromTotem = -3,
     bloodPact = { tank = 6, other = 1 },
     devotion = { tank = 6, other = 1 },
     concentration = { healer = 3 },
-    vampiricEmbrace = { tank = 3, other = 2 },
+    -- Shadow priest: heals the party for 10% of their damage (halved Nov 16)
+    vampiricEmbrace = { tank = 2, other = 1 },
+    -- Shadow priest: Dark Inspiration, +15% Spirit for the party. Two in one
+    -- group do not stack. Value per class and spec (as in Opt.SPECS), by how
+    -- much mana return while casting and healing they get from Spirit.
+    spirit = {
+        PRIEST  = { 6, 8, 0 },      -- 50% while casting; Holy also gains healing
+        DRUID   = { 0, 0, 7, 0 },   -- 50% while casting, more Spirit, Bloom
+        SHAMAN  = { 0, 0, 4 },      -- 50% while casting
+        PALADIN = { 2, 0, 0 },      -- 30% while casting, little Spirit
+        MAGE    = { 2, 1, 1 },      -- Arcane: 50% while casting
+    },
     stay = 0.3,             -- tie-breaker: fewer moves
 }
 
@@ -76,6 +93,10 @@ local function Prepare(players, opts)
         if p.online == false then tremor = tremor * R.offline end
         p.tremor = opts.tremor == false and 0 or tremor
         p.mana = R.mana[p.kind]
+        p.resto = p.class == "SHAMAN" and p.kind == "H"
+        p.spirit = R.spirit[p.class] and R.spirit[p.class][p.spec] or 0
+        p.totemExtra = R.restoTotems[p.kind] or 0
+        p.stoneskin = opts.tremor == false and p.kind == "T" and R.stoneskin.tank or 0
         if p.close and (p.class == "PALADIN" or p.class == "SHAMAN") then p.mana = R.manaHybrid end
     end
 end
@@ -84,12 +105,15 @@ end
 local function Score(g, index)
     local R = Opt.RULES
     local n, tanks, healers, pals, total = 0, 0, 0, 0, 0
-    local closeSham, farSham, lock, shadow = false, false, false, false
+    local closeSham, farSham, resto, lock, shadow = false, false, false, false, false
+    local spirit = 0
     for i = 1, 5 do
         local p = g[i]
         if p then
             n = n + 1
             local kind, class = p.kind, p.class
+            spirit = spirit + p.spirit
+            if p.resto then resto = true end
             if kind == "T" then tanks = tanks + 1 elseif kind == "H" then healers = healers + 1 end
             if class == "SHAMAN" then
                 if p.close then closeSham = true else farSham = true end
@@ -103,7 +127,8 @@ local function Score(g, index)
         for i = 1, 5 do
             local p = g[i]
             if p then
-                total = total + p.tremor + p.mana
+                total = total + p.tremor + p.mana + p.stoneskin
+                if resto then total = total + p.totemExtra end
                 if not ((p.close and closeSham) or (not p.close and farSham)) then
                     total = total + R.farFromTotem
                 end
@@ -112,7 +137,7 @@ local function Score(g, index)
     end
     local others = n - tanks
     if lock then total = total + tanks * R.bloodPact.tank + others * R.bloodPact.other end
-    if shadow then total = total + tanks * R.vampiricEmbrace.tank + others * R.vampiricEmbrace.other end
+    if shadow then total = total + tanks * R.vampiricEmbrace.tank + others * R.vampiricEmbrace.other + spirit end
     if pals > 0 then
         -- One aura per paladin: the more useful one first.
         local dev = tanks * R.devotion.tank + others * R.devotion.other
@@ -148,27 +173,31 @@ function Opt.GroupBuffs(g)
             elseif p.class == "PRIEST" and p.kind == "C" then shadow = true end
         end
     end
-    if sham then out[#out + 1] = "Tremor, Mana Spring" end
+    if sham then out[#out + 1] = "Tremor, Mana" end
     if lock then out[#out + 1] = "Blood Pact" end
     if pals > 1 then out[#out + 1] = "Devotion, Conc."
     elseif pals == 1 then
         -- Same choice as the score makes.
         local dev = tanks * R.devotion.tank + (n - tanks) * R.devotion.other
-        out[#out + 1] = healers * R.concentration.healer > dev and "Concentration" or "Devotion"
+        out[#out + 1] = healers * R.concentration.healer > dev and "Conc." or "Devotion"
     end
-    if shadow then out[#out + 1] = "Vamp. Embrace" end
+    if shadow then out[#out + 1] = "Spirit, VE" end
     return out, sham or false
 end
 
 function Opt.Summary(groups)
-    local s = { covered = 0, total = 0, tanks = 0, tanksCovered = 0, healers = 0, healersCovered = 0 }
+    local s = { covered = 0, total = 0, tanks = 0, tanksCovered = 0, healers = 0, healersCovered = 0,
+        shadows = 0, healersSpirit = 0 }
     for gi = 1, Opt.GROUPS do
         local _, sham = Opt.GroupBuffs(groups[gi])
+        local healers, shadow = 0, false
         for i = 1, Opt.SIZE do
             local p = groups[gi][i]
             if p then
                 s.total = s.total + 1
                 if p.kind == "T" then s.tanks = s.tanks + 1 elseif p.kind == "H" then s.healers = s.healers + 1 end
+                if p.kind == "H" then healers = healers + 1 end
+                if p.class == "PRIEST" and p.kind == "C" then shadow = true s.shadows = s.shadows + 1 end
                 if sham then
                     s.covered = s.covered + 1
                     if p.kind == "T" then s.tanksCovered = s.tanksCovered + 1
@@ -176,6 +205,7 @@ function Opt.Summary(groups)
                 end
             end
         end
+        if shadow then s.healersSpirit = s.healersSpirit + healers end
     end
     return s
 end
