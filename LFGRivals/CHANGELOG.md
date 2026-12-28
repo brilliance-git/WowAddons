@@ -1,5 +1,9 @@
 # LFG Rivals changelog
 
+## 0.8.8
+- Fix: any blocked action blamed on this addon (such as copying a name to the clipboard) was treated as a failed search and started one on your next key press. Only a blocked search does that now.
+- The log records the call stack of a blocked action, to show which code was stopped.
+
 ## 0.8.7
 - The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
 - New file: restart the game after updating.

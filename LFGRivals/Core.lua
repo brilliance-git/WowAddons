@@ -654,13 +654,18 @@ f:SetScript("OnEvent", function(_, event, ...)
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
     local addon, func = ...
     ns.Log.Add("blocked", event, "addon=", addon, "function=", func)
-    -- One blocked call doesn't mean searching is broken (Refresh clicks and
-    -- key presses work), so just log it; nothing gets switched off.
-    if addon == ADDON then
+    if addon ~= ADDON then return end
+    -- One blocked search doesn't mean searching is broken (Refresh clicks and
+    -- key presses work), so nothing gets switched off. Other blocked actions
+    -- must not start a search.
+    if Sources.inOurSearch or tostring(func):find("Search", 1, true) then
       ns.Log.Add("blocked", "search from LFG Rivals was blocked; next key press or Refresh will retry")
       poll.due = true
       markDirty()
     end
+    -- The event fires inside the blocked call, so the stack names the caller,
+    -- also when it was Blizzard code that this addon had tainted.
+    if debugstack then ns.Log.Add("blocked", "stack:", (debugstack(2):gsub("%s*\n%s*", " < "))) end
   elseif event == "LFG_LIST_SEARCH_FAILED" then
     ns.Log.Add("event", event, ...)
   elseif event == "LFG_LIST_AVAILABILITY_UPDATE" then
