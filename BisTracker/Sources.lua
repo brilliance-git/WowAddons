@@ -9,25 +9,12 @@ local ADDON, ns = ...
 local Sources = {}
 ns.Sources = Sources
 
-local GOOD_QUALITY = { "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }  -- green and up
-
-local function fdj()
-  local f = _G.ForeverDungeonJournal_NS
-  if type(f) == "table" and type(f.DB) == "table" then return f end
-  return nil
-end
+local JD = ns.JournalData
+local fdj, norm, bossName = JD.Addon, JD.Norm, JD.BossName
 function Sources.JournalAvailable() return fdj() ~= nil end
-
--- "The Deadmines" / "Scarlet Monastery - Armory" -> "deadminesscarletmonasteryarmory"-style key.
-local function norm(s)
-  if type(s) ~= "string" then return "" end
-  return (s:lower():gsub("^the ", ""):gsub("[^%w]", ""))
-end
 Sources.Norm = norm
-
-local function bossName(boss)
-  return boss.name or boss[1] or "?"
-end
+Sources.FindDungeon = JD.Find
+Sources.Wings = JD.Wings
 
 ---------------------------------------------------------------------------
 -- Index: itemID -> { { dungeon, boss }, ... } from both sources
@@ -35,8 +22,7 @@ end
 
 local index, labels, names, quals
 
-local wingCache = {}
-function Sources.Invalidate() index = nil; wipe(wingCache) end
+function Sources.Invalidate() index = nil end
 
 local function addSource(id, dungeon, boss)
   index[id] = index[id] or {}
@@ -53,20 +39,13 @@ local function build()
   index, labels, names, quals = {}, {}, {}, {}
   local f = fdj()
   if f then
-    for dungeon, d in pairs(f.DB) do
-      if type(d) == "table" then
-        for _, boss in ipairs(d.bosses or {}) do
-          for _, it in ipairs((type(boss) == "table" and boss.loot) or {}) do
-            local id = type(it) == "table" and tonumber(it[1])
-            if id then
-              addSource(id, dungeon, bossName(boss))
-              labels[id] = labels[id] or it[3]
-              quals[id] = quals[id] or tonumber(it[4])
-              if type(it[2]) == "string" and it[2] ~= "" then names[it[2]:lower()] = id end
-            end
-          end
-        end
-      end
+    for dungeon in pairs(f.DB) do
+      JD.EachItem(dungeon, function(id, boss, name, label, quality)
+        addSource(id, dungeon, boss)
+        labels[id] = labels[id] or label
+        quals[id] = quals[id] or quality
+        if type(name) == "string" and name ~= "" then names[name:lower()] = id end
+      end)
     end
   end
   for dungeon, items in pairs((BisTrackerDB and BisTrackerDB.drops) or {}) do
@@ -164,43 +143,6 @@ function Sources.Guide(itemID)
 end
 
 ---------------------------------------------------------------------------
--- Dungeons
----------------------------------------------------------------------------
-
--- Any dungeon name (from GetInstanceInfo, a zone, the journal) -> the
--- journal's dungeon name, or nil.
-local found = {}
-function Sources.FindDungeon(name)
-  local f = fdj()
-  if not f or not name or name == "" then return nil end
-  if found[name] ~= nil then return found[name] or nil end
-  local wanted, hit = norm(name), nil
-  for n in pairs(f.DB) do
-    if norm(n) == wanted then hit = n; break end
-  end
-  if not hit and f.DUNGEON_SEARCH_ALIASES then
-    for n, aliases in pairs(f.DUNGEON_SEARCH_ALIASES) do
-      for _, a in ipairs(aliases) do
-        if norm(a) == wanted then hit = n; break end
-      end
-      if hit then break end
-    end
-  end
-  if not hit then
-    -- "Stormwind Stockade" vs "The Stockade", "Scarlet Monastery" wings etc.
-    local stem = wanted:gsub("s$", "")
-    if #stem >= 5 then
-      for n in pairs(f.DB) do
-        local s = norm(n):gsub("s$", "")
-        if s ~= "" and (s:find(stem, 1, true) or stem:find(s, 1, true)) then hit = n; break end
-      end
-    end
-  end
-  found[name] = hit or false
-  return hit
-end
-
----------------------------------------------------------------------------
 -- Wings: the game reports one instance name for dungeons the journal splits
 -- in two or more ("Stratholme" = Living + Undead, "Blackrock Spire" =
 -- Lower + Upper, Scarlet Monastery, Dire Maul), and you can walk from one
@@ -246,32 +188,6 @@ local function wingOf(jname, inst)
     end
   end
   return nil
-end
-
--- The journal dungeons an instance name covers: { "Stratholme: Living",
--- "Stratholme: Undead" } for "Stratholme". One entry for ordinary dungeons,
--- none when the journal doesn't know it.
-function Sources.Wings(inst)
-  local f = fdj()
-  if not f or not inst or inst == "" then return {} end
-  if wingCache[inst] then return wingCache[inst] end
-  local want, out = norm(inst), {}
-  if f.DB[inst] then
-    out = { inst }
-  else
-    for n in pairs(f.DB) do
-      local k = norm(n)
-      if k == want then out = { n }; break end
-      if #want >= 5 and k ~= want and k:find(want, 1, true) then out[#out + 1] = n end
-    end
-    if #out == 0 then
-      local one = Sources.FindDungeon(inst)
-      if one then out = { one } end
-    end
-  end
-  table.sort(out)
-  wingCache[inst] = out
-  return out
 end
 
 -- Which of the wings a sub-zone is in, or nil.
@@ -484,10 +400,7 @@ end
 ---------------------------------------------------------------------------
 
 function Sources.CurrentInstance()
-  if not (IsInInstance and GetInstanceInfo) then return nil end
-  local inInst, kind = IsInInstance()
-  if not inInst or (kind ~= "party" and kind ~= "raid") then return nil end
-  local name = GetInstanceInfo()
+  local name, kind = JD.Instance()
   -- Remember raids you've been in (and their journal wings), for IsRaid.
   if kind == "raid" and name and BisTrackerDB then
     BisTrackerDB.raids = BisTrackerDB.raids or {}
@@ -514,26 +427,12 @@ function Sources.DescribeJournal()
   end
 end
 
--- Green or better. Newer clients can write quality as |cnIQ4: instead of a
--- colour code, so ask the game by item ID first, then fall back to either.
-local function goodQuality(link)
-  local id = tonumber(link:match("|Hitem:(%d+)"))
-  local q = id and ns.Lists.qualityOf and ns.Lists.qualityOf(id)
-  if q then return q >= 2 end
-  local iq = tonumber(link:match("|cnIQ(%d)"))
-  if iq then return iq >= 2 end
-  for _, c in ipairs(GOOD_QUALITY) do
-    if link:find(c, 1, true) then return true end
-  end
-  return false
-end
-
 -- Called for each item in an open loot window. `source` is the boss/corpse
 -- name when known, else "".
 function Sources.Record(link, source)
   local inst = Sources.CurrentInstance()
-  if not inst or type(link) ~= "string" or not goodQuality(link) then return end
-  local id = tonumber(link:match("|Hitem:(%d+)"))
+  if not inst or type(link) ~= "string" or not JD.IsGood(link) then return end
+  local id = JD.ItemID(link)
   if not id then return end
   local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   if getInstant then

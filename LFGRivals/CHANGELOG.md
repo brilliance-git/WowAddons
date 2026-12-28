@@ -1,5 +1,11 @@
 # LFG Rivals changelog
 
+## 0.8.6
+- Fix: for a listing that covers several wings (Stratholme, Dire Maul, Scarlet Monastery, Blackrock Spire), loot scores and level ranges came from one wing, which could change between sessions. All its wings count now.
+- Fix: people asking for one wing in chat are no longer hidden while you search the whole dungeon.
+- Dungeon names, boss loot and item quality are read through `JournalData.lua`, shared with BiS Tracker.
+- New file: restart the game after updating.
+
 ## 0.8.5
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.

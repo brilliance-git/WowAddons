@@ -8,6 +8,7 @@
 
 local ADDON, ns = ...
 local C_Timer = ns.Log.Timer
+local JD = ns.JournalData
 local Loot = {}
 ns.Loot = Loot
 
@@ -21,8 +22,6 @@ local WEAPON = {
   [15] = "dagger", [16] = "thrown", [18] = "xbow", [19] = "wand",
 }
 local ACC_SLOTS = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true }
-local GOOD_QUALITY = { "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000" }  -- green and up
-
 local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local getInfo    = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local getStats   = (C_Item and C_Item.GetItemStats) or GetItemStats
@@ -44,9 +43,7 @@ end
 -- Item classification
 ---------------------------------------------------------------------------
 
-local function itemIDFromLink(link)
-  return type(link) == "string" and tonumber(link:match("|Hitem:(%d+)")) or nil
-end
+local itemIDFromLink = JD.ItemID
 
 local function classify(itemID)
   if not getInstant then return nil end
@@ -174,27 +171,10 @@ end
 -- Source 2: drops you've seen
 ---------------------------------------------------------------------------
 
-local function currentInstance()
-  if not (IsInInstance and GetInstanceInfo) then return nil end
-  local inInst, kind = IsInInstance()
-  if not inInst or (kind ~= "party" and kind ~= "raid") then return nil end
-  return (GetInstanceInfo())
-end
-
--- Forever writes the quality as a number ("|cnIQ4:"), older clients as a hex colour.
-local function isGoodQuality(link)
-  local quality = tonumber(link:match("|cnIQ(%d+)"))
-  if quality then return quality >= 2 end
-  for _, c in ipairs(GOOD_QUALITY) do
-    if link:find(c, 1, true) then return true end
-  end
-  return false
-end
-
 -- Record every green-or-better equippable item seen in a dungeon.
 function Loot.Record(link)
-  local inst = currentInstance()
-  if not inst or type(link) ~= "string" or not isGoodQuality(link) then return end
+  local inst = JD.Instance()
+  if not inst or type(link) ~= "string" or not JD.IsGood(link) then return end
   local itemID = itemIDFromLink(link)
   if not itemID or not classify(itemID) then return end
   local db = LFGRivalsDB

@@ -1,58 +1,26 @@
--- LFG Rivals: data from the ForeverDungeonJournal addon, when it's installed.
--- It exposes its namespace as _G.ForeverDungeonJournal_NS, with:
---   DB[dungeon] = { level = "40-47", bosses = { { name, loot = { {itemID, name, "Slot, Type", quality}, ... } } } }
---   DUNGEON_SEARCH_ALIASES[dungeon] = { "rfk", "kraul", ... }
--- Read live (nothing copied), so it stays as current as that addon.
--- Without it, level ranges fall back to the client's LFG activity info.
+-- LFG Rivals: level ranges, loot and locations from the ForeverDungeonJournal
+-- addon, when it's installed (read through JournalData.lua). Without it, level
+-- ranges fall back to the client's LFG activity info.
+-- A listing can cover several journal dungeons ("Stratholme" is Living and
+-- Undead); then all of them count.
 
 local ADDON, ns = ...
 local J = {}
 ns.Journal = J
 
-local function fdj()
-  local f = _G.ForeverDungeonJournal_NS
-  if type(f) == "table" and type(f.DB) == "table" then return f end
-  return nil
-end
+local JD = ns.JournalData
+local fdj, norm = JD.Addon, JD.Norm
 
 function J.Available() return fdj() ~= nil end
 
--- Same normalising the journal uses for its own LFG button.
-local function norm(s)
-  if type(s) ~= "string" then return "" end
-  return (s:lower():gsub("^the ", ""):gsub("[^%w]", ""))
-end
-
--- LFG activity / any dungeon name -> the journal's dungeon name.
-local byName = {}
-function J.Find(name)
-  local f = fdj()
-  if not f or not name or name == "" then return nil end
-  if byName[name] ~= nil then return byName[name] or nil end
-  local wanted, found = norm(name), nil
-  for n in pairs(f.DB) do
-    if norm(n) == wanted then found = n; break end
+-- Could a listing for `name` be the journal dungeon `jname`? True when the
+-- journal doesn't know the listing's dungeon.
+function J.Covers(name, jname)
+  local wings = JD.Wings(name)
+  for _, w in ipairs(wings) do
+    if w == jname then return true end
   end
-  if not found and f.DUNGEON_SEARCH_ALIASES then
-    for n, aliases in pairs(f.DUNGEON_SEARCH_ALIASES) do
-      for _, a in ipairs(aliases) do
-        if norm(a) == wanted then found = n; break end
-      end
-      if found then break end
-    end
-  end
-  -- Names that differ a little ("The Stockade" / "Stormwind Stockades").
-  if not found then
-    local stem = wanted:gsub("s$", "")
-    if #stem >= 5 then
-      for n in pairs(f.DB) do
-        local s = norm(n):gsub("s$", "")
-        if s ~= "" and (s:find(stem, 1, true) or stem:find(s, 1, true)) then found = n; break end
-      end
-    end
-  end
-  byName[name] = found or false
-  return found
+  return #wings == 0
 end
 
 -- lo, hi, source ("journal" | "client") for an LFG activity.
@@ -67,10 +35,12 @@ function J.Range(activityID, name)
   end
   local lo, hi, src
   local f = fdj()
-  local jname = J.Find(name)
-  if f and jname and f.DB[jname].level then
+  for _, jname in ipairs(JD.Wings(name)) do
     local a, b = tostring(f.DB[jname].level):match("(%d+)%s*%-%s*(%d+)")
-    if a then lo, hi, src = tonumber(a), tonumber(b), "journal" end
+    if a then
+      a, b = tonumber(a), tonumber(b)
+      lo, hi, src = math.min(lo or a, a), math.max(hi or b, b), "journal"
+    end
   end
   if not lo and activityID and C_LFGList and C_LFGList.GetActivityInfoTable then
     local ok, t = pcall(C_LFGList.GetActivityInfoTable, activityID)
@@ -87,17 +57,14 @@ end
 -- Every boss's loot for a dungeon: { {id, label}, ... }, plus whether the
 -- journal marks the list as incomplete.
 function J.Loot(name)
-  local f = fdj()
-  local jname = J.Find(name)
-  if not (f and jname) then return nil end
-  local d = f.DB[jname]
-  local out = {}
-  for _, boss in ipairs(d.bosses or {}) do
-    for _, it in ipairs(boss.loot or {}) do
-      if type(it) == "table" and tonumber(it[1]) then out[#out + 1] = { id = tonumber(it[1]), label = it[3] } end
-    end
+  local wings = JD.Wings(name)
+  if #wings == 0 then return nil end
+  local out, partial = {}, false
+  for _, jname in ipairs(wings) do
+    if fdj().DB[jname].fullItemsTBD then partial = true end
+    JD.EachItem(jname, function(id, _, _, label) out[#out + 1] = { id = id, label = label } end)
   end
-  return out, d.fullItemsTBD and true or false, jname
+  return out, partial
 end
 
 -- Where a zone is relative to a dungeon: "in" (inside it), "near" (the
@@ -106,12 +73,15 @@ function J.Proximity(zone, dungeonName)
   if not zone or zone == "" or not dungeonName then return nil end
   local z = norm(zone)
   if z == "" then return nil end
-  local jname = J.Find(dungeonName) or dungeonName
-  local dn = norm(jname)
-  if dn ~= "" and (dn:find(z, 1, true) or z:find(dn, 1, true)) then return "in" end
-  local f = fdj()
-  local loc = f and f.DB[jname] and f.DB[jname].location
-  if type(loc) == "string" and norm(loc):find(z, 1, true) then return "near" end
+  local wings = JD.Wings(dungeonName)
+  for _, n in ipairs(#wings > 0 and wings or { dungeonName }) do
+    local dn = norm(n)
+    if dn ~= "" and (dn:find(z, 1, true) or z:find(dn, 1, true)) then return "in" end
+  end
+  for _, n in ipairs(wings) do
+    local loc = fdj().DB[n].location
+    if type(loc) == "string" and norm(loc):find(z, 1, true) then return "near" end
+  end
   return nil
 end
 
