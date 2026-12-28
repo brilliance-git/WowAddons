@@ -145,9 +145,13 @@ end
 
 local function SummaryText(s)
     local short = s.tanksCovered < s.tanks or s.healersCovered < s.healers
-    return string.format("Tremor reaches %s%d/%d|r players: %d/%d tanks, %d/%d healers",
+    local text = string.format("Tremor reaches %s%d/%d|r players: %d/%d tanks, %d/%d healers",
         short and "|cffff6060" or "|cff60ff60", s.covered, s.total, s.tanksCovered, s.tanks,
         s.healersCovered, s.healers)
+    if s.shadows > 0 then
+        text = text .. string.format(". With a shadow priest: %d/%d healers", s.healersSpirit, s.healers)
+    end
+    return text
 end
 
 function ns.RefreshGroups()

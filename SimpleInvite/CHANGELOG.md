@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+- **Shadow priests go with healers.** Their Dark Inspiration talent gives their own group 15% Spirit. Holy priests and Restoration druids come first, then Discipline, Restoration shamans, and last Holy paladins and mages. Two shadow priests in one group don't stack, so they are spread over the healer groups.
+- Vampiric Embrace counts for less: it was halved to 10% on November 16.
+- Restoration shamans are preferred for healer groups (Mana Tide, better Mana Spring).
+- With *Fear fight* off, tanks also get some value from a shaman's Stoneskin Totem.
+- The text under the groups shows how many healers are with a shadow priest.
+
 ## 1.2.4
 - A whisper only has to start with the keyword: `invite`, `inv pls` and `INV me` now work, not just `inv`.
 
