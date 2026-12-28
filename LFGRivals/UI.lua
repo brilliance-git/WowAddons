@@ -137,106 +137,21 @@ end
 ---------------------------------------------------------------------------
 
 ---------------------------------------------------------------------------
--- Glass look (default; Options > "Classic Blizzard look" turns it off).
--- WoW can't blur what's behind a frame, so "glass" is layered: a dark
--- see-through tint, a soft white sheen at the top, a thin bright edge with a
--- dark line inside it, and translucent flat buttons.
+-- Glass look (default; Options > "Classic Blizzard look" turns it off). The
+-- glass itself is GlassLook.lua, shared with the other addons.
 ---------------------------------------------------------------------------
 
-local GLASS_TINT = { 0.05, 0.07, 0.11 }
-local ACCENT = { 0.45, 0.75, 1 }
+local Glass = ns.GlassLook.New({
+  accent = { 0.45, 0.75, 1 },   -- blue, the addon's colour
+  opacity = function() return (LFGRivalsDB and LFGRivalsDB.glassAlpha) or 75 end,
+  titleHeight = 22, close = 2, cross = { 1, 1, 1 },
+  sheen = 0.09, glow = 0.07, glowHeight = 70,
+  edge = 0.26, hover = 0.24,
+  lockable = true,
+})
+UI.ApplyOpacity = Glass.ApplyOpacity   -- follow the opacity setting (Options)
 
 local function glassOn() return not (LFGRivalsDB and LFGRivalsDB.classicLook) end
-local function glassAlpha() return ((LFGRivalsDB and LFGRivalsDB.glassAlpha) or 75) / 100 end
-UI.GlassOn = glassOn
-
--- Two-color gradient on any client: the 10.x+ API takes color objects, older
--- ones take numbers (SetGradientAlpha). Falls back to a flat average.
--- VERTICAL goes from the first color at the bottom to the second at the top.
-local function gradient(tex, orient, r1, g1, b1, a1, r2, g2, b2, a2)
-  tex:SetColorTexture(1, 1, 1, 1)
-  if CreateColor and tex.SetGradient then
-    local ok = pcall(tex.SetGradient, tex, orient, CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2))
-    if ok then return end
-  end
-  if tex.SetGradientAlpha then
-    tex:SetGradientAlpha(orient, r1, g1, b1, a1, r2, g2, b2, a2)
-  else
-    tex:SetColorTexture((r1 + r2) / 2, (g1 + g2) / 2, (b1 + b2) / 2, (a1 + a2) / 2)
-  end
-end
-
--- 1px outline made of four textures, `inset` pixels inside the frame's edge.
-local function outline(f, r, g, b, a, inset, layer)
-  inset = inset or 0
-  local function line()
-    local t = f:CreateTexture(nil, layer or "BORDER")
-    t:SetColorTexture(r, g, b, a)
-    return t
-  end
-  local top, bot, left, right = line(), line(), line(), line()
-  top:SetPoint("TOPLEFT", inset, -inset);      top:SetPoint("TOPRIGHT", -inset, -inset);      top:SetHeight(1)
-  bot:SetPoint("BOTTOMLEFT", inset, inset);    bot:SetPoint("BOTTOMRIGHT", -inset, inset);    bot:SetHeight(1)
-  left:SetPoint("TOPLEFT", inset, -inset);     left:SetPoint("BOTTOMLEFT", inset, inset);     left:SetWidth(1)
-  right:SetPoint("TOPRIGHT", -inset, -inset);  right:SetPoint("BOTTOMRIGHT", -inset, inset);  right:SetWidth(1)
-end
-
--- Glass panel behind a whole window. Returns the tint texture so its opacity
--- can follow the Options setting.
-local function glassPanel(f)
-  local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-  bg:SetAllPoints()
-  bg:SetColorTexture(GLASS_TINT[1], GLASS_TINT[2], GLASS_TINT[3], glassAlpha())
-  local sheen = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-  sheen:SetPoint("TOPLEFT", 1, -1)
-  sheen:SetPoint("TOPRIGHT", -1, -1)
-  sheen:SetHeight(110)
-  gradient(sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.09)
-  local glow = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-  glow:SetPoint("BOTTOMLEFT", 1, 1)
-  glow:SetPoint("BOTTOMRIGHT", -1, 1)
-  glow:SetHeight(70)
-  gradient(glow, "VERTICAL", ACCENT[1], ACCENT[2], ACCENT[3], 0.07, ACCENT[1], ACCENT[2], ACCENT[3], 0)
-  local bar = f:CreateTexture(nil, "BACKGROUND", nil, -6)   -- title bar
-  bar:SetPoint("TOPLEFT", 1, -1)
-  bar:SetPoint("TOPRIGHT", -1, -1)
-  bar:SetHeight(22)
-  gradient(bar, "VERTICAL", 1, 1, 1, 0.03, 1, 1, 1, 0.10)
-  local sep = f:CreateTexture(nil, "BORDER")
-  sep:SetPoint("TOPLEFT", 1, -23)
-  sep:SetPoint("TOPRIGHT", -1, -23)
-  sep:SetHeight(1)
-  sep:SetColorTexture(1, 1, 1, 0.12)
-  outline(f, 1, 1, 1, 0.24, 0)
-  outline(f, 0, 0, 0, 0.55, 1)
-  return bg
-end
-
-local function glassButton(parent, text, w, h)
-  local b = CreateFrame("Button", nil, parent)
-  w, h = w or 24, h or 18
-  b:SetSize(w, h)
-  b.glassBg = b:CreateTexture(nil, "BACKGROUND")
-  b.glassBg:SetAllPoints()
-  b.glassBg:SetColorTexture(1, 1, 1, 0.07)
-  local sheen = b:CreateTexture(nil, "BORDER")
-  sheen:SetPoint("TOPLEFT", 1, -1)
-  sheen:SetPoint("TOPRIGHT", -1, -1)
-  sheen:SetHeight(math.floor(h / 2))
-  gradient(sheen, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.12)
-  outline(b, 1, 1, 1, 0.26, 0)
-  local hl = b:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 0.24)
-  b:SetHighlightTexture(hl)
-  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  fs:SetPoint("CENTER", 0, 0)
-  b:SetFontString(fs)
-  b:SetPushedTextOffset(1, -1)
-  if GameFontDisableSmall then b:SetDisabledFontObject(GameFontDisableSmall) end
-  b:SetText(text)
-  return b
-end
 
 -- Tint a glass button (Join gets a green wash). No-op in the classic look.
 local function tintButton(b, r, g, bl, a)
@@ -244,7 +159,7 @@ local function tintButton(b, r, g, bl, a)
 end
 
 local function smallButton(parent, text, w, h)
-  if glassOn() then return glassButton(parent, text, w, h) end
+  if glassOn() then return Glass.Button(parent, text, w or 24, h or 18) end
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w or 24, h or 18)
   b:SetText(text)
@@ -259,25 +174,9 @@ function UI.MakeWindow(name, parent)
     return CreateFrame("Frame", name, parent, "BasicFrameTemplateWithInset")
   end
   local f = CreateFrame("Frame", name, parent)
-  f.glassBg = glassPanel(f)
-  local close = CreateFrame("Button", nil, f)
-  close:SetSize(20, 20)
-  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
-  local x = close:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  x:SetPoint("CENTER", 0, 1)
-  x:SetText("x")
-  local hl = close:CreateTexture(nil, "HIGHLIGHT")
-  hl:SetAllPoints()
-  hl:SetColorTexture(1, 0.3, 0.3, 0.35)
-  close:SetScript("OnClick", function() f:Hide() end)
+  Glass.Panel(f)
+  Glass.CloseButton(f)
   return f
-end
-
--- Follow the opacity setting (Options).
-function UI.ApplyGlassAlpha(f)
-  if f and f.glassBg then
-    f.glassBg:SetColorTexture(GLASS_TINT[1], GLASS_TINT[2], GLASS_TINT[3], glassAlpha())
-  end
 end
 
 -- Dropdowns: hide the Blizzard art and put a glass box in its place.
@@ -291,10 +190,8 @@ local function glassDropdown(dd, name)
   box:SetPoint("TOPLEFT", dd, "TOPLEFT", 16, -2)
   box:SetPoint("BOTTOMRIGHT", dd, "BOTTOMRIGHT", -16, 4)
   box:SetFrameLevel(math.max(0, dd:GetFrameLevel() - 1))
-  local bg = box:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints()
-  bg:SetColorTexture(1, 1, 1, 0.06)
-  outline(box, 1, 1, 1, 0.22, 0)
+  Glass.Fill(box, 1, 1, 1, 0.06)
+  Glass.Outline(box, 1, 1, 1, 0.22)
 end
 
 -- Round role icon (tank shield / healer cross / dps swords).
@@ -715,7 +612,7 @@ local function makeGroupRow(i)
     r.edgeGlow:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -1)
     r.edgeGlow:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 2, 1)
     r.edgeGlow:SetWidth(60)
-    gradient(r.edgeGlow, "HORIZONTAL", 0.25, 1, 0.25, 0.16, 0.25, 1, 0.25, 0)
+    Glass.Gradient(r.edgeGlow, 0.25, 1, 0.25, 0.16, 0, "HORIZONTAL")
   end
 
   r.crown = r:CreateTexture(nil, "ARTWORK")
@@ -1129,10 +1026,8 @@ local function build()
     well:SetPoint("TOPLEFT", scroll, "TOPLEFT", -3, 3)
     well:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 3, -3)
     well:SetFrameLevel(math.max(0, scroll:GetFrameLevel() - 1))
-    local wb = well:CreateTexture(nil, "BACKGROUND")
-    wb:SetAllPoints()
-    wb:SetColorTexture(0, 0, 0, 0.22)
-    outline(well, 1, 1, 1, 0.08, 0)
+    Glass.Fill(well, 0, 0, 0, 0.22)
+    Glass.Outline(well, 1, 1, 1, 0.08)
   end
   content = CreateFrame("Frame", nil, scroll)
   content:SetSize(frame:GetWidth() - 44, 1)
@@ -1278,7 +1173,7 @@ function UI.Refresh()
     for _, h in ipairs(list) do h:SetShown(set == tab) end
   end
   updateSortHeaders()
-  UI.ApplyGlassAlpha(frame)
+  UI.ApplyOpacity()
 
   local height
   if tab == "players" then

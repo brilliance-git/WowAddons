@@ -22,6 +22,7 @@ After an update with new files (like the `.tga` icon), restart the game fully; `
 | `Journal.lua` | ForeverDungeonJournal lookups: level ranges, loot, dungeon locations |
 | `Social.lua` | Friends, guild, favorites, avoid, notes, "met"; right-click menu and note editor |
 | `Util.lua` | Player names and hidden values, shared with the other addons (edit `shared/Util.lua`) |
+| `GlassLook.lua` | The glass windows and buttons, shared with the other addons (edit `shared/GlassLook.lua`) |
 | `UI.lua` | Main window, rows, tabs, headers, scrolling |
 | `Options.lua` | Options panel |
 | `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |

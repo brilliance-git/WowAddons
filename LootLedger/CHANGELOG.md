@@ -1,5 +1,9 @@
 # LootLedger changelog
 
+## 0.5.1
+- The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
+- New file: restart the game after updating.
+
 ## 0.5.0
 From a comparison with Gargul.
 - **Payouts:** the game's own "someone you don't know" pop-up can't lead to paying twice. Nothing is asked while it's open, and a mail that leaves after you answered "Not sent" is still recorded as paid.

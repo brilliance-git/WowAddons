@@ -1,5 +1,9 @@
 # Character To-Do changelog
 
+## 1.6.1
+- The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
+- New file: restart the game after updating.
+
 ## 1.6.0
 - `/todo minimap` hides or shows the minimap button.
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.

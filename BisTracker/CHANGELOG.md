@@ -1,5 +1,10 @@
 # BiS Tracker changelog
 
+## 1.24.5
+- The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
+- Fix: `/bis opacity` also changes the Options window while it's open.
+- New file: restart the game after updating.
+
 ## 1.24.4
 - Dungeon names, boss loot and item quality are read through `JournalData.lua`, shared with LFG Rivals. Lists, drops and wings work as before.
 - New file: restart the game after updating.
