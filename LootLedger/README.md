@@ -2,7 +2,7 @@
 
 One ledger per raid: track the loot, roll it off with +1 priority, trade the winner, and split the pot from everything sold. It combines [RaidPot](../RaidPot/README.md) and [QuickRoll](../QuickRoll/README.md).
 
-Version 0.3.0 (test version) · interface 16001 (WoW Forever 1.60.1)
+Version 0.4.0 (test version) · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -12,12 +12,12 @@ Run `.\scripts\deploy.ps1 LootLedger` from the repo root (see the [repo README](
 
 LootLedger has its own saved data and only ever reads RaidPot's.
 
-- **Your RaidPot ledgers are copied** the first time you log in with both enabled. After that the copies are separate: `/ll import` adds newer RaidPot ledgers, `/ll import update` refreshes the ones you already have.
+- **Your RaidPot ledgers are copied** the first time you log in with both enabled. After that the copies are separate: `/ll import` adds newer RaidPot ledgers, `/ll import update` refreshes the items, sales and roster of the ones you already have. Who RaidPot has paid is read at every login and logout while both are enabled.
 - **Payouts are off in LootLedger while RaidPot is enabled**, so nobody is paid twice.
 - **Alt+Click stays with QuickRoll** while it's enabled. Use the Loot tab, drag the item, or `/ll roll [item]`.
 - Both addons credit a sale, each to its own copy of the ledger.
 
-To switch over for good: finish any RaidPot payouts, run `/ll import update`, log out, then disable RaidPot and QuickRoll in the AddOns list. From then on pay only from LootLedger: payouts made there aren't known to RaidPot.
+To switch over for good: finish any RaidPot payouts, run `/ll import update`, log out, then disable RaidPot and QuickRoll in the AddOns list. The first payout on each copied ledger asks whether RaidPot has paid anyone since. From then on pay only from LootLedger: payouts made there aren't known to RaidPot.
 
 ## Use
 
@@ -27,7 +27,9 @@ To switch over for good: finish any RaidPot payouts, run `/ll import update`, lo
    - **To pot:** it will be sold for the raid. Its auction or vendor sale is credited to the pot.
    - **Keep:** neither.
 3. **Trade:** the item is put in the trade window when you trade the winner, up to 6 at a time. If your stack is bigger than what they won, you're asked to split it first.
-4. **Pot, payouts, export:** as in RaidPot.
+4. **Pot, payouts, export:** as in RaidPot, with one difference. If the game never confirms a payout mail, or you disconnect while it's being sent, LootLedger asks you whether it went out before it pays anyone else.
+
+Pressing Roll for another item, Start or Clear asks first if there are rolls you haven't awarded. Loot isn't added to a trade while a vendor, bank or mailbox is open.
 
 ## Who wins
 

@@ -101,7 +101,7 @@ end
 local function ResetRolls()
   state.rolls, state.byName = {}, {}
   state.selected, state.awardedTo = nil, nil
-  state.tied, state.tieSpec, state.before = nil, nil, nil
+  state.tied, state.tieSpec, state.before, state.original = nil, nil, nil, nil
   state.hidden = false
 end
 
@@ -112,8 +112,17 @@ local function HasRolls()
   return not state.awardedTo and best ~= nil and best.spec ~= nil
 end
 
--- ledger and drop come from the Loot tab; without them tonight's ledger is used
-function Roll.SetItem(link, ledger, drop)
+-- ledger and drop come from the Loot tab; without them tonight's ledger is used.
+-- start = true starts the roll too. It may ask first; `sure` holds what was answered.
+function Roll.SetItem(link, ledger, drop, start, sure)
+  sure = sure or {}
+  local function Ask(what, text, yes)
+    LL.Glass.Confirm(text, yes, function()
+      sure[what] = true
+      Roll.SetItem(link, ledger, drop, start, sure)
+    end)
+    return false
+  end
   if state.active then
     LL.Print("Stop the current roll before loading a new item.")
     return false
@@ -132,14 +141,27 @@ function Roll.SetItem(link, ledger, drop)
     if Roll.ShowWindow then Roll.ShowWindow() end
     return true
   end
+  if HasRolls() and not sure.rolls then
+    return Ask("rolls", ("The rolls for %s haven't been awarded. Throw them away and load %s?"):format(state.link, link), "Throw away")
+  end
+  drop = drop or LL.Drops.FindOpen(ledger, link)
+  local other = not drop and LL.Drops.Listed(ledger, link)
+  if other then
+    if not sure.copy then
+      return Ask("copy", ("%s is already on the Loot tab: %s.\n\nIs this another copy?"):format(link,
+        other.status == "awarded" and ("awarded to " .. other.winner) or other.status == "pot" and "in the pot" or "kept"), "Another copy")
+    end
+    drop = LL.Drops.Add(ledger, link, true)
+  end
   state.link, state.ledger = link, ledger
-  state.drop = drop or LL.Drops.FindOpen(ledger, link)
+  state.drop = drop
   state.givePlus = true
   state.timedOutAt = nil
   ResetRolls()
   LL.Log.Add("roll", "loaded", link, "on", ledger.name)
   if Roll.ShowWindow then Roll.ShowWindow() end
   LL.Refresh()
+  if start then Roll.Start() end
   return true
 end
 
@@ -153,6 +175,7 @@ function Roll.Stop(silent)
     -- Nobody re-rolled the tie: back to the rolls that made it
     state.rolls, state.byName = state.before.rolls, state.before.byName
     state.tied, state.tieSpec, state.before = nil, nil, nil
+    if state.original and state.original.rolls == state.rolls then state.original = nil end
     Roll.Sort()
   end
   LL.Log.Add("roll", "closed for", state.link, "| rolls", #state.rolls, "| first", table.concat((Roll.Top()), ", "))
@@ -215,8 +238,9 @@ function Roll.RerollTie()
   local names, best = Roll.Tie()
   if not names then return end
   local before = { rolls = state.rolls, byName = state.byName }
-  local spec = best.spec
+  local spec, original = best.spec, state.original or before
   ResetRolls()
+  state.original = original
   state.before, state.tieSpec, state.tied = before, spec, {}
   for _, n in ipairs(names) do state.tied[n] = true end
   Open(("Tie for %s: %s roll again - /roll %d"):format(state.link, table.concat(names, " and "), spec == "MS" and 100 or 99))
@@ -231,8 +255,11 @@ function Roll.Start(sure)
     return LL.Log.Add("roll", "Start ignored: the timer had only just ended") -- meant to be Stop
   end
   if sure ~= true and HasRolls() then
+    local link, drop = state.link, state.drop
     return LL.Glass.Confirm(("Roll %s again?\n\nThe rolls in the list haven't been awarded and will be thrown away."):format(state.link),
-      "Roll again", function() if HasRolls() and not state.active then Roll.Start(true) end end)
+      "Roll again", function()
+        if state.link == link and state.drop == drop and HasRolls() and not state.active then Roll.Start(true) end
+      end)
   end
   if state.awardedTo then -- the next copy
     local copy = LL.Drops.FindOpen(state.ledger, state.link)
@@ -314,7 +341,10 @@ function Roll.Award()
     if not d and listed then
       return LL.Error("That item isn't undecided any more. Undo it on the Loot tab first.")
     end
-    d = d or LL.Drops.Add(L, state.link, true) -- rolled without being on the Loot tab
+    if not d then -- rolled without being on the Loot tab, maybe straight off the corpse
+      d = LL.Drops.Add(L, state.link, true)
+      d.notLooted = not LL.Trade.InBags(d.itemID) or nil
+    end
   end
   state.drop, state.awardedTo = d, winner
   if not LL.Drops.Award(L, d, winner, r.class, r.roll, r.spec, plus) then
@@ -330,6 +360,17 @@ end
 function Roll.Undone(d)
   if state.drop ~= d or not state.awardedTo or state.active then return end
   state.awardedTo, state.selected = nil, nil
+  if state.original then -- decided by a tie re-roll: show everyone who rolled again
+    state.rolls, state.byName = state.original.rolls, state.original.byName
+    state.tied, state.tieSpec, state.before, state.original = nil, nil, nil, nil
+  end
+end
+
+function Roll.AskClear()
+  if not state.active and not HasRolls() then return Roll.Clear() end
+  local link = state.link
+  LL.Glass.Confirm(("The rolls for %s haven't been awarded. Throw them away?"):format(link), "Throw away",
+    function() if state.link == link then Roll.Clear() end end)
 end
 
 function Roll.Clear()

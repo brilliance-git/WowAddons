@@ -28,6 +28,51 @@ local function FindImported(key)
   end
 end
 
+-- Payouts are never dropped, whichever addon made them: both lists are joined,
+-- and nobody counts as paid less than what was mailed to them.
+local function MergePaid(L, roster, payouts)
+  local seen, sum = {}, {}
+  for _, p in ipairs(L.payouts) do
+    seen[LL.NameKey(p.to) .. "|" .. p.amount .. "|" .. (p.ts or 0)] = true
+  end
+  local added = 0
+  for _, p in ipairs(payouts or {}) do
+    if not seen[LL.NameKey(p.to) .. "|" .. p.amount .. "|" .. (p.ts or 0)] then
+      L.payouts[#L.payouts + 1] = LL.Util.PlainCopy(p)
+      added = added + 1
+    end
+  end
+  for _, p in ipairs(L.payouts) do
+    local key = LL.NameKey(p.to)
+    sum[key] = (sum[key] or 0) + (p.amount or 0)
+  end
+  for _, m in ipairs(roster or {}) do
+    local mine = LL.FindMember(L, m.name)
+    if mine then
+      mine.paid = math.max(mine.paid or 0, m.paid or 0)
+    elseif (m.paid or 0) > 0 then
+      L.roster[#L.roster + 1] = LL.Util.PlainCopy(m)
+    end
+  end
+  for _, m in ipairs(L.roster) do m.paid = math.max(m.paid or 0, sum[LL.NameKey(m.name)] or 0) end
+  return added
+end
+
+-- Takes over who RaidPot has paid. Runs at login and logout while RaidPot is
+-- enabled, so the copies are right once it's switched off.
+function Import.SyncPaid()
+  local src = Source()
+  if not src then return end
+  for id, old in pairs(src.ledgers) do
+    local L = type(old) == "table" and FindImported(SourceKey(id, old))
+    if L then
+      local n = MergePaid(L, old.roster, old.payouts)
+      if n > 0 then LL.Log.Add("import", "took over", n, "RaidPot payouts for", L.name) end
+      L.paidSynced, L.payHere = time(), nil
+    end
+  end
+end
+
 -- Copies ledgers that aren't here yet. Returns how many, or nil if RaidPot isn't loaded.
 function Import.New()
   local src = Source()
@@ -43,19 +88,21 @@ function Import.New()
       local L = LL.Util.PlainCopy(src.ledgers[id])
       L.id = "L" .. LL.db.nextId
       LL.db.nextId = LL.db.nextId + 1
-      L.importedFrom = key
+      L.importedFrom, L.paidSynced = key, time()
       LL.FixLedger(L)
       LL.db.ledgers[L.id] = L
+      LL.KeepNameUnique(L)
       if src.current == id and not LL.db.current then LL.db.current = L.id end
       added = added + 1
     end
   end
   LL.Log.Add("import", "copied", added, "of", #ids, "RaidPot ledgers")
+  LL.Drops.FileHeldTonight()
   return added
 end
 
--- Brings imported ledgers up to date with RaidPot: items, sales, roster and
--- payouts are replaced; loot and +1s are LootLedger's own and stay. Loot sent
+-- Brings imported ledgers up to date with RaidPot: items, sales, roster
+-- are replaced and payouts joined; loot and +1s are LootLedger's own and stay. Loot sent
 -- to the pot here goes back to undecided, since the pot it was in is replaced.
 function Import.Update()
   local src = Source()
@@ -65,15 +112,20 @@ function Import.Update()
     local L = type(old) == "table" and FindImported(SourceKey(id, old))
     if L then
       local copy = LL.Util.PlainCopy(old)
+      local roster, payouts = L.roster, L.payouts
       for _, k in ipairs(POT_FIELDS) do L[k] = copy[k] end
       L.name, L.group, L.raidDate, L.archived = copy.name, copy.group, copy.raidDate, copy.archived
       LL.FixLedger(L)
+      LL.KeepNameUnique(L)
+      MergePaid(L, roster, payouts)
+      L.paidSynced, L.payHere = time(), nil
       for _, d in ipairs(L.drops) do
         if d.status == "pot" then d.status = "open"; reopened = reopened + 1 end
       end
       updated = updated + 1
     end
   end
+  LL.Drops.FileHeldTonight()
   LL.Log.Add("import", "updated", updated, "ledgers, reopened", reopened, "drops")
   return updated, reopened
 end
@@ -101,8 +153,8 @@ function Import.Command(rest)
     return LL.Error("Enable RaidPot and /reload first: its ledgers can only be read while it's enabled.")
   end
   if strlower(strtrim(rest or "")) == "update" then
-    LL.Glass.Confirm("Replace the items, sales, roster and payouts of your imported ledgers with RaidPot's current ones?\n\n"
-      .. "Loot and +1s are kept. Any pot changes you made to those ledgers in LootLedger are lost.", "Replace", UpdateAll)
+    LL.Glass.Confirm("Replace the items, sales and roster of your imported ledgers with RaidPot's current ones?\n\n"
+      .. "Loot, +1s and all payouts are kept. Any pot changes you made to those ledgers in LootLedger are lost.", "Replace", UpdateAll)
   else
     LL.Print(("Copied %d new ledger(s) from RaidPot. Use /ll import update to refresh ones you already have."):format(Import.New()))
     LL.Refresh()

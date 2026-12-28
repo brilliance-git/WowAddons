@@ -44,6 +44,11 @@ function Drops.FindOpen(L, link)
   end
 end
 
+function Drops.Listed(L, link)
+  local id = tonumber(link:match("item:(%d+)"))
+  for _, d in ipairs(L.drops) do if d.itemID == id then return d end end
+end
+
 -- Only undecided loot can be removed; undo the rest first, so counts and the pot stay right
 function Drops.Remove(L, d)
   local ok, i = Valid(L, d)
@@ -150,19 +155,32 @@ function Drops.TogglePlus(L, d)
   LL.Refresh()
 end
 
+-- An item was taken off the Pot tab: the unsold copies that came from here are undecided again
+function Drops.LeftPot(L, it)
+  local n = math.max(0, (it.qty or 0) - (it.sold or 0))
+  for _, d in ipairs(L.drops) do
+    if n > 0 and d.status == "pot" and d.itemID == it.itemID and d.name == it.name then
+      d.status = "open"
+      n = n - 1
+    end
+  end
+end
+
 -- Back to undecided. Out of the pot too, unless it has been sold.
 function Drops.Undo(L, d)
   if not Valid(L, d) or d.status == "open" then return end
   if d.status == "pot" then
     local found
-    for i, it in ipairs(L.items) do
-      if it.itemID == d.itemID and it.name == d.name then
-        found = true
-        if (it.qty or 0) > (it.sold or 0) then
-          it.qty = it.qty - 1
-          if it.qty <= 0 then table.remove(L.items, i) end
-          found = "removed"
-          break
+    for _, kept in ipairs({ false, true }) do -- the row for sale first, a kept one only if there's no other
+      for i, it in ipairs(L.items) do
+        if found ~= "removed" and it.itemID == d.itemID and it.name == d.name and (it.kept or false) == kept then
+          found = true
+          if (it.qty or 0) > (it.sold or 0) then
+            it.qty = it.qty - 1
+            if it.qty <= 0 then table.remove(L.items, i) end
+            found = "removed"
+            break
+          end
         end
       end
     end
@@ -174,6 +192,7 @@ function Drops.Undo(L, d)
     LL.Print(("|cffff9933%s was already given %s. Get it back before you award it again.|r"):format(winner, d.link))
   end
   d.status = "open"
+  d.notLooted = nil
   d.winner, d.class, d.roll, d.spec, d.plus, d.delivered, d.awardedAt = nil, nil, nil, nil, nil, nil, nil
   if winner then
     TrimAdjust(L, winner)
@@ -230,6 +249,11 @@ local ALWAYS = { [17966] = true } -- Onyxia Hide Backpack (uncommon)
 
 -- Loot picked up before tonight's ledger exists waits in LL.db.held
 local HELD_FOR = 12 * 3600
+function Drops.FileHeldTonight()
+  local L = LL.db.held and LL.RaidLedger()
+  if L then Drops.FileHeld(L) end
+end
+
 function Drops.FileHeld(L)
   local held = LL.db.held
   if not held or not LL.IsTonight(L) then return end
@@ -239,9 +263,23 @@ function Drops.FileHeld(L)
     if time() - h.ts < HELD_FOR then
       Drops.Add(L, h.link, true)
       n = n + 1
+    else
+      LL.Log.Warn("loot", "held too long, dropped:", h.link)
     end
   end
   if n > 0 then LL.Print(("Added %d item(s) you looted before starting %s."):format(n, L.name)) end
+end
+
+-- Rolled off the corpse and picked up afterwards: that's the copy already awarded
+local function TookAwarded(L, link)
+  local id = tonumber(link:match("item:(%d+)"))
+  for _, d in ipairs(L.drops) do
+    if d.notLooted and d.status == "awarded" and d.itemID == id then
+      d.notLooted = nil
+      LL.Log.Add("loot", link, "is the one awarded to", d.winner)
+      return true
+    end
+  end
 end
 
 local warnedHidden
@@ -265,13 +303,19 @@ ev:SetScript("OnEvent", function(_, _, msg)
   local L = LL.RaidLedger()
   if not L then
     local held = {}
-    for _, h in ipairs(LL.db.held or {}) do if time() - h.ts < HELD_FOR then held[#held + 1] = h end end
+    for _, h in ipairs(LL.db.held or {}) do
+      if time() - h.ts < HELD_FOR then held[#held + 1] = h
+      else LL.Log.Warn("loot", "held too long, dropped:", h.link) end
+    end
     LL.db.held = held
     for _ = 1, count do held[#held + 1] = { link = link, ts = time() } end
     LL.Log.Add("loot", "no ledger for today, holding", link, "x", count)
     LL.Print(("|cffff9933No ledger is dated today.|r %s will be added when you start one: /ll new <group name>."):format(link))
     return
   end
-  for _ = 1, count do Drops.Add(L, link, true) end
+  Drops.FileHeldTonight()
+  for _ = 1, count do
+    if not TookAwarded(L, link) then Drops.Add(L, link, true) end
+  end
   LL.Print(("Loot: %s%s"):format(link, count > 1 and " x" .. count or ""))
 end)

@@ -34,7 +34,7 @@ local function BuildUI()
   slot:SetScript("OnReceiveDrag", TakeCursorItem)
   slot:SetScript("OnClick", function(_, button)
     if TakeCursorItem() then return end
-    if button == "RightButton" then Roll.Clear() end
+    if button == "RightButton" then Roll.AskClear() end
   end)
   slot:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -81,7 +81,7 @@ local function BuildUI()
 
   local clear = Glass.Button(f, "Clear", 80)
   clear:SetPoint("LEFT", award, "RIGHT", 6, 0)
-  clear:SetScript("OnClick", Roll.Clear)
+  clear:SetScript("OnClick", Roll.AskClear)
 
   -- Options row
   local durLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")

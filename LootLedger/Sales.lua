@@ -77,7 +77,14 @@ function Sales.OnTake(index)
   local L, it = Sales.Match(sale.item)
   LL.Log.Add("sales", "mail gold:", sale.item, "x", sale.count or 1, "net", sale.net, "->", L and L.name or "not on a ledger")
   if not L then return end
-  local count = sale.count or 1
+  local count, left = sale.count or 1, LL.ItemRemaining(it)
+  if count > left then
+    -- Part of the stack was your own: only the ledger's share goes to the pot
+    LL.Print(("%s sold as a stack of %d, but %s only has %d left. Only that part is credited."):format(it.link or sale.item, count, L.name, left))
+    local net = math.floor(sale.net * left / count)
+    sale.gross = math.floor(sale.gross * left / count)
+    sale.net, sale.cut, sale.count, count = net, sale.gross - net, left, left
+  end
   it.sold = math.min(it.qty, (it.sold or 0) + count)
   it.net = (it.net or 0) + sale.net
   L.sales[#L.sales + 1] = {
@@ -93,7 +100,7 @@ function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
   for _, it in ipairs(L.items) do
-    if it.name == s.item then
+    if it.name == s.item and (it.sold or 0) > 0 then
       it.sold = math.max(0, (it.sold or 0) - (s.count or 1))
       it.net = math.max(0, (it.net or 0) - (s.net or 0))
       break
@@ -140,7 +147,11 @@ function Sales.OnVendor(bag, slot)
   if not name then return end
   local ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local sellPrice = ItemInfo and select(11, ItemInfo(link))
-  if not sellPrice or sellPrice <= 0 then return end -- merchant won't buy it
+  if not sellPrice then
+    if Sales.Match(name) then LL.Error(("Couldn't get the vendor price of %s, so it isn't credited. Add it with /ll income."):format(link)) end
+    return
+  end
+  if sellPrice <= 0 then return end -- merchant won't buy it
 
   local L, it = Sales.Match(name)
   if not L then return end

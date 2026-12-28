@@ -206,13 +206,20 @@ local function UniqueName(group, ts, except)
   return name
 end
 
+-- An imported ledger can have the name of one that's already here
+function LL.KeepNameUnique(L)
+  if NameTaken(L.name, L) then L.name = UniqueName(L.group or L.name, LL.RaidDate(L), L) end
+end
+
 -- Change a ledger's group name and/or raid date (nil keeps the current value)
 function LL.EditLedger(L, group, ts)
   if not L then return LL.Error("No ledger selected.") end
+  if LL.db.ledgers[L.id] ~= L then return LL.Error("That ledger was deleted.") end
   group = group and strtrim(group) or L.group
   if group == "" then return LL.Error("The group name can't be empty.") end
   ts = ts or LL.RaidDate(L)
   local old = L.name
+  LL.Log.Add("ledger", "edited", old, "| group", group, "date", date("%Y-%m-%d", ts))
   L.group, L.raidDate = group, ts
   L.name = UniqueName(group, ts, L)
   if L.name ~= old then LL.Print(("Renamed |cffffff00%s|r to |cffffff00%s|r."):format(old, L.name)) end
@@ -256,6 +263,7 @@ end
 function LL.SetArchived(L, flag)
   L.archived = flag and true or false
   LL.Log.Add("ledger", L.archived and "archived" or "unarchived", L.name)
+  LL.Drops.FileHeldTonight()
   LL.Refresh()
 end
 
@@ -301,6 +309,7 @@ end
 
 function LL.RemoveItem(L, index)
   local it = table.remove(L.items, index)
+  if it then LL.Drops.LeftPot(L, it) end
   LL.Log.Add("pot", "removed", it and it.link, "x", it and it.qty, "sold", it and it.sold, "from", L.name)
   LL.Refresh()
 end
@@ -481,7 +490,7 @@ SlashCmdList.LOOTLEDGER = LL.Log.Guard("/ll", function(msg)
   elseif cmd == "roll" then
     local link = LL.FindItemLink(rest)
     if link then
-      if LL.Roll.SetItem(link) then LL.Roll.Start() end
+      LL.Roll.SetItem(link, nil, nil, true)
     else
       LL.Roll.ToggleWindow()
     end
@@ -522,7 +531,7 @@ SlashCmdList.LOOTLEDGER = LL.Log.Guard("/ll", function(msg)
   elseif cmd == "add" then
     local link = LL.FindItemLink(rest)
     if not link then return LL.Error("Usage: /ll add <shift-click item> [x3]") end
-    local qty = rest:gsub(link:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"), ""):match("(%d+)")
+    local qty = rest:gsub("|H.-|h.-|h", ""):gsub("|c[^|]*", ""):gsub("|r", ""):match("(%d+)")
     LL.AddItem(LL.Current(), link, qty)
   elseif cmd == "snapshot" then
     LL.Snapshot(LL.Current())
@@ -568,6 +577,12 @@ login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function()
   if not LL.db then return end
   LL.Import.Auto()
+  LL.Import.SyncPaid()
+  LL.Drops.FileHeldTonight()
+  if LL.db.pendingPay then
+    LL.Print(("|cffff9933The mail of %s to %s was never confirmed.|r Open a mailbox and use the payout panel to say whether it went out."):format(
+      LL.Money(LL.db.pendingPay.amount), LL.db.pendingPay.name))
+  end
   if LL.db.rolling then
     LL.Print(("|cffff9933The roll for %s was cut off by a reload or logout and its rolls are lost.|r Roll it again from the Loot tab."):format(LL.db.rolling))
     LL.db.rolling = nil
@@ -577,3 +592,8 @@ login:SetScript("OnEvent", function()
   end
   LL.Refresh()
 end)
+
+-- Last look at RaidPot's payouts before it may be switched off
+local logout = CreateFrame("Frame")
+logout:RegisterEvent("PLAYER_LOGOUT")
+logout:SetScript("OnEvent", function() if LL.db then LL.Import.SyncPaid() end end)

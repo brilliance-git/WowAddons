@@ -62,8 +62,8 @@ local function Build()
   open:SetPoint("BOTTOM", 0, 8)
   open:SetScript("OnClick", function() if not LootLedgerFrame:IsShown() then LL.ToggleWindow() end end)
 
-  MailFrame:HookScript("OnShow", function() LL.mailOpen = true LL.Refresh() end)
-  MailFrame:HookScript("OnHide", function() LL.mailOpen = false panel:Hide() end)
+  MailFrame:HookScript("OnShow", LL.Log.Guard("MailFrame:OnShow", function() LL.mailOpen = true LL.Refresh() end))
+  MailFrame:HookScript("OnHide", LL.Log.Guard("MailFrame:OnHide", function() LL.mailOpen = false panel:Hide() end))
   LL.mailOpen = MailFrame:IsShown()
 end
 
@@ -89,12 +89,17 @@ local function Update()
     r.amount:SetText(LL.Money(queue[i].owed))
   end, L and "Everyone is paid up." or "")
 
-  local sending = LL.Payout.sending
+  local pending = LL.db.pendingPay
+  local sending = LL.Payout.sending and pending
   local first = queue[1]
   if sending then
-    panel.send:SetText("Sending to " .. sending.member.name .. "...")
+    panel.send:SetText("Sending to " .. sending.name .. "...")
     panel.send:Disable()
     panel.status:SetText("Waiting for the server to confirm.")
+  elseif pending then
+    panel.send:SetText("Did " .. pending.name .. "'s mail go out?")
+    panel.send:Enable()
+    panel.status:SetText("|cffff9933The last mail was never confirmed. Answer that before paying anyone else.|r")
   elseif first then
     panel.send:SetText(("Send %s to %s"):format(LL.MoneyPlain(first.owed), first.member.name))
     local enough = GetMoney() >= first.owed + LL.MAIL_COST

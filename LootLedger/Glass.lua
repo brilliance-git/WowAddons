@@ -248,7 +248,8 @@ end
 -- protected actions, so addon code there can get those blocked, and its
 -- callbacks would run outside our log.
 local ask
-function Glass.Confirm(text, yes, onYes)
+-- The second button only closes it unless no / onNo are given.
+function Glass.Confirm(text, yes, onYes, no, onNo)
   if not ask then
     ask = Glass.Window("LootLedgerConfirm", "LootLedger", 340, 170)
     ask:SetPoint("CENTER", 0, 120)
@@ -260,9 +261,8 @@ function Glass.Confirm(text, yes, onYes)
     ask.text:SetSpacing(2)
     ask.yes = Glass.Button(ask, "", 100)
     ask.yes:SetPoint("BOTTOMRIGHT", ask, "BOTTOM", -4, 12)
-    local no = Glass.Button(ask, CANCEL, 100)
-    no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 12)
-    no:SetScript("OnClick", function() ask:Hide() end)
+    ask.no = Glass.Button(ask, CANCEL, 100)
+    ask.no:SetPoint("BOTTOMLEFT", ask, "BOTTOM", 4, 12)
   end
   ask.text:SetText(text)
   ask.yes:SetText(yes)
@@ -270,6 +270,12 @@ function Glass.Confirm(text, yes, onYes)
     ask:Hide()
     LL.Log.Add("confirm", yes)
     onYes()
+  end)
+  ask.no:SetText(no or CANCEL)
+  ask.no:SetScript("OnClick", function()
+    ask:Hide()
+    LL.Log.Add("confirm", no or "cancelled")
+    if onNo then onNo() end
   end)
   ask:Show()
 end
