@@ -584,8 +584,9 @@ function LL.ExportText(L)
   local won = {}
   for _, d in ipairs(L.drops) do
     if d.status == "awarded" then
-      won[#won + 1] = ("  [%s] - %s%s%s"):format(d.name, d.winner,
-        d.spec and (" (%s %d)"):format(d.spec, d.roll) or "", d.plus and " +1" or "")
+      won[#won + 1] = ("  [%s] - %s%s%s%s"):format(d.name, d.winner,
+        d.spec and (" (%s %d)"):format(d.spec, d.roll) or "", d.plus and " +1" or "",
+        d.delivered and "" or " (not traded yet)")
     end
   end
   if #won > 0 then

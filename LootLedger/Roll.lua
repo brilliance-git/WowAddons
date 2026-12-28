@@ -27,6 +27,7 @@ local state = {
 }
 Roll.state = state
 local counter = 0
+local JUST_CLOSED = 2 -- seconds after the timer ends in which Start is ignored
 
 local function PlainText(msg)
   return (msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|cn[^:|]*:", "")
@@ -100,6 +101,15 @@ end
 local function ResetRolls()
   state.rolls, state.byName = {}, {}
   state.selected, state.awardedTo = nil, nil
+  state.tied, state.tieSpec, state.before = nil, nil, nil
+  state.hidden = false
+end
+
+-- Valid rolls that no award has used yet
+local function HasRolls()
+  Roll.Sort()
+  local best = state.rolls[1]
+  return not state.awardedTo and best ~= nil and best.spec ~= nil
 end
 
 -- ledger and drop come from the Loot tab; without them tonight's ledger is used
@@ -116,9 +126,16 @@ function Roll.SetItem(link, ledger, drop)
   if not LL.IsTonight(ledger) then
     LL.Print(("|cffff9933This roll goes on %s, which isn't dated today.|r"):format(ledger.name))
   end
+  if drop and drop == state.drop and HasRolls() then
+    -- The same item again, e.g. after Undo: its rolls still stand
+    LL.Refresh()
+    if Roll.ShowWindow then Roll.ShowWindow() end
+    return true
+  end
   state.link, state.ledger = link, ledger
   state.drop = drop or LL.Drops.FindOpen(ledger, link)
   state.givePlus = true
+  state.timedOutAt = nil
   ResetRolls()
   LL.Log.Add("roll", "loaded", link, "on", ledger.name)
   if Roll.ShowWindow then Roll.ShowWindow() end
@@ -129,12 +146,24 @@ end
 function Roll.Stop(silent)
   if not state.active then return end
   state.active = false
+  LL.db.rolling = nil
   StopTicker()
   Roll.Sort()
+  if state.before and #(Roll.Top()) == 0 then
+    -- Nobody re-rolled the tie: back to the rolls that made it
+    state.rolls, state.byName = state.before.rolls, state.before.byName
+    state.tied, state.tieSpec, state.before = nil, nil, nil
+    Roll.Sort()
+  end
   LL.Log.Add("roll", "closed for", state.link, "| rolls", #state.rolls, "| first", table.concat((Roll.Top()), ", "))
   if not silent then
     local names, best = Roll.Top()
-    if #names == 0 then
+    if state.hidden then
+      -- Some system messages couldn't be read, so don't tell the raid who won
+      Announce("Rolling closed for " .. state.link .. " - some rolls may not have been read. Wait for the result.")
+      LL.Print(("|cffff9933Some chat was hidden from addons during this roll, so the list may be incomplete.|r First on the list: %s. Check chat, then Award, or roll again out of combat."):format(
+        #names > 0 and table.concat(names, ", ") or "nobody"))
+    elseif #names == 0 then
       Announce("Rolling closed for " .. state.link .. " - nobody rolled.")
     elseif #names == 1 then
       Announce(("Rolling closed for %s - first: %s (%s)"):format(state.link, names[1], Describe(best)))
@@ -145,18 +174,15 @@ function Roll.Stop(silent)
   LL.Refresh()
 end
 
-function Roll.Start()
-  if not state.link then return LL.Print("Load an item first: drag it onto the window, or press Roll on the Loot tab.") end
-  if state.active then return end
-  if LL.db.ledgers[state.ledger.id] ~= state.ledger then return LL.Error("That ledger was deleted. Load the item again.") end
-  if state.awardedTo then state.drop = LL.Drops.FindOpen(state.ledger, state.link) end -- the next copy
-  ResetRolls()
+-- Announces, opens the list and starts the timer
+local function Open(what)
   state.active = true
   state.warnedSecret, state.warnedNames = false, false
+  LL.db.rolling = state.link -- so a /reload can say what was lost
   local duration = tonumber(LL.db.duration) or 0
-  LL.Log.Add("roll", "started for", state.link, "timer", duration)
+  LL.Log.Add("roll", "started:", what, "| timer", duration)
+  Announce(what .. (duration > 0 and (" (%d sec)"):format(duration) or ""), true)
   if duration > 0 then
-    Announce(("Roll for %s - %s (%d sec)"):format(state.link, HOW_TO_ROLL, duration), true)
     state.endsAt = GetTime() + duration
     local warned = false
     state.ticker = C_Timer.NewTicker(0.25, function()
@@ -166,12 +192,57 @@ function Roll.Start()
         warned = true
         Announce("5 seconds left to roll for " .. state.link)
       end
-      if left <= 0 then Roll.Stop() elseif Roll.ShowTimeLeft then Roll.ShowTimeLeft(math.ceil(left)) end
+      if left <= 0 then
+        state.timedOutAt = GetTime()
+        Roll.Stop()
+      elseif Roll.ShowTimeLeft then
+        Roll.ShowTimeLeft(math.ceil(left))
+      end
     end)
-  else
-    Announce(("Roll for %s - %s"):format(state.link, HOW_TO_ROLL), true)
   end
   LL.Refresh()
+end
+
+-- The names in a tie that still needs deciding, or nil
+function Roll.Tie()
+  if state.active or state.awardedTo or state.selected then return nil end
+  local names, best = Roll.Top()
+  if #names > 1 then return names, best end
+end
+
+-- Only the tied players roll again, on the same range
+function Roll.RerollTie()
+  local names, best = Roll.Tie()
+  if not names then return end
+  local before = { rolls = state.rolls, byName = state.byName }
+  local spec = best.spec
+  ResetRolls()
+  state.before, state.tieSpec, state.tied = before, spec, {}
+  for _, n in ipairs(names) do state.tied[n] = true end
+  Open(("Tie for %s: %s roll again - /roll %d"):format(state.link, table.concat(names, " and "), spec == "MS" and 100 or 99))
+end
+
+-- sure = true skips the question about throwing away rolls
+function Roll.Start(sure)
+  if not state.link then return LL.Print("Load an item first: drag it onto the window, or press Roll on the Loot tab.") end
+  if state.active then return end
+  if LL.db.ledgers[state.ledger.id] ~= state.ledger then return LL.Error("That ledger was deleted. Load the item again.") end
+  if not sure and not state.awardedTo and state.timedOutAt and GetTime() - state.timedOutAt < JUST_CLOSED then
+    return LL.Log.Add("roll", "Start ignored: the timer had only just ended") -- meant to be Stop
+  end
+  if sure ~= true and HasRolls() then
+    return LL.Glass.Confirm(("Roll %s again?\n\nThe rolls in the list haven't been awarded and will be thrown away."):format(state.link),
+      "Roll again", function() if HasRolls() and not state.active then Roll.Start(true) end end)
+  end
+  if state.awardedTo then -- the next copy
+    local copy = LL.Drops.FindOpen(state.ledger, state.link)
+    if not copy then
+      return LL.Print(("No more %s to roll. If you have another, add it on the Loot tab first."):format(state.link))
+    end
+    state.drop, state.givePlus = copy, true
+  end
+  ResetRolls()
+  Open(("Roll for %s - %s"):format(state.link, HOW_TO_ROLL))
 end
 
 function Roll.OnRoll(name, roll, low, high)
@@ -189,7 +260,12 @@ function Roll.OnRoll(name, roll, low, high)
     LL.Log.Add("roll", "ignored", name, roll, "- not in the group")
     return
   end
+  if state.tied and not state.tied[name] then
+    LL.Log.Add("roll", "ignored", name, roll, "- not in the tie")
+    return
+  end
   local spec = low == 1 and SPEC_BY_HIGH[high] or nil
+  if state.tieSpec and spec ~= state.tieSpec then spec = nil end
   local existing = state.byName[name]
   if existing then
     -- The first valid roll counts; a wrong-range roll can be corrected once.
@@ -224,7 +300,7 @@ function Roll.Award()
     local names = Roll.Top()
     if #names == 0 then return LL.Print("No valid rolls. Click a name in the list to award anyway, or send the item to the pot.") end
     if #names > 1 then
-      return LL.Print("Tie between " .. table.concat(names, ", ") .. ". Click a name in the list, then Award.")
+      return LL.Print("Tie between " .. table.concat(names, ", ") .. ". Press Re-roll tie, or click a name in the list and Award.")
     end
     winner = names[1]
   end
@@ -233,7 +309,12 @@ function Roll.Award()
 
   local d = state.drop
   if not (LL.Drops.Valid(L, d) and d.status == "open") then
-    d = LL.Drops.FindOpen(L, state.link) or LL.Drops.Add(L, state.link, true)
+    local listed = d ~= nil
+    d = LL.Drops.FindOpen(L, state.link)
+    if not d and listed then
+      return LL.Error("That item isn't undecided any more. Undo it on the Loot tab first.")
+    end
+    d = d or LL.Drops.Add(L, state.link, true) -- rolled without being on the Loot tab
   end
   state.drop, state.awardedTo = d, winner
   if not LL.Drops.Award(L, d, winner, r.class, r.roll, r.spec, plus) then
@@ -243,6 +324,12 @@ function Roll.Award()
   Announce(("%s wins %s (%s)%s"):format(winner, state.link, Describe(r),
     plus and (" - now at +" .. LL.Drops.Plus(L, winner)) or ""), true)
   LL.Trade.Open(winner)
+end
+
+-- The Loot tab took this award back: the rolls stand, so someone else can have it
+function Roll.Undone(d)
+  if state.drop ~= d or not state.awardedTo or state.active then return end
+  state.awardedTo, state.selected = nil, nil
 end
 
 function Roll.Clear()
@@ -264,6 +351,7 @@ ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:SetScript("OnEvent", function(_, _, msg)
   if not state.active then return end
   if LL.Util.IsSecret(msg) then
+    state.hidden = true
     LL.Log.Add("roll", "a system message was hidden by the game")
     if not state.warnedSecret then
       state.warnedSecret = true

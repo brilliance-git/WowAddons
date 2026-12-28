@@ -216,6 +216,7 @@ function LL.EditLedger(L, group, ts)
   L.group, L.raidDate = group, ts
   L.name = UniqueName(group, ts, L)
   if L.name ~= old then LL.Print(("Renamed |cffffff00%s|r to |cffffff00%s|r."):format(old, L.name)) end
+  LL.Drops.FileHeld(L)
   LL.Refresh()
   return true
 end
@@ -239,6 +240,7 @@ function LL.NewLedger(group, ts)
   }
   LL.db.ledgers[id] = L
   LL.Print("Created ledger |cffffff00" .. name .. "|r.")
+  LL.Drops.FileHeld(L)
   LL.SetCurrent(L)
   return L
 end
@@ -566,6 +568,10 @@ login:RegisterEvent("PLAYER_LOGIN")
 login:SetScript("OnEvent", function()
   if not LL.db then return end
   LL.Import.Auto()
+  if LL.db.rolling then
+    LL.Print(("|cffff9933The roll for %s was cut off by a reload or logout and its rolls are lost.|r Roll it again from the Loot tab."):format(LL.db.rolling))
+    LL.db.rolling = nil
+  end
   if LL.RaidPotLoaded() then
     LL.Print("RaidPot is enabled too, so payouts are switched off here: nobody can be paid twice.")
   end

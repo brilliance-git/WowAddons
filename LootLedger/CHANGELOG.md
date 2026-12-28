@@ -1,5 +1,18 @@
 # LootLedger changelog
 
+## 0.3.0
+Fixes from a simulated Onyxia loot night:
+- A stack is no longer traded whole when fewer were won: you're asked to split it. Winning a whole stack marks all of it given.
+- After Undo, the same rolls can go to the next player.
+- **Re-roll tie**: only the tied players roll again.
+- Start asks before throwing away rolls, and is ignored for 2 seconds after the timer ends, so a late click on Stop can't restart the roll. It no longer invents a copy when none are left.
+- A +1 removed by hand can't cancel a later win once the first award is undone. **Give +1** is ticked again for each copy.
+- If the game hides chat during a roll, the raid isn't told a result that may be wrong.
+- The Onyxia Hide Backpack is always captured. Loot picked up before the ledger exists is held and added when you start it.
+- Loot awarded while the winner's trade is open is added to it. Archived ledgers still hand out loot they owe.
+- You're told when a `/reload` cut off a roll, when an undone item was already handed over, and when the game hides who you're trading with.
+- A typed timer value counts without pressing Enter. The export marks loot that hasn't been traded yet.
+
 ## 0.2.0
 - Glass look on every window, matching BiS Tracker, LFG Rivals and Character To-Do, with a green accent. `/ll opacity 20-100` sets how solid it is.
 - New ledger, delete and import questions use LootLedger's own windows instead of Blizzard's pop-ups, which are shared with protected actions. A new ledger's date can be set when you create it.

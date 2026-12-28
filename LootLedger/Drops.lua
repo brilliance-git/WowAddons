@@ -71,6 +71,14 @@ function Drops.Plus(L, name)
   return math.max(0, Earned(L, key) + (L.plusAdjust[key] or 0))
 end
 
+-- A correction can't take away more than was earned, or it would swallow the
+-- player's next +1 once the award it corrected is gone.
+local function TrimAdjust(L, name)
+  local key = LL.NameKey(name)
+  local adjust, earned = L.plusAdjust[key], Earned(L, key)
+  if adjust and earned + adjust < 0 then L.plusAdjust[key] = earned > 0 and -earned or nil end
+end
+
 function Drops.AdjustPlus(L, name, delta)
   local key = LL.NameKey(name)
   if key == "" then return end
@@ -137,6 +145,7 @@ end
 function Drops.TogglePlus(L, d)
   if not Valid(L, d) or d.status ~= "awarded" then return end
   d.plus = not d.plus
+  TrimAdjust(L, d.winner)
   LL.Log.Add("plus", d.link, "for", d.winner, d.plus and "counts" or "doesn't count", "| now at", Drops.Plus(L, d.winner))
   LL.Refresh()
 end
@@ -160,8 +169,16 @@ function Drops.Undo(L, d)
     if found == true then return LL.Error(d.name .. " has already been sold from the pot. Remove the sale on the Money tab first.") end
   end
   LL.Log.Add("loot", "undo", d.status, d.link, d.winner)
+  local winner = d.winner
+  if d.status == "awarded" and d.delivered and not LL.IsMe(winner) then
+    LL.Print(("|cffff9933%s was already given %s. Get it back before you award it again.|r"):format(winner, d.link))
+  end
   d.status = "open"
   d.winner, d.class, d.roll, d.spec, d.plus, d.delivered, d.awardedAt = nil, nil, nil, nil, nil, nil, nil
+  if winner then
+    TrimAdjust(L, winner)
+    LL.Roll.Undone(d)
+  end
   LL.Refresh()
 end
 
@@ -208,7 +225,26 @@ function Drops.ParseLoot(msg)
   if link then return link, tonumber(n) or 1 end
 end
 
-local warnedNoLedger, warnedHidden
+-- Captured whatever the quality limit: raid loot people roll for
+local ALWAYS = { [17966] = true } -- Onyxia Hide Backpack (uncommon)
+
+-- Loot picked up before tonight's ledger exists waits in LL.db.held
+local HELD_FOR = 12 * 3600
+function Drops.FileHeld(L)
+  local held = LL.db.held
+  if not held or not LL.IsTonight(L) then return end
+  LL.db.held = nil
+  local n = 0
+  for _, h in ipairs(held) do
+    if time() - h.ts < HELD_FOR then
+      Drops.Add(L, h.link, true)
+      n = n + 1
+    end
+  end
+  if n > 0 then LL.Print(("Added %d item(s) you looted before starting %s."):format(n, L.name)) end
+end
+
+local warnedHidden
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("CHAT_MSG_LOOT")
 ev:SetScript("OnEvent", function(_, _, msg)
@@ -224,15 +260,16 @@ ev:SetScript("OnEvent", function(_, _, msg)
   local link, count = Drops.ParseLoot(msg)
   if not link then return end
   local q = Quality(link)
-  if q and q < LL.db.quality then return LL.Log.Debug("loot", "below the quality limit:", link, q) end
+  if q and q < LL.db.quality and not ALWAYS[tonumber(link:match("item:(%d+)"))] then return LL.Log.Debug("loot", "below the quality limit:", link, q) end
   if not q then LL.Log.Warn("loot", "unknown quality, added anyway:", link) end
   local L = LL.RaidLedger()
   if not L then
-    LL.Log.Add("loot", "no ledger for today, skipped", link)
-    if not warnedNoLedger then
-      warnedNoLedger = true
-      LL.Print("|cffff9933No ledger is dated today, so loot isn't being tracked.|r Start one with /ll new <group name>.")
-    end
+    local held = {}
+    for _, h in ipairs(LL.db.held or {}) do if time() - h.ts < HELD_FOR then held[#held + 1] = h end end
+    LL.db.held = held
+    for _ = 1, count do held[#held + 1] = { link = link, ts = time() } end
+    LL.Log.Add("loot", "no ledger for today, holding", link, "x", count)
+    LL.Print(("|cffff9933No ledger is dated today.|r %s will be added when you start one: /ll new <group name>."):format(link))
     return
   end
   for _ = 1, count do Drops.Add(L, link, true) end

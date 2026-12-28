@@ -2,7 +2,7 @@
 
 One ledger per raid: track the loot, roll it off with +1 priority, trade the winner, and split the pot from everything sold. It combines [RaidPot](../RaidPot/README.md) and [QuickRoll](../QuickRoll/README.md).
 
-Version 0.2.0 (test version) · interface 16001 (WoW Forever 1.60.1)
+Version 0.3.0 (test version) · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -22,11 +22,11 @@ To switch over for good: finish any RaidPot payouts, run `/ll import update`, lo
 ## Use
 
 1. **Start a ledger** for the raid: `/ll new <group name>`, then **Snapshot raid** on the Roster tab.
-2. **Loot** you pick up in a raid (rare or better) lands on the Loot tab as undecided. It goes on the ledger dated today, whichever one you're viewing. For each item choose:
+2. **Loot** you pick up in a raid (rare or better, and the Onyxia Hide Backpack) lands on the Loot tab as undecided. It goes on the ledger dated today, whichever one you're viewing. Loot picked up before you start one is held and added when you do. For each item choose:
    - **Roll:** opens the roll window. Press Start, then Award.
    - **To pot:** it will be sold for the raid. Its auction or vendor sale is credited to the pot.
    - **Keep:** neither.
-3. **Trade:** the item is put in the trade window when you trade the winner, up to 6 at a time.
+3. **Trade:** the item is put in the trade window when you trade the winner, up to 6 at a time. If your stack is bigger than what they won, you're asked to split it first.
 4. **Pot, payouts, export:** as in RaidPot.
 
 ## Who wins
@@ -36,8 +36,9 @@ Main spec is `/roll 100`, off spec is `/roll 99`. Each player's first MS or OS r
 1. MS rolls come before OS rolls.
 2. Among MS rolls, the fewest +1s comes first, and the highest roll decides between equal counts.
 3. OS rolls go by the roll alone.
+4. On a tie, **Re-roll tie** lets only the tied players roll again. You can also click a name and press Award.
 
-An MS win gives a +1; an OS win doesn't. Untick **Give +1** in the roll window to award without one, click **+1** on the Loot tab to change it later, or use **-** and **+** on the Roster tab. **Undo** takes back an award and its +1. Every new ledger starts at +0.
+An MS win gives a +1; an OS win doesn't. Untick **Give +1** in the roll window to award without one, click **+1** on the Loot tab to change it later, or use **-** and **+** on the Roster tab. **Undo** takes back an award and its +1, and keeps the rolls so you can award the next player. Every new ledger starts at +0.
 
 ## Commands
 

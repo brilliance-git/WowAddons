@@ -66,12 +66,17 @@ local function BuildUI()
   -- Buttons row 1
   local start = Glass.Button(f, "Start", 80)
   start:SetPoint("TOPLEFT", 14, -78)
-  start:SetScript("OnClick", function() if state.active then Roll.Stop() else Roll.Start() end end)
+  start:SetScript("OnClick", function()
+    f.dur:ClearFocus() -- takes a timer value that was typed without Enter
+    if state.active then Roll.Stop() else Roll.Start() end
+  end)
   f.start = start
 
   local award = Glass.Button(f, "Award", 80)
   award:SetPoint("LEFT", start, "RIGHT", 6, 0)
-  award:SetScript("OnClick", Roll.Award)
+  award:SetScript("OnClick", function()
+    if Roll.Tie() then Roll.RerollTie() else Roll.Award() end
+  end)
   f.award = award
 
   local clear = Glass.Button(f, "Clear", 80)
@@ -193,6 +198,7 @@ local function Update()
 
   Roll.Sort()
   local names = Roll.Top()
+  UI.award:SetText(Roll.Tie() and "Re-roll tie" or "Award")
   for i, r in ipairs(state.rolls) do
     local row = GetRow(i)
     row.who = r.name
