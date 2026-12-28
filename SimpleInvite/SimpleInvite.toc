@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Simple Invite
-## Notes: Auto-invites anyone who whispers you the keyword (default "inv") and sorts raid groups by spec and party buffs. /si help
+## Notes: Auto-invites anyone who whispers you something starting with the keyword (default "inv") and sorts raid groups by spec and party buffs. /si help
 ## Author: brilliance-git
-## Version: 1.2.3
+## Version: 1.2.4
 ## Category: Custom
 ## IconTexture: Interface\Icons\INV_Letter_15
 ## SavedVariables: SimpleInviteDB

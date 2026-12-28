@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.4
+- A whisper only has to start with the keyword: `invite`, `inv pls` and `INV me` now work, not just `inv`.
+
 ## 1.2.3
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - `/si minimap` hides or shows the button, like the other addons. `/si button` still works.
