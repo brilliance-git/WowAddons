@@ -203,7 +203,6 @@ function Core.BuildList(opts)
   local myName = ns.Util.UnitFullName("player")
   local profile, dungeon = Core.CurrentProfile()
   local lo, hi = Core.LevelWindow()
-  local wantDungeon = dungeon and ns.Journal.Find(dungeon)
   local out, hidden = {}, 0
 
   Sources.Prune()
@@ -217,7 +216,7 @@ function Core.BuildList(opts)
     if keep and lo and e.level and (e.level < lo or e.level > hi) then
       filtered = "level " .. e.level .. " is outside " .. lo .. "-" .. hi
       why = (e.level < lo and "too low" or "too high") .. " (" .. lo .. "-" .. hi .. ")"
-    elseif keep and wantDungeon and e.dungeon and e.dungeon ~= wantDungeon then
+    elseif keep and dungeon and e.dungeon and not ns.Journal.Covers(dungeon, e.dungeon) then
       filtered = "asking for " .. e.dungeon      -- chat LFG naming another dungeon
       why = "wants " .. e.dungeon
     elseif keep and social and social.avoid then

@@ -210,16 +210,7 @@ Lists.ownedFn = function()
   return out
 end
 Lists.nameOf = function(id) return (getInfo(id)) end
-local qualityByID = C_Item and C_Item.GetItemQualityByID
-Lists.qualityOf = function(id)
-  if qualityByID then
-    local ok, q = pcall(qualityByID, id)
-    if ok and type(q) == "number" then return q end
-  end
-  local ok, name, _, q = pcall(getInfo, id)
-  if ok and name and type(q) == "number" then return q end
-  return nil
-end
+Lists.qualityOf = ns.JournalData.Quality
 
 -- /bis owned: what the addon thinks you have, per slot, and what it hides.
 function Core.ShowOwned()

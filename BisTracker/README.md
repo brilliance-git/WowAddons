@@ -19,6 +19,7 @@ Run `scripts\deploy.ps1 BisTracker` from the repo root (see the [repo README](..
 | `Minimap.lua` | Minimap button and keybinds (`Bindings.xml`) |
 | `Lists.lua` | The two lists: import parsing, slot groups, rank of an item on each list |
 | `Seed.lua` | Built-in lists (Warrior: Prot, Fury and Arms ordered by WoWSims sims, starting from the Wowhead WoW: Forever guides; built by `tools/bislists`) and each item's source |
+| `JournalData.lua` | Reads dungeons, wings and boss loot from ForeverDungeonJournal, shared with LFG Rivals (edit `shared/JournalData.lua`) |
 | `Sources.lua` | Who drops what: ForeverDungeonJournal boss loot plus drops you've seen |
 | `Core.lua` | Settings, events, loot and roll alerts, slash commands |
 | `Tooltip.lua` | Item tooltip lines and boss tooltip lines |

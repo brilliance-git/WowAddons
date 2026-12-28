@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.24.4
+- Dungeon names, boss loot and item quality are read through `JournalData.lua`, shared with LFG Rivals. Lists, drops and wings work as before.
+- New file: restart the game after updating.
+
 ## 1.24.3
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.
