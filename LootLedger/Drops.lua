@@ -47,7 +47,11 @@ end
 -- Only undecided loot can be removed; undo the rest first, so counts and the pot stay right
 function Drops.Remove(L, d)
   local ok, i = Valid(L, d)
-  if ok and d.status == "open" then table.remove(L.drops, i) LL.Refresh() end
+  if ok and d.status == "open" then
+    table.remove(L.drops, i)
+    LL.Log.Add("loot", "removed", d.link, "from", L.name)
+    LL.Refresh()
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -110,11 +114,31 @@ end
 
 function Drops.SendToPot(L, d)
   if not Valid(L, d) or d.status ~= "open" then return end
-  if LL.AddItem(L, d.link, 1) then d.status = "pot" LL.Refresh() end
+  if not LL.AddItem(L, d.link, 1) then return end
+  d.status = "pot"
+  LL.Log.Add("loot", d.link, "sent to the pot of", L.name)
+  LL.Refresh()
 end
 
 function Drops.Keep(L, d)
-  if Valid(L, d) and d.status == "open" then d.status = "kept" LL.Refresh() end
+  if not Valid(L, d) or d.status ~= "open" then return end
+  d.status = "kept"
+  LL.Log.Add("loot", d.link, "kept, in", L.name)
+  LL.Refresh()
+end
+
+function Drops.ToggleDelivered(L, d)
+  if not Valid(L, d) or d.status ~= "awarded" then return end
+  d.delivered = not d.delivered
+  LL.Log.Add("trade", d.link, "for", d.winner, "marked", d.delivered and "given" or "owed", "by hand")
+  LL.Refresh()
+end
+
+function Drops.TogglePlus(L, d)
+  if not Valid(L, d) or d.status ~= "awarded" then return end
+  d.plus = not d.plus
+  LL.Log.Add("plus", d.link, "for", d.winner, d.plus and "counts" or "doesn't count", "| now at", Drops.Plus(L, d.winner))
+  LL.Refresh()
 end
 
 -- Back to undecided. Out of the pot too, unless it has been sold.
@@ -200,7 +224,8 @@ ev:SetScript("OnEvent", function(_, _, msg)
   local link, count = Drops.ParseLoot(msg)
   if not link then return end
   local q = Quality(link)
-  if q and q < LL.db.quality then return end
+  if q and q < LL.db.quality then return LL.Log.Debug("loot", "below the quality limit:", link, q) end
+  if not q then LL.Log.Warn("loot", "unknown quality, added anyway:", link) end
   local L = LL.RaidLedger()
   if not L then
     LL.Log.Add("loot", "no ledger for today, skipped", link)

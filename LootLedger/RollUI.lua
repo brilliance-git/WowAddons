@@ -1,5 +1,6 @@
 local _, LL = ...
 local CreateFrame = LL.Log.CreateFrame   -- scripts on our frames log their errors
+local Glass = LL.Glass
 local Roll, state = LL.Roll, LL.Roll.state
 
 ---------------------------------------------------------------------------
@@ -9,31 +10,9 @@ local ROW_H = 16
 local UI
 
 local function BuildUI()
-  local f = CreateFrame("Frame", "LootLedgerRollFrame", UIParent, "BackdropTemplate")
-  f:SetSize(300, 380)
+  local f = Glass.Window("LootLedgerRollFrame", "LootLedger roll", 300, 380)
   f:SetPoint("CENTER", 0, 0)
   f:SetFrameStrata("DIALOG")
-  f:SetBackdrop({
-    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 16,
-    insets = { left = 4, right = 4, top = 4, bottom = 4 },
-  })
-  f:SetMovable(true)
-  f:EnableMouse(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  f:SetClampedToScreen(true)
-  f:Hide()
-  tinsert(UISpecialFrames, "LootLedgerRollFrame") -- Esc closes it
-
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  title:SetPoint("TOP", 0, -10)
-  title:SetText("LootLedger roll")
-
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", 2, 2)
 
   -- Item slot: drop an item here, or Alt+Click one anywhere.
   local slot = CreateFrame("Button", nil, f)
@@ -41,10 +20,8 @@ local function BuildUI()
   slot:SetPoint("TOPLEFT", 14, -32)
   slot.icon = slot:CreateTexture(nil, "ARTWORK")
   slot.icon:SetAllPoints()
-  local border = slot:CreateTexture(nil, "BACKGROUND")
-  border:SetTexture("Interface\\Buttons\\UI-EmptySlot")
-  border:SetSize(58, 58)
-  border:SetPoint("CENTER")
+  Glass.Inset(slot)
+  Glass.Hover(slot, 0.2)
   slot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   local function TakeCursorItem()
     local kind, _, link = GetCursorInfo()
@@ -87,17 +64,17 @@ local function BuildUI()
   f.status = status
 
   -- Buttons row 1
-  local start = LL.W.Button(f, "Start", 80)
+  local start = Glass.Button(f, "Start", 80)
   start:SetPoint("TOPLEFT", 14, -78)
   start:SetScript("OnClick", function() if state.active then Roll.Stop() else Roll.Start() end end)
   f.start = start
 
-  local award = LL.W.Button(f, "Award", 80)
+  local award = Glass.Button(f, "Award", 80)
   award:SetPoint("LEFT", start, "RIGHT", 6, 0)
   award:SetScript("OnClick", Roll.Award)
   f.award = award
 
-  local clear = LL.W.Button(f, "Clear", 80)
+  local clear = Glass.Button(f, "Clear", 80)
   clear:SetPoint("LEFT", award, "RIGHT", 6, 0)
   clear:SetScript("OnClick", Roll.Clear)
 
@@ -106,59 +83,41 @@ local function BuildUI()
   durLabel:SetPoint("TOPLEFT", 16, -110)
   durLabel:SetText("Timer (s):")
 
-  local dur = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-  dur:SetSize(30, 18)
-  dur:SetPoint("LEFT", durLabel, "RIGHT", 8, 0)
-  dur:SetAutoFocus(false)
+  local dur = Glass.EditBox(f, 34, 18)
+  dur:SetPoint("LEFT", durLabel, "RIGHT", 6, 0)
   dur:SetNumeric(true)
   dur:SetMaxLetters(3)
-  dur:SetScript("OnEditFocusLost", function(self)
-    LL.db.duration = tonumber(self:GetText()) or 0
+  dur:HookScript("OnEditFocusLost", function(self)
+    LL.SetOption("duration", tonumber(self:GetText()) or 0)
     self:SetText(tostring(LL.db.duration))
   end)
   dur:SetScript("OnEnterPressed", dur.ClearFocus)
-  dur:SetScript("OnEscapePressed", dur.ClearFocus)
   f.dur = dur
 
-  local auto = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-  auto:SetSize(22, 22)
-  auto:SetPoint("LEFT", dur, "RIGHT", 14, 0)
-  auto:SetScript("OnClick", function(self) LL.db.autoTrade = self:GetChecked() and true or false end)
-  local autoLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  autoLabel:SetPoint("LEFT", auto, "RIGHT", 2, 0)
-  autoLabel:SetText("Auto-trade")
-  f.auto = auto
+  f.auto = Glass.Check(f, "Auto-trade", function(on) LL.SetOption("autoTrade", on) end)
+  f.auto:SetPoint("LEFT", dur, "RIGHT", 14, 0)
 
-  local plus = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-  plus:SetSize(22, 22)
-  plus:SetPoint("LEFT", autoLabel, "RIGHT", 10, 0)
-  plus:SetScript("OnClick", function(self) state.givePlus = self:GetChecked() and true or false end)
-  plus:SetScript("OnEnter", function(self)
+  f.plus = Glass.Check(f, "Give +1", function(on)
+    state.givePlus = on
+    LL.Log.Add("roll", "give +1", on)
+  end)
+  f.plus:SetPoint("LEFT", f.auto.label, "RIGHT", 12, 0)
+  f.plus:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText("An MS win counts as +1. Untick to give this item without one.", nil, nil, nil, nil, true)
     GameTooltip:Show()
   end)
-  plus:SetScript("OnLeave", GameTooltip_Hide)
-  local plusLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  plusLabel:SetPoint("LEFT", plus, "RIGHT", 2, 0)
-  plusLabel:SetText("Give +1")
-  f.plus = plus
+  f.plus:SetScript("OnLeave", GameTooltip_Hide)
 
   -- Roll list
-  local listBg = CreateFrame("Frame", nil, f, "BackdropTemplate")
+  local listBg = CreateFrame("Frame", nil, f)
   listBg:SetPoint("TOPLEFT", 12, -132)
   listBg:SetPoint("BOTTOMRIGHT", -12, 30)
-  listBg:SetBackdrop({
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-  })
-  listBg:SetBackdropColor(0, 0, 0, 0.5)
+  Glass.Inset(listBg)
 
-  local scroll = CreateFrame("ScrollFrame", "LootLedgerRollScroll", listBg, "UIPanelScrollFrameTemplate")
+  local scroll = Glass.Scroll(listBg, ROW_H * 2)
   scroll:SetPoint("TOPLEFT", 6, -6)
-  scroll:SetPoint("BOTTOMRIGHT", -26, 6)
+  scroll:SetPoint("BOTTOMRIGHT", -16, 6)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(200, 1)
   scroll:SetScrollChild(content)
@@ -184,10 +143,10 @@ local function GetRow(i)
   row:SetHeight(ROW_H)
   row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
   row:SetPoint("RIGHT", UI.content, "RIGHT")
-  row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  Glass.Hover(row, 0.10)
   row.sel = row:CreateTexture(nil, "BACKGROUND")
   row.sel:SetAllPoints()
-  row.sel:SetColorTexture(1, 0.82, 0, 0.25)
+  row.sel:SetColorTexture(Glass.ACCENT[1], Glass.ACCENT[2], Glass.ACCENT[3], 0.25)
   row.value = LL.W.Label(row, "")
   row.value:SetPoint("RIGHT", -4, 0)
   row.plus = LL.W.Label(row, "")
@@ -199,6 +158,7 @@ local function GetRow(i)
   row:SetScript("OnClick", function(self)
     if state.awardedTo then return end
     state.selected = (state.selected ~= self.who) and self.who or nil
+    LL.Log.Add("roll", "picked by hand:", state.selected or "nobody")
     LL.Refresh()
   end)
   UI.rows[i] = row
@@ -276,6 +236,7 @@ end
 ---------------------------------------------------------------------------
 if HandleModifiedItemClick then
   hooksecurefunc("HandleModifiedItemClick", LL.Log.Guard("altClick", function(link)
+    LL.Log.Debug("click", link, "alt", IsAltKeyDown(), "shift", IsShiftKeyDown(), "ctrl", IsControlKeyDown())
     if not (link and IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()) then return end
     if LL.QuickRollLoaded() then return end
     link = LL.FindItemLink(link)

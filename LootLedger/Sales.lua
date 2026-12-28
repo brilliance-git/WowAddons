@@ -100,6 +100,7 @@ function Sales.RemoveSale(L, index)
     end
   end
   table.remove(L.sales, index)
+  LL.Log.Add("sales", "removed", s.item, "x", s.count or 1, "net", s.net, "from", L.name)
   LL.Refresh()
 end
 

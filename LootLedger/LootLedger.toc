@@ -2,7 +2,7 @@
 ## Title: LootLedger
 ## Notes: One ledger per raid: track loot, roll it off with +1 priority, trade the winner, and split the pot from everything sold.
 ## Author: brilliance-git
-## Version: 0.1.0
+## Version: 0.2.0
 ## Category: Custom
 ## IconTexture: Interface\AddOns\LootLedger\LootLedger
 ## OptionalDeps: RaidPot, QuickRoll
@@ -11,7 +11,9 @@
 
 Log.lua
 Util.lua
+MinimapButton.lua
 Core.lua
+Glass.lua
 Import.lua
 Drops.lua
 Sales.lua

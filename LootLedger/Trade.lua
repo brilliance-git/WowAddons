@@ -50,6 +50,7 @@ function Trade.Open(name)
   if TradeFrame and TradeFrame:IsShown() then return end
   local unit = LL.Util.FindInGroup(name)
   if unit and not InCombatLockdown() and CheckInteractDistance(unit, 2) then
+    LL.Log.Add("trade", "opening with", name)
     InitiateTrade(unit)
   else
     LL.Print(name .. " can't be traded right now. The item will be added when you trade them.")
@@ -116,11 +117,13 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
   if not LL.db then return end
   if event == "TRADE_SHOW" then
     partner, inWindow = Partner(), nil
+    LL.Log.Add("trade", "window opened with", partner or "(hidden)", "| owed", partner and #Trade.Owed(partner))
     if LL.db.autoTrade and partner and #Trade.Owed(partner) > 0 then C_Timer.After(0.3, Trade.Fill) end
   elseif event == "TRADE_ACCEPT_UPDATE" then
     -- Changing an item cancels both accepts, so whatever is in the
     -- window at the last accept is what changes hands
     a1, a2 = LL.Util.Plain(a1), LL.Util.Plain(a2)
+    LL.Log.Debug("trade", "accept", a1, a2)
     if a1 == 1 or a2 == 1 then
       inWindow = {}
       for i = 1, MAX_ITEMS do

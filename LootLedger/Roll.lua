@@ -131,6 +131,7 @@ function Roll.Stop(silent)
   state.active = false
   StopTicker()
   Roll.Sort()
+  LL.Log.Add("roll", "closed for", state.link, "| rolls", #state.rolls, "| first", table.concat((Roll.Top()), ", "))
   if not silent then
     local names, best = Roll.Top()
     if #names == 0 then
@@ -246,6 +247,7 @@ end
 
 function Roll.Clear()
   Roll.Stop(true)
+  LL.Log.Add("roll", "cleared", state.link)
   state.link, state.ledger, state.drop = nil, nil, nil
   ResetRolls()
   LL.Refresh()
@@ -262,6 +264,7 @@ ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:SetScript("OnEvent", function(_, _, msg)
   if not state.active then return end
   if LL.Util.IsSecret(msg) then
+    LL.Log.Add("roll", "a system message was hidden by the game")
     if not state.warnedSecret then
       state.warnedSecret = true
       LL.Print("|cffff9933The game is hiding system chat from addons right now (combat?), so /roll results can't be read. Roll out of combat.|r")

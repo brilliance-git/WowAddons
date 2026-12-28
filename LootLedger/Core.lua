@@ -81,7 +81,15 @@ local DEFAULTS = {
   autoTrade = true,  -- put awarded loot into the trade window
   capture = true,    -- add loot you pick up in a raid
   quality = 3,       -- lowest quality captured (3 = rare)
+  opacity = 80,      -- how solid the glass windows are, percent
 }
+
+function LL.SetOption(key, value)
+  if LL.db[key] == value then return end
+  LL.Log.Add("option", key, LL.db[key], "->", value)
+  LL.db[key] = value
+  LL.Refresh()
+end
 
 -- Fills in anything a ledger lacks, e.g. one copied from RaidPot
 function LL.FixLedger(L)
@@ -125,6 +133,7 @@ end
 
 function LL.SetCurrent(L)
   LL.db.current = L and L.id or nil
+  LL.Log.Add("ledger", "viewing", L and L.name)
   LL.Refresh()
 end
 
@@ -244,6 +253,7 @@ end
 
 function LL.SetArchived(L, flag)
   L.archived = flag and true or false
+  LL.Log.Add("ledger", L.archived and "archived" or "unarchived", L.name)
   LL.Refresh()
 end
 
@@ -288,7 +298,14 @@ function LL.AddItem(L, link, qty)
 end
 
 function LL.RemoveItem(L, index)
-  table.remove(L.items, index)
+  local it = table.remove(L.items, index)
+  LL.Log.Add("pot", "removed", it and it.link, "x", it and it.qty, "sold", it and it.sold, "from", L.name)
+  LL.Refresh()
+end
+
+function LL.ToggleItemKept(L, it)
+  it.kept = not it.kept
+  LL.Log.Add("pot", it.link, it.kept and "kept" or "for sale", "in", L.name)
   LL.Refresh()
 end
 
@@ -314,6 +331,7 @@ function LL.AddMember(L, name, keep)
   if LL.FindMember(L, name) then return nil end
   local m = { name = name, paid = 0, keep = keep and true or false }
   L.roster[#L.roster + 1] = m
+  LL.Log.Add("roster", "added", name, "to", L.name)
   return m
 end
 
@@ -342,6 +360,13 @@ function LL.RemoveMember(L, index)
     return LL.Error(m.name .. " has already been paid " .. LL.Money(m.paid) .. " from this ledger; can't remove them.")
   end
   table.remove(L.roster, index)
+  LL.Log.Add("roster", "removed", m.name, "from", L.name)
+  LL.Refresh()
+end
+
+function LL.ToggleMemberKeep(L, m)
+  m.keep = not m.keep
+  LL.Log.Add("roster", m.name, m.keep and "keeps their share" or "is paid by mail", "in", L.name)
   LL.Refresh()
 end
 
@@ -352,6 +377,13 @@ function LL.AddAdjust(L, amount, note)
   if not L then return LL.Error("Create a ledger first.") end
   if not amount or amount == 0 then return LL.Error("Enter an amount, e.g. 12g50s.") end
   L.adjust[#L.adjust + 1] = { amount = amount, note = note ~= "" and note or nil, ts = time() }
+  LL.Log.Add("money", amount > 0 and "income" or "expense", amount, note, "in", L.name)
+  LL.Refresh()
+end
+
+function LL.RemoveAdjust(L, index)
+  local a = table.remove(L.adjust, index)
+  LL.Log.Add("money", "removed", a and a.amount, a and a.note, "from", L.name)
   LL.Refresh()
 end
 
@@ -398,9 +430,10 @@ local QUALITIES = { uncommon = 2, rare = 3, epic = 4 }
 function LL.SetCapture(what)
   local db = LL.db
   if QUALITIES[what] then
-    db.capture, db.quality = true, QUALITIES[what]
+    LL.SetOption("capture", true)
+    LL.SetOption("quality", QUALITIES[what])
   elseif what == "on" or what == "off" then
-    db.capture = what == "on"
+    LL.SetOption("capture", what == "on")
   elseif what ~= "" then
     return LL.Error("Usage: /ll capture on | off | uncommon | rare | epic")
   end
@@ -425,6 +458,7 @@ local HELP = {
   "/ll stop | award | clear - stop the roll, award it, clear the window",
   "/ll loot <item link> - add an item to the loot list",
   "/ll capture [on | off | uncommon | rare | epic] - which raid loot is added by itself",
+  "/ll opacity <20-100> - how solid the glass windows are",
   "/ll import - copy new ledgers from RaidPot (import update refreshes the ones you have)",
   "/ll log - troubleshooting log (log clear | verbose | chat)",
   "/ll income <12g50s> [note]  /  /ll expense <5g> [note]",
@@ -434,6 +468,7 @@ SLASH_LOOTLEDGER1 = "/ll"
 SLASH_LOOTLEDGER2 = "/lootledger"
 SLASH_LOOTLEDGER3 = "/ledger"
 SlashCmdList.LOOTLEDGER = LL.Log.Guard("/ll", function(msg)
+  LL.Log.Debug("command", msg)
   msg = strtrim(msg or "")
   local cmd, rest = msg:match("^(%S+)%s*(.-)$")
   cmd = cmd and strlower(cmd) or ""
@@ -460,6 +495,12 @@ SlashCmdList.LOOTLEDGER = LL.Log.Guard("/ll", function(msg)
     LL.Drops.Add(LL.Current(), link)
   elseif cmd == "capture" then
     LL.SetCapture(strlower(strtrim(rest)))
+  elseif cmd == "opacity" then
+    local n = tonumber(rest)
+    if not n then return LL.Error("Usage: /ll opacity 20-100 (now " .. LL.db.opacity .. ")") end
+    LL.SetOption("opacity", math.max(20, math.min(100, math.floor(n))))
+    LL.Glass.ApplyOpacity()
+    LL.Print("Glass opacity " .. LL.db.opacity .. "%.")
   elseif cmd == "import" then
     LL.Import.Command(rest)
   elseif cmd == "new" then
@@ -508,8 +549,14 @@ boot:SetScript("OnEvent", function(self, _, name)
     LL.Log.Add("snapshot", "ledger", L and L.name, "of", #LL.Ledgers(true), "| pot", t.pot, "each", t.each, "owed", t.owed,
       "members", t.members, "| items", L and #L.items, "sales", L and #L.sales, "| mailbox open", LL.mailOpen,
       "| drops", L and #L.drops, "rolling", LL.Roll.state.active, "| RaidPot", LL.RaidPotLoaded(), "QuickRoll", LL.QuickRollLoaded())
+    local R, db = LL.Roll.state, LL.db
+    LL.Log.Add("snapshot", "item", R.link, "on", R.ledger and R.ledger.name, "rolls", #R.rolls, "picked", R.selected,
+      "awarded", R.awardedTo, "| still to trade", #LL.Trade.Owed(), "| tonight", (LL.RaidLedger() or {}).name)
+    LL.Log.Add("snapshot", "capture", db.capture, "quality", db.quality, "auto-trade", db.autoTrade, "timer", db.duration,
+      "opacity", db.opacity, "| raid", IsInRaid(), "group", IsInGroup(), "leader", UnitIsGroupLeader("player"))
   end
   LL.Log.Attach(LL.db, "/ll")
+  LL.Glass.ApplyOpacity()
   LL.Refresh()
 end)
 

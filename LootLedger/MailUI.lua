@@ -17,14 +17,8 @@ local function Build()
   toggle:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 0, -30)
   toggle:SetScript("OnClick", function() panel:SetShown(not panel:IsShown()) end)
 
-  panel = CreateFrame("Frame", "LootLedgerMailPanel", MailFrame, "BasicFrameTemplateWithInset")
-  panel:SetSize(290, 400)
+  panel = LL.Glass.Window("LootLedgerMailPanel", "LootLedger payout", 290, 400, MailFrame)
   panel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 0, -56)
-  panel:EnableMouse(true)
-  panel:Hide()
-  local title = panel.TitleText or W.Label(panel, "", "GameFontNormal")
-  if not panel.TitleText then title:SetPoint("TOP", 0, -5) end
-  title:SetText("LootLedger payout")
 
   local prev = W.Button(panel, "<", 24)
   prev:SetPoint("TOPLEFT", 12, -30)

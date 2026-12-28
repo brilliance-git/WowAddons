@@ -4,23 +4,11 @@ local CreateFrame = LL.Log.CreateFrame   -- scripts on our frames log their erro
 ---------------------------------------------------------------------------
 -- Widget helpers (shared with MailUI.lua)
 ---------------------------------------------------------------------------
+local Glass = LL.Glass
 local W = {}
 LL.W = W
 
-function W.Button(parent, text, w, h)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w, h or 22)
-  b:SetText(text)
-  return b
-end
-
-function W.EditBox(parent, w)
-  local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-  e:SetSize(w, 20)
-  e:SetAutoFocus(false)
-  e:SetScript("OnEscapePressed", e.ClearFocus)
-  return e
-end
+W.Button, W.EditBox = LL.Glass.Button, LL.Glass.EditBox
 
 function W.Label(parent, text, template)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
@@ -31,7 +19,7 @@ end
 
 -- A scrolling list of fixed-height rows. makeRow(row) builds a row once; fill(row, i) updates it.
 function W.List(parent, width, rowH, makeRow)
-  local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+  local sf = Glass.Scroll(parent, rowH * 2)
   local child = CreateFrame("Frame", nil, sf)
   child:SetSize(width, 1)
   sf:SetScrollChild(child)
@@ -87,22 +75,9 @@ local function ShortDate(ts) return ts and date("%m/%d %H:%M", ts) or "" end
 local FW, FH = 660, 480
 local LW = FW - 58 -- list width
 
-local f = CreateFrame("Frame", "LootLedgerFrame", UIParent, "BasicFrameTemplateWithInset")
-f:SetSize(FW, FH)
+local f = Glass.Window("LootLedgerFrame", "LootLedger", FW, FH)
 f:SetPoint("CENTER")
 f:SetFrameStrata("HIGH")
-f:SetMovable(true)
-f:SetClampedToScreen(true)
-f:EnableMouse(true)
-f:RegisterForDrag("LeftButton")
-f:SetScript("OnDragStart", f.StartMoving)
-f:SetScript("OnDragStop", f.StopMovingOrSizing)
-f:Hide()
-tinsert(UISpecialFrames, "LootLedgerFrame")
-
-local title = f.TitleText or W.Label(f, "", "GameFontNormal")
-if not f.TitleText then title:SetPoint("TOP", 0, -5) end
-title:SetText("LootLedger")
 
 -- Ledger header
 local prevBtn = W.Button(f, "<", 24)
@@ -125,19 +100,10 @@ newBtn:SetPoint("RIGHT", archiveBtn, "LEFT", -4, 0)
 local editBtn = W.Button(f, "Edit", 54)
 editBtn:SetPoint("RIGHT", newBtn, "LEFT", -4, 0)
 
--- Edit dialog: group name + raid date
-local edit = CreateFrame("Frame", "LootLedgerEditDialog", UIParent, "BasicFrameTemplateWithInset")
-edit:SetSize(320, 160)
+-- Group name + raid date, for a new ledger (edit.ledger is nil) or an existing one
+local edit = Glass.Window("LootLedgerEditDialog", "", 320, 160)
 edit:SetPoint("CENTER", 0, 80)
 edit:SetFrameStrata("DIALOG")
-edit:EnableMouse(true)
-edit:Hide()
-tinsert(UISpecialFrames, "LootLedgerEditDialog")
-do
-  local t = edit.TitleText or W.Label(edit, "", "GameFontNormal")
-  if not edit.TitleText then t:SetPoint("TOP", 0, -5) end
-  t:SetText("Edit ledger")
-end
 local gLabel = W.Label(edit, "Group name", "GameFontNormalSmall")
 gLabel:SetPoint("TOPLEFT", 18, -36)
 local groupBox = W.EditBox(edit, 280)
@@ -162,7 +128,7 @@ local function EditPreview()
   elseif g == "" then
     preview:SetText("|cffff5555Enter a group name.|r")
   else
-    preview:SetText("|cff888888Becomes:|r " .. g .. " - " .. date("%b %d", ts))
+    preview:SetText("|cff888888Name:|r " .. g .. " - " .. date("%b %d", ts))
   end
   saveBtn:SetEnabled(ts ~= nil and g ~= "")
 end
@@ -172,7 +138,10 @@ dateBox:SetScript("OnTextChanged", EditPreview)
 local function EditSave()
   local ts = LL.ParseDate(dateBox:GetText())
   if not ts then return LL.Error("Can't read that date. Try 12/18 or 2026-12-18.") end
-  if LL.EditLedger(edit.ledger, groupBox:GetText(), ts) then edit:Hide() end
+  local done
+  if edit.ledger then done = LL.EditLedger(edit.ledger, groupBox:GetText(), ts)
+  else done = LL.NewLedger(groupBox:GetText(), ts) end
+  if done then edit:Hide() end
 end
 saveBtn:SetScript("OnClick", EditSave)
 groupBox:SetScript("OnEnterPressed", EditSave)
@@ -180,50 +149,29 @@ dateBox:SetScript("OnEnterPressed", EditSave)
 groupBox:SetScript("OnTabPressed", function() dateBox:SetFocus() dateBox:HighlightText() end)
 dateBox:SetScript("OnTabPressed", function() groupBox:SetFocus() groupBox:HighlightText() end)
 
-editBtn:SetScript("OnClick", function()
-  local L = LL.Current()
-  if not L then return end
+local function OpenEdit(L)
+  local list = LL.Ledgers(true)
+  local from = L or list[#list] -- a new ledger starts with the last one's group name
   edit.ledger = L
-  groupBox:SetText(L.group or L.name)
-  dateBox:SetText(date("%Y-%m-%d", LL.RaidDate(L)))
+  edit.title:SetText(L and "Edit ledger" or "New ledger")
+  saveBtn:SetText(L and "Save" or "Create")
+  groupBox:SetText(from and (from.group or from.name) or "")
+  dateBox:SetText(date("%Y-%m-%d", L and LL.RaidDate(L) or time()))
   edit:Show()
   groupBox:SetFocus()
   groupBox:HighlightText()
   EditPreview()
+end
+newBtn:SetScript("OnClick", function() OpenEdit(nil) end)
+editBtn:SetScript("OnClick", function()
+  local L = LL.Current()
+  if L then OpenEdit(L) end
 end)
-
-StaticPopupDialogs["LOOTLEDGER_NEW"] = {
-  text = "Group name for this week's ledger\n(the date is added for you):",
-  button1 = "Create", button2 = CANCEL,
-  hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-  OnShow = function(self)
-    local eb = self.editBox or self.EditBox
-    local list = LL.Ledgers(true)
-    local last = list[#list]
-    if eb then eb:SetText(last and last.group or "") eb:HighlightText() eb:SetFocus() end
-  end,
-  OnAccept = function(self)
-    local eb = self.editBox or self.EditBox
-    if eb then LL.NewLedger(eb:GetText()) end
-  end,
-  EditBoxOnEnterPressed = function(self)
-    LL.NewLedger(self:GetText())
-    self:GetParent():Hide()
-  end,
-  EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-}
-
-StaticPopupDialogs["LOOTLEDGER_DELETE"] = {
-  text = "Delete the ledger '%s'?\nIts items, sales and payout history are lost.",
-  button1 = DELETE, button2 = CANCEL,
-  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-  OnAccept = function(_, data) LL.DeleteLedger(data) end,
-}
-
-newBtn:SetScript("OnClick", function() StaticPopup_Show("LOOTLEDGER_NEW") end)
 deleteBtn:SetScript("OnClick", function()
   local L = LL.Current()
-  if L then StaticPopup_Show("LOOTLEDGER_DELETE", L.name, nil, L) end
+  if not L then return end
+  Glass.Confirm(("Delete the ledger |cffffff00%s|r?\n\nIts loot, +1s, items, sales and payout history are lost."):format(L.name),
+    DELETE, function() LL.DeleteLedger(L) end)
 end)
 archiveBtn:SetScript("OnClick", function()
   local L = LL.Current()
@@ -241,7 +189,7 @@ local function ShowTab(key)
   activeTab = key
   for k, frame in pairs(tabs) do frame:SetShown(k == key) end
   for k, b in pairs(tabButtons) do
-    if k == key then b:LockHighlight() else b:UnlockHighlight() end
+    Glass.Select(b, k == key)
   end
   LL.Refresh()
 end
@@ -338,6 +286,7 @@ local function ItemLinkButton(r, w)
   b.text = W.Label(b, "")
   b.text:SetAllPoints()
   b.text:SetWordWrap(false)
+  Glass.Hover(b, 0.10)
   b:SetScript("OnEnter", function(self)
     if self.itemLink then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -380,7 +329,7 @@ do
       b:SetScript("OnLeave", GameTooltip_Hide)
       r.b[i], prev = b, b
     end
-    r.x = W.Button(r, "X", 22, 20)
+    r.x = Glass.Cross(r, 18)
     r.x:SetPoint("RIGHT", prev, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
@@ -421,9 +370,9 @@ do
           d.delivered and "" or "  |cffffd100owed|r"))
         Set(r.b[1], "Undo", "Take the award back: the item is undecided again and the +1 is gone", function() D.Undo(L, d) end)
         Set(r.b[2], d.delivered and "Given" or "Owed", "Whether the winner has the item. Set by itself when you trade it; click to change.",
-          function() d.delivered = not d.delivered LL.Refresh() end)
+          function() D.ToggleDelivered(L, d) end)
         Set(r.b[3], d.plus and "+1" or "no +1", "Whether this counts as a +1; click to change.",
-          function() d.plus = not d.plus LL.Refresh() end)
+          function() D.TogglePlus(L, d) end)
       else
         r.result:SetText(d.status == "pot" and "|cff33ff33In the pot|r" or "|cff888888Kept|r")
         Set(r.b[1], "Undo", "Undecided again", function() D.Undo(L, d) end)
@@ -445,7 +394,7 @@ do
     r.qty = Col(r, 290, 40)
     r.sold = Col(r, 340, 60)
     r.net = Col(r, 405, 100)
-    r.del = W.Button(r, "X", 24, 20)
+    r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
     r.keep = W.Button(r, "Keep", 60, 20)
     r.keep:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
@@ -472,7 +421,7 @@ do
       end
       r.net:SetText((it.net or 0) > 0 and LL.Money(it.net) or "")
       r.keep:SetText(it.kept and "Sell" or "Keep")
-      r.keep:SetScript("OnClick", function() it.kept = not it.kept LL.Refresh() end)
+      r.keep:SetScript("OnClick", function() LL.ToggleItemKept(L, it) end)
       r.del:SetScript("OnClick", function() LL.RemoveItem(L, i) end)
     end, L and "No items yet. Shift-click or drag items in below." or "Click 'New week' to start a ledger.")
   end
@@ -495,7 +444,7 @@ do
     r.share = Col(r, 260, 85)
     r.paid = Col(r, 350, 80)
     r.owed = Col(r, 435, 80)
-    r.del = W.Button(r, "X", 24, 20)
+    r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
     r.keep = W.Button(r, "Keep", 52, 20)
     r.keep:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
@@ -545,7 +494,7 @@ do
       r.paid:SetText((m.paid or 0) > 0 and LL.Money(m.paid) or "|cff8888880|r")
       r.owed:SetText(owed > 0 and ("|cffffd100" .. LL.Money(owed) .. "|r") or "|cff33ff33-|r")
       r.keep:SetText(m.keep and "Pay" or "Keep")
-      r.keep:SetScript("OnClick", function() m.keep = not m.keep LL.Refresh() end)
+      r.keep:SetScript("OnClick", function() LL.ToggleMemberKeep(L, m) end)
       r.del:SetScript("OnClick", function() LL.RemoveMember(L, i) end)
     end, L and "Nobody yet. Click 'Snapshot raid' while in your raid." or "Click 'New week' to start a ledger.")
   end
@@ -562,7 +511,7 @@ do
     r.when = Col(r, 4, 80)
     r.what = Col(r, 90, 340)
     r.amount = Col(r, 440, 110)
-    r.del = W.Button(r, "X", 24, 18)
+    r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
@@ -619,7 +568,7 @@ do
       r.del:SetShown(e.kind ~= "payout")
       r.del:SetScript("OnClick", function()
         if e.kind == "sale" then LL.Sales.RemoveSale(L, e.i)
-        elseif e.kind == "adjust" then table.remove(L.adjust, e.i) LL.Refresh() end
+        elseif e.kind == "adjust" then LL.RemoveAdjust(L, e.i) end
       end)
     end, L and "Sales appear here when you take gold from 'Auction successful' mails or sell a ledger item to a vendor." or "")
   end
@@ -672,13 +621,14 @@ end
 
 do
   local c = tabs.export
-  local sf = CreateFrame("ScrollFrame", nil, c, "UIPanelScrollFrameTemplate")
+  local sf = Glass.Scroll(c)
   sf:SetPoint("TOPLEFT", 4, -4)
   sf:SetPoint("BOTTOMRIGHT", -26, 36)
-  local bg = c:CreateTexture(nil, "BACKGROUND")
-  bg:SetPoint("TOPLEFT", sf, -2, 2)
-  bg:SetPoint("BOTTOMRIGHT", sf, 2, -2)
-  bg:SetColorTexture(0, 0, 0, 0.4)
+  local box = CreateFrame("Frame", nil, c)
+  box:SetPoint("TOPLEFT", sf, -4, 4)
+  box:SetPoint("BOTTOMRIGHT", sf, 4, -4)
+  box:SetFrameLevel(math.max(0, sf:GetFrameLevel() - 1))
+  Glass.Inset(box)
   local eb = CreateFrame("EditBox", nil, sf)
   eb:SetMultiLine(true)
   eb:SetAutoFocus(false)

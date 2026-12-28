@@ -82,31 +82,27 @@ end
 function Import.Auto()
   if LL.db.importedOnce then return end
   local n = Import.New()
-  if not n then return end
+  if not n then return LL.Log.Add("import", "RaidPot isn't enabled, nothing to copy yet") end
   LL.db.importedOnce = true
   if n > 0 then LL.Print(("Copied %d ledger(s) from RaidPot. RaidPot's own data is untouched."):format(n)) end
 end
 
-StaticPopupDialogs["LOOTLEDGER_IMPORT_UPDATE"] = {
-  text = "Replace the items, sales, roster and payouts of your imported ledgers with RaidPot's current ones?\n\nLoot and +1s are kept. Any pot changes you made to those ledgers in LootLedger are lost.",
-  button1 = "Replace", button2 = CANCEL,
-  timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-  OnAccept = function()
-    local added = Import.New()
-    local n, reopened = Import.Update()
-    if not n then return LL.Error("RaidPot isn't enabled, so its ledgers can't be read.") end
-    LL.Print(("Updated %d ledger(s) from RaidPot, %d of them new."):format(n, added or 0))
-    if reopened > 0 then LL.Print(reopened .. " item(s) you had sent to the pot here are undecided again.") end
-    LL.Refresh()
-  end,
-}
+local function UpdateAll()
+  local added = Import.New()
+  local n, reopened = Import.Update()
+  if not n then return LL.Error("RaidPot isn't enabled, so its ledgers can't be read.") end
+  LL.Print(("Updated %d ledger(s) from RaidPot, %d of them new."):format(n, added or 0))
+  if reopened > 0 then LL.Print(reopened .. " item(s) you had sent to the pot here are undecided again.") end
+  LL.Refresh()
+end
 
 function Import.Command(rest)
   if not Source() then
     return LL.Error("Enable RaidPot and /reload first: its ledgers can only be read while it's enabled.")
   end
   if strlower(strtrim(rest or "")) == "update" then
-    StaticPopup_Show("LOOTLEDGER_IMPORT_UPDATE")
+    LL.Glass.Confirm("Replace the items, sales, roster and payouts of your imported ledgers with RaidPot's current ones?\n\n"
+      .. "Loot and +1s are kept. Any pot changes you made to those ledgers in LootLedger are lost.", "Replace", UpdateAll)
   else
     LL.Print(("Copied %d new ledger(s) from RaidPot. Use /ll import update to refresh ones you already have."):format(Import.New()))
     LL.Refresh()

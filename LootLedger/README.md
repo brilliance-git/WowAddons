@@ -2,7 +2,7 @@
 
 One ledger per raid: track the loot, roll it off with +1 priority, trade the winner, and split the pot from everything sold. It combines [RaidPot](../RaidPot/README.md) and [QuickRoll](../QuickRoll/README.md).
 
-Version 0.1.0 (test version) · interface 16001 (WoW Forever 1.60.1)
+Version 0.2.0 (test version) · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -48,8 +48,13 @@ An MS win gives a +1; an OS win doesn't. Untick **Give +1** in the roll window t
 | `/ll stop`, `/ll award`, `/ll clear` | Stop the roll, award it, clear the window |
 | `/ll loot <item>` | Add an item to the loot list of the ledger you're viewing |
 | `/ll capture on`, `off`, `uncommon`, `rare`, `epic` | Which raid loot is added by itself |
+| `/ll opacity <20-100>` | How solid the glass windows are (default 80) |
 | `/ll import`, `/ll import update` | Copy new RaidPot ledgers, or refresh the copied ones |
-| `/ll new`, `use`, `rename`, `date`, `add`, `snapshot`, `income`, `expense`, `minimap`, `log` | Same as in [RaidPot](../RaidPot/README.md#commands) |
+| `/ll new`, `use`, `rename`, `date`, `add`, `snapshot`, `income`, `expense`, `minimap` | Same as in [RaidPot](../RaidPot/README.md#commands) |
+
+## Log
+
+`/ll log` opens the shared log window on LootLedger (`log errors`, `clear`, `verbose`, `chat`). It records every roll, award, +1 change, trade, pot and roster change, sale, payout, import and setting, and any error. **Add snapshot** writes down the current state. `log verbose` adds item clicks, commands and loot below the quality limit. See [Logs](../README.md#logs).
 
 ## Where it's saved
 
@@ -60,9 +65,11 @@ On your computer, in `WTF\Account\<account>\SavedVariables\LootLedger.lua`. The 
 | File | What it does |
 |---|---|
 | `Core.lua` | Database, ledgers, roster, money, slash commands |
+| `Glass.lua` | The glass look: windows, buttons, boxes, scroll bars, "are you sure?" |
 | `Import.lua` | Copies ledgers from RaidPot |
 | `Drops.lua` | Loot records, +1 counts, automatic capture |
 | `Roll.lua`, `RollUI.lua` | Roll-offs and their window |
 | `Trade.lua` | Puts won loot in the trade window and marks it given |
 | `Sales.lua`, `Payout.lua` | Sale credits and payout mails |
 | `UI.lua`, `MailUI.lua`, `Minimap.lua` | Main window, mailbox panel, minimap button |
+| `Log.lua`, `Util.lua`, `MinimapButton.lua` | Shared with the other addons (edit the ones in `shared/`) |
