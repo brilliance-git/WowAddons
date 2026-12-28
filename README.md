@@ -4,7 +4,7 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 
 | Addon | Version | What it does |
 |---|---|---|
-| [LFG Rivals](LFGRivals/README.md) | 0.8.7 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
+| [LFG Rivals](LFGRivals/README.md) | 0.8.8 | Looking-For-Group as a recruiting list: healers first, then DPS ranked by how little they'd compete with you for loot. Groups tab, group builder, alerts, friends/favorites/avoid, one-click Join. |
 | [BiS Tracker](BisTracker/README.md) | 1.24.5 | Simmed Prot, Arms and Fury BiS lists with a tab per spec, plus each slot's best dungeon target: tooltips show where an item sits, list items glow in bags and loot, and a dungeon panel lists the bosses that drop your BiS. `/bis` |
 | [CarrotSwap](CarrotSwap/README.md) | 1.3.2 | Wears Carrot on a Stick while you're mounted and puts your old trinket back when you dismount. `/carrot` |
 | [Warrior Rotation Helper](WarriorRotationHelper/README.md) | 1.11.4 | Next Fury ability to press (single target + execute), and glows your EllesmereUI CDM Overpower icon after a dodge in any stance. `/wrh` |
@@ -65,6 +65,7 @@ shared/MinimapButton.lua   the minimap button (copied into the addons that have 
 shared/JournalData.lua   dungeons, boss loot and item quality (copied into the addons that use it)
 shared/GlassLook.lua   the glass windows and buttons (copied into the addons that use it)
 scripts/deploy.ps1  sync shared files, install, zip
+scripts/check.py    checks every pull request must pass (run by .github/workflows/pr.yml)
 tools/bislists/     builds BiS Tracker lists from WoWSims sims (see its README)
 ```
 
