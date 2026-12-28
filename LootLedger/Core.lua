@@ -79,6 +79,7 @@ LL.IsMe = Util.IsMe
 local DEFAULTS = {
   duration = 15,     -- roll timer in seconds; 0 = stop by hand
   autoTrade = true,  -- put awarded loot into the trade window
+  whisper = false,   -- whisper winners who can't be traded right away
   capture = true,    -- add loot you pick up in a raid
   quality = 3,       -- lowest quality captured (3 = rare)
   opacity = 80,      -- how solid the glass windows are, percent
@@ -469,6 +470,7 @@ local HELP = {
   "/ll stop | award | clear - stop the roll, award it, clear the window",
   "/ll loot <item link> - add an item to the loot list",
   "/ll capture [on | off | uncommon | rare | epic] - which raid loot is added by itself",
+  "/ll whisper [on | off] - whisper winners you can't trade right away (off by default)",
   "/ll opacity <20-100> - how solid the glass windows are",
   "/ll import - copy new ledgers from RaidPot (import update refreshes the ones you have)",
   "/ll log - troubleshooting log (log clear | verbose | chat)",
@@ -506,6 +508,11 @@ SlashCmdList.LOOTLEDGER = LL.Log.Guard("/ll", function(msg)
     LL.Drops.Add(LL.Current(), link)
   elseif cmd == "capture" then
     LL.SetCapture(strlower(strtrim(rest)))
+  elseif cmd == "whisper" then
+    local what = strlower(strtrim(rest))
+    if what == "on" or what == "off" then LL.SetOption("whisper", what == "on")
+    elseif what ~= "" then return LL.Error("Usage: /ll whisper on | off") end
+    LL.Print("Whispers to winners you can't trade are " .. (LL.db.whisper and "on." or "off."))
   elseif cmd == "opacity" then
     local n = tonumber(rest)
     if not n then return LL.Error("Usage: /ll opacity 20-100 (now " .. LL.db.opacity .. ")") end
@@ -559,11 +566,11 @@ boot:SetScript("OnEvent", function(self, _, name)
     local t = LL.Totals(L)
     LL.Log.Add("snapshot", "ledger", L and L.name, "of", #LL.Ledgers(true), "| pot", t.pot, "each", t.each, "owed", t.owed,
       "members", t.members, "| items", L and #L.items, "sales", L and #L.sales, "| mailbox open", LL.mailOpen,
-      "| drops", L and #L.drops, "rolling", LL.Roll.state.active, "| RaidPot", LL.RaidPotLoaded(), "QuickRoll", LL.QuickRollLoaded())
+      "| drops", L and #L.drops, "rolling", LL.Roll.state.active, "| RaidPot", LL.RaidPotLoaded(), "QuickRoll", LL.QuickRollLoaded(), "Gargul", LL.GargulLoaded())
     local R, db = LL.Roll.state, LL.db
     LL.Log.Add("snapshot", "item", R.link, "on", R.ledger and R.ledger.name, "rolls", #R.rolls, "picked", R.selected,
       "awarded", R.awardedTo, "| still to trade", #LL.Trade.Owed(), "| tonight", (LL.RaidLedger() or {}).name)
-    LL.Log.Add("snapshot", "capture", db.capture, "quality", db.quality, "auto-trade", db.autoTrade, "timer", db.duration,
+    LL.Log.Add("snapshot", "capture", db.capture, "quality", db.quality, "auto-trade", db.autoTrade, "whisper", db.whisper, "timer", db.duration,
       "opacity", db.opacity, "| raid", IsInRaid(), "group", IsInGroup(), "leader", UnitIsGroupLeader("player"))
   end
   LL.Log.Attach(LL.db, "/ll")

@@ -48,21 +48,39 @@ end
 
 local partner          -- who you're trading with
 local inWindow         -- { [itemID] = count } on your side at the last accept
-local fillGen = 0      -- a newer Fill or trade window stops an older one's next pass
+local fillGen = 0      -- a newer Fill or trade window stops an older one's next step
+local flight           -- the item just put in: { bag, slot, id, had, waits }, until it shows up
 
-function Trade.Open(name)
+-- Off unless switched on (/ll whisper on, or the box in the roll window)
+local function Whisper(name, link)
+  if not LL.db.whisper then return end
+  local msg = ("You won %s, but I can't trade you right now. Come and trade me to get it."):format(link)
+  local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+  local ok, err = pcall(send, msg, "WHISPER", nil, LL.MailName(name))
+  if ok then LL.Log.Add("trade", "whispered", name, "about", link)
+  else LL.Log.Warn("trade", "whisper to", name, "failed:", err) end
+end
+
+-- link: what they just won
+function Trade.Open(name, link)
   if LL.IsMe(name) then return end
   if not LL.db.autoTrade then return end
+  local function Cant()
+    LL.Print(name .. " can't be traded right now. The item will be added when you trade them.")
+    if link then Whisper(name, link) end
+  end
   if TradeFrame and TradeFrame:IsShown() then
     if partner and LL.Util.SameName(partner, name) then return Trade.Fill() end
-  else
-    local unit = LL.Util.FindInGroup(name)
-    if unit and not InCombatLockdown() and CheckInteractDistance(unit, 2) then
-      LL.Log.Add("trade", "opening with", name)
-      return InitiateTrade(unit)
-    end
+    return Cant()
   end
-  LL.Print(name .. " can't be traded right now. The item will be added when you trade them.")
+  local unit = LL.Util.FindInGroup(name)
+  if not (unit and not InCombatLockdown() and CheckInteractDistance(unit, 2)) then return Cant() end
+  LL.Log.Add("trade", "opening with", name)
+  local gen = fillGen
+  InitiateTrade(unit)
+  C_Timer.After(3, function() -- they're busy, or declined: no window came up
+    if gen == fillGen and not (TradeFrame and TradeFrame:IsShown()) then Cant() end
+  end)
 end
 
 -- Your side of the trade window: { [itemID] = count }, slots used
@@ -79,48 +97,44 @@ local function Offered()
   return out, slots
 end
 
--- Bag slots holding this item, biggest stack first
-local function FindInBags(itemID)
+-- Bag slots holding this item, biggest stack first. Copies that are bound for good
+-- (your own) come last, and of the others the one that runs out first goes first.
+function Trade.FindInBags(itemID, withLocked)
   local out = {}
   for bag = 0, NUM_BAG_SLOTS do
     for slot = 1, (GetNumSlots(bag) or 0) do
       if ItemID(GetSlotLink(bag, slot)) == itemID then
         local count, locked = SlotInfo(bag, slot)
-        if not locked then out[#out + 1] = { bag = bag, slot = slot, count = count } end
+        if withLocked or not locked then
+          out[#out + 1] = { bag = bag, slot = slot, count = count, left = LL.TradeTime.Slot(bag, slot), n = #out }
+        end
       end
     end
   end
-  table.sort(out, function(a, b) return a.count > b.count end)
+  table.sort(out, function(a, b)
+    if (a.left == 0) ~= (b.left == 0) then return b.left == 0 end
+    if a.count ~= b.count then return a.count > b.count end
+    if (a.left or math.huge) ~= (b.left or math.huge) then return (a.left or math.huge) < (b.left or math.huge) end
+    return a.n < b.n
+  end)
   return out
 end
+local FindInBags = Trade.FindInBags
 
 function Trade.InBags(itemID) return #FindInBags(itemID) > 0 end
 
 -- With one of these open, using a bag item sells, banks or attaches it instead
 local function BusyWindow()
-  for _, n in ipairs({ "MerchantFrame", "BankFrame", "MailFrame" }) do
+  for _, n in ipairs({ "MerchantFrame", "BankFrame", "MailFrame", "GuildBankFrame", "AuctionHouseFrame" }) do
     if _G[n] and _G[n]:IsShown() then return true end
   end
 end
 
--- Puts in what the partner is owed and isn't in the window yet. Never more than
--- that: a stack bigger than what's owed is left for you to split. The game can
--- refuse a slot (your own soulbound copy), so it looks again a moment later and
--- tries the slots it hasn't used, then says what ended up in the window.
-local PASS = 0.4
-function Trade.Fill(tried, startCount)
-  if not (TradeFrame and TradeFrame:IsShown()) or not partner then return end
-  if BusyWindow() then
-    return LL.Print("Close the vendor, bank or mailbox and trade again: loot isn't added while one is open.")
-  end
-  if not tried then fillGen = fillGen + 1 end
-  tried = tried or {}
-  local offered, slots = Offered()
-  local total = 0
-  for _, n in pairs(offered) do total = total + n end
-  startCount = startCount or total
-
-  local order, need = {}, {}
+-- What the partner is owed and isn't in the window yet: the next slot to use, or
+-- nil and why nothing (more) can be added
+local MAX_TRIES = 3
+local function NextSlot(offered, slots, tries)
+  local order, need, problems = {}, {}, {}
   for _, d in ipairs(Trade.Owed(partner)) do
     if not need[d.itemID] then
       need[d.itemID] = -(offered[d.itemID] or 0)
@@ -128,40 +142,79 @@ function Trade.Fill(tried, startCount)
     end
     need[d.itemID] = need[d.itemID] + 1
   end
-  local used, problems = false, {}
   for _, d in ipairs(order) do
     local want, tooBig = need[d.itemID], false
-    if want > 0 then
+    if want > 0 and slots >= MAX_ITEMS then
+      problems[#problems + 1] = ("The trade window is full: %d x %s still to go in the next trade."):format(want, d.link)
+    elseif want > 0 then
+      local refused = false
       for _, s in ipairs(FindInBags(d.itemID)) do
-        if want == 0 or slots >= MAX_ITEMS then break end
-        local key = s.bag .. ":" .. s.slot
         if s.count > want then
           tooBig = true
-        elseif not tried[key] then
-          tried[key], used = true, true
-          UseSlot(s.bag, s.slot)
-          want, slots = want - s.count, slots + 1
+        elseif (tries[s.bag .. ":" .. s.slot] or 0) < MAX_TRIES then
+          return s, d.itemID
+        else
+          refused = true
         end
       end
-      if want > 0 and slots >= MAX_ITEMS then
-        problems[#problems + 1] = ("The trade window is full: %d x %s still to go in the next trade."):format(want, d.link)
-      elseif want > 0 and tooBig then
-        problems[#problems + 1] = ("%s is owed %d x %s, but your stack is bigger. Split it (Shift+click the stack) and put %d in the trade."):format(
-          partner, want, d.link, want)
-      elseif want > 0 then
-        problems[#problems + 1] = ("Couldn't find %d x %s to trade in your bags."):format(want, d.link)
-      end
+      problems[#problems + 1] = (tooBig
+        and "%s is owed %d x %s, but your stack is bigger. Split it (Shift+click the stack) and put that many in the trade."
+        or refused and "%s is owed %d x %s, but the game won't let it into the trade window."
+        or "%s is owed %d x %s, but it isn't in your bags."):format(partner, want, d.link)
     end
   end
-  if used then
-    local myGen = fillGen
-    return C_Timer.After(PASS, function() if fillGen == myGen then Trade.Fill(tried, startCount) end end)
+  return nil, problems
+end
+
+-- Puts in what the partner is owed, never more than that: a stack bigger than
+-- what's owed is left for you to split. One item at a time, because the game can
+-- throw items back out when they're added too fast; one that comes back is tried
+-- again. Once nothing is left to add, it looks a last time before it reports.
+local STEP, MAX_WAITS = 0.3, 8
+function Trade.Fill()
+  fillGen = fillGen + 1
+  local gen, tries, settled, startCount = fillGen, {}, false, nil
+
+  local function Step()
+    if gen ~= fillGen or not (TradeFrame and TradeFrame:IsShown()) or not partner then return end
+    if BusyWindow() then
+      return LL.Print("Close the vendor, bank, mailbox or auction house and trade again: loot isn't added while one is open.")
+    end
+    local offered, slots = Offered()
+    local total = 0
+    for _, n in pairs(offered) do total = total + n end
+    startCount = startCount or total
+
+    if flight then
+      local _, locked = SlotInfo(flight.bag, flight.slot)
+      if (offered[flight.id] or 0) <= flight.had and locked and flight.waits < MAX_WAITS then
+        flight.waits = flight.waits + 1 -- still on its way
+        return C_Timer.After(STEP, Step)
+      end
+      if (offered[flight.id] or 0) <= flight.had then LL.Log.Add("trade", "item", flight.id, "didn't stay in the window") end
+      flight = nil
+    end
+
+    local s, info = NextSlot(offered, slots, tries)
+    if s then
+      local key = s.bag .. ":" .. s.slot
+      tries[key] = (tries[key] or 0) + 1
+      flight = { bag = s.bag, slot = s.slot, id = info, had = offered[info] or 0, waits = 0 }
+      settled = false
+      UseSlot(s.bag, s.slot)
+      return C_Timer.After(STEP, Step)
+    end
+    if not settled and next(tries) then
+      settled = true
+      return C_Timer.After(STEP, Step)
+    end
+    LL.Log.Add("trade", "with", partner, "| in the window", offered)
+    if total > startCount then
+      LL.Print(("Added %d item(s) for %s - check and accept."):format(total - startCount, partner))
+    end
+    for _, p in ipairs(info) do LL.Print(p) end
   end
-  LL.Log.Add("trade", "with", partner, "| in the window", offered)
-  if total > startCount then
-    LL.Print(("Added %d item(s) for %s - check and accept."):format(total - startCount, partner))
-  end
-  for _, p in ipairs(problems) do LL.Print(p) end
+  Step()
 end
 
 function Trade.Complete()
@@ -188,7 +241,7 @@ for _, e in ipairs({ "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "UI_IN
 ev:SetScript("OnEvent", function(_, event, a1, a2)
   if not LL.db then return end
   if event == "TRADE_SHOW" then
-    partner, inWindow = Partner(), nil
+    partner, inWindow, flight = Partner(), nil, nil
     fillGen = fillGen + 1
     if not partner and #Trade.Owed() > 0 then
       LL.Print("The game is hiding who you're trading with. Put the loot in yourself, then press Owed on the Loot tab.")

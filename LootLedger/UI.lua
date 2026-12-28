@@ -361,13 +361,13 @@ do
       r.x:SetShown(d.status == "open")
       r.x:SetScript("OnClick", function() D.Remove(L, d) end)
       if d.status == "open" then
-        r.result:SetText("|cffffd100Undecided|r")
+        r.result:SetText("|cffffd100Undecided|r" .. LL.TradeTime.Label(d))
         Set(r.b[1], "Keep", "Neither rolled nor sold", function() D.Keep(L, d) end)
         Set(r.b[2], "To pot", "Sell it for the raid: its sale is credited to the pot", function() D.SendToPot(L, d) end)
         Set(r.b[3], "Roll", "Open the roll window with this item", function() LL.Roll.SetItem(d.link, L, d) end)
       elseif d.status == "awarded" then
         r.result:SetText(("%s |cff888888%s %s|r%s"):format(LL.ClassColored(d.winner, d.class), d.spec or "", d.roll or "",
-          d.delivered and "" or "  |cffffd100owed|r"))
+          d.delivered and "" or "  |cffffd100owed|r" .. LL.TradeTime.Label(d)))
         Set(r.b[1], "Undo", "Take the award back: the item is undecided again and the +1 is gone", function() D.Undo(L, d) end)
         Set(r.b[2], d.delivered and "Given" or "Owed", "Whether the winner has the item. Set by itself when you trade it; click to change.",
           function() D.ToggleDelivered(L, d) end)
