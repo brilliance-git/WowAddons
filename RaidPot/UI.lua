@@ -459,7 +459,38 @@ do
     r.del:SetPoint("RIGHT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
-  list.sf:SetPoint("BOTTOMRIGHT", -26, 36)
+  list.sf:SetPoint("BOTTOMRIGHT", -26, 62)
+
+  -- Raid bank: held back from the pot before the split
+  local bankLabel = W.Label(c, "Keep for raid bank")
+  bankLabel:SetPoint("BOTTOMLEFT", 6, 38)
+  local bankBox = W.EditBox(c, 80)
+  bankBox:SetPoint("LEFT", bankLabel, "RIGHT", 10, 0)
+  local bankSet = W.Button(c, "Set", 46)
+  bankSet:SetPoint("LEFT", bankBox, "RIGHT", 6, 0)
+  local bankAll = W.Button(c, "Whole pot", 80)
+  bankAll:SetPoint("LEFT", bankSet, "RIGHT", 4, 0)
+  local bankOff = W.Button(c, "Off", 46)
+  bankOff:SetPoint("LEFT", bankAll, "RIGHT", 4, 0)
+  local bankState = W.Label(c, "")
+  bankState:SetPoint("LEFT", bankOff, "RIGHT", 10, 0)
+  bankState:SetWidth(220)
+  bankState:SetWordWrap(false)
+  local function DoBank(str)
+    if not RP.SetBank(RP.Current(), str) then return end
+    bankBox:SetText("")
+    bankBox:ClearFocus()
+  end
+  bankSet:SetScript("OnClick", function() DoBank(bankBox:GetText()) end)
+  bankBox:SetScript("OnEnterPressed", function() DoBank(bankBox:GetText()) end)
+  bankAll:SetScript("OnClick", function() DoBank("all") end)
+  bankOff:SetScript("OnClick", function() DoBank("off") end)
+  bankBox:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("A share like 25%, or an amount like 50g. It comes off the pot first; the rest is split over the roster.", nil, nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  bankBox:SetScript("OnLeave", GameTooltip_Hide)
 
   local amtLabel = W.Label(c, "Amount")
   amtLabel:SetPoint("BOTTOMLEFT", 6, 10)
@@ -485,7 +516,10 @@ do
   incBtn:SetScript("OnClick", function() DoAdjust(1) end)
   expBtn:SetScript("OnClick", function() DoAdjust(-1) end)
 
-  c.Update = function(L)
+  c.Update = function(L, t)
+    bankState:SetText(L and L.bank and ("Keeping |cffffd100" .. RP.BankText(L) .. "|r" .. (L.bank.amount == t.bank and "" or " = " .. RP.Money(t.bank)))
+      or "|cff888888Off: the whole pot is split|r")
+    bankOff:SetEnabled(L ~= nil and L.bank ~= nil)
     local rows = {}
     if L then
       for i, s in ipairs(L.sales) do
@@ -535,7 +569,13 @@ function RP.ExportText(L)
   for _, s in ipairs(L.sales) do if s.source == "vendor" then vendor = vendor + (s.net or 0) end end
   out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s"):format(
     RP.MoneyPlain(t.sales - vendor), RP.MoneyPlain(vendor), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses))
-  out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(RP.MoneyPlain(t.pot), t.members, RP.MoneyPlain(t.each))
+  if L.bank then
+    out[#out + 1] = ("Pot: %s"):format(RP.MoneyPlain(t.pot))
+    out[#out + 1] = ("Raid bank: %s"):format(RP.MoneyPlain(t.bank))
+    out[#out + 1] = ("Split: %s over %d = %s each"):format(RP.MoneyPlain(t.pot - t.bank), t.members, RP.MoneyPlain(t.each))
+  else
+    out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(RP.MoneyPlain(t.pot), t.members, RP.MoneyPlain(t.each))
+  end
   out[#out + 1] = ""
   out[#out + 1] = "Payouts:"
   for _, m in ipairs(L.roster) do
@@ -583,8 +623,10 @@ local function Update()
   local t = RP.Totals(L)
   if L then
     ledgerName:SetText(L.name .. (L.archived and " |cff888888(archived)|r" or ""))
-    summary:SetText(("Pot |cffffffff%s|r   •   %d members   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
-      RP.Money(t.pot), t.members, RP.Money(t.each), RP.Money(t.paid), RP.Money(t.owed)))
+    -- One line: the raid bank takes the place of the member count
+    local second = L.bank and ("Raid bank |cffffd100" .. RP.Money(t.bank) .. "|r") or (t.members .. " members")
+    summary:SetText(("Pot |cffffffff%s|r   •   %s   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
+      RP.Money(t.pot), second, RP.Money(t.each), RP.Money(t.paid), RP.Money(t.owed)))
   else
     ledgerName:SetText("|cff888888No ledger yet|r")
     summary:SetText("Click |cffffff00New week|r to start a ledger for your group.")

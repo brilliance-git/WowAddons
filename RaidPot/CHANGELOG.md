@@ -1,5 +1,9 @@
 # RaidPot changelog
 
+## 1.3.0
+- **Raid bank:** keep some or all of the pot for raid costs. On the Money tab, set a share (`25%`), an amount (`50g`) or the whole pot; or use `/rpot bank`. It comes off the pot first and the rest is split. Set per ledger, off by default.
+- The amount kept shows in the window, the payout panel, the minimap tooltip, the export and the payout mails.
+
 ## 1.2.4
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.

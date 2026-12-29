@@ -209,6 +209,7 @@ function RP.NewLedger(group, ts)
     adjust = {},   -- { amount (+income / -expense), note, ts }
     roster = {},   -- { name, paid, keep }
     payouts = {},  -- { to, amount, ts, char }
+    -- bank: held back from the split, see RP.ParseBank (nil = off)
   }
   RP.db.ledgers[id] = L
   RP.Print("Created ledger |cffffff00" .. name .. "|r.")
@@ -331,18 +332,68 @@ function RP.AddAdjust(L, amount, note)
   RP.Refresh()
 end
 
--- pot, each, and the numbers around them
+---------------------------------------------------------------------------
+-- Raid bank: money you hold back from the pot before the split, for raid
+-- costs. L.bank is nil (off), { pct = 25 } or { amount = copper }.
+---------------------------------------------------------------------------
+-- "all", "25%", "50g" -> setting; "off", "none", "0" -> false; nil if unreadable
+function RP.ParseBank(str)
+  str = strlower((tostring(str or ""):gsub("%s", "")))
+  if str == "off" or str == "none" then return false end
+  if str == "all" then return { pct = 100 } end
+  local pct = tonumber(str:match("^(%d+%.?%d*)%%$"))
+  if pct then
+    if pct > 100 then return nil end
+    return pct > 0 and { pct = pct }
+  end
+  local amount = RP.ParseMoney(str)
+  if not amount then return nil end
+  return amount > 0 and { amount = amount }
+end
+
+function RP.BankText(L)
+  local b = L and L.bank
+  if not b then return "off" end
+  if b.amount then return RP.Money(b.amount) end
+  return b.pct >= 100 and "the whole pot" or (b.pct .. "% of the pot")
+end
+
+function RP.SetBank(L, str)
+  if not L then return RP.Error("Create a ledger first.") end
+  local bank = RP.ParseBank(str)
+  if bank == nil then return RP.Error("Raid bank: all, a share like 25%, an amount like 50g, or off.") end
+  L.bank = bank or nil
+  local t = RP.Totals(L)
+  RP.Print(("Raid bank for |cffffff00%s|r: %s. Each share is now %s."):format(L.name, RP.BankText(L), RP.Money(t.each)))
+  if t.paid > 0 then
+    RP.Print(("|cffff9933%s was already mailed from this ledger.|r Those payouts stay as they are; only what is still owed changes."):format(RP.Money(t.paid)))
+  end
+  RP.Refresh()
+  return true
+end
+
+-- What the payout list says when nobody is owed anything
+function RP.NobodyOwedText(L, t)
+  if L.bank and t.bank > 0 and t.each == 0 then return "The pot goes to the raid bank. Nothing to mail." end
+  return "Everyone is paid up."
+end
+
+-- pot, bank (held back), each, and the numbers around them
 function RP.Totals(L)
-  local t = { sales = 0, income = 0, expenses = 0, paid = 0, owed = 0, members = 0, each = 0 }
+  local t = { sales = 0, income = 0, expenses = 0, paid = 0, owed = 0, members = 0, each = 0, bank = 0 }
   if not L then t.pot = 0 return t end
   for _, s in ipairs(L.sales) do t.sales = t.sales + (s.net or 0) end
   for _, a in ipairs(L.adjust) do
     if a.amount >= 0 then t.income = t.income + a.amount else t.expenses = t.expenses - a.amount end
   end
   t.pot = math.max(0, t.sales + t.income - t.expenses)
+  if L.bank then
+    t.bank = math.min(t.pot, L.bank.amount or math.floor(t.pot * L.bank.pct / 100))
+  end
   t.members = #L.roster
-  t.each = t.members > 0 and math.floor(t.pot / t.members) or 0
-  t.remainder = t.pot - t.each * t.members
+  local split = t.pot - t.bank
+  t.each = t.members > 0 and math.floor(split / t.members) or 0
+  t.remainder = split - t.each * t.members
   for _, m in ipairs(L.roster) do
     t.paid = t.paid + (m.paid or 0)
     t.owed = t.owed + RP.Owed(L, m, t.each)
@@ -380,6 +431,7 @@ local HELP = {
   "/rpot minimap - show or hide the minimap button",
   "/rpot log - troubleshooting log (log clear | verbose | chat)",
   "/rpot income <12g50s> [note]  /  /rpot expense <5g> [note]",
+  "/rpot bank <all | 25% | 50g | off> - keep some or all of the pot for the raid bank",
 }
 
 SLASH_RAIDPOT1 = "/rpot"
@@ -413,6 +465,14 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     RP.AddItem(RP.Current(), link, qty)
   elseif cmd == "snapshot" then
     RP.Snapshot(RP.Current())
+  elseif cmd == "bank" then
+    local L = RP.Current()
+    if rest == "" and L then
+      RP.Print(("Raid bank for |cffffff00%s|r: %s (now %s). Change it with /rpot bank all, 25%%, 50g or off."):format(
+        L.name, RP.BankText(L), RP.Money(RP.Totals(L).bank)))
+    else
+      RP.SetBank(L, rest)
+    end
   elseif cmd == "income" or cmd == "expense" then
     local amt, note = rest:match("^(%S+)%s*(.-)$")
     local c = RP.ParseMoney(amt)
@@ -435,7 +495,7 @@ boot:SetScript("OnEvent", function(self, _, name)
   RP.Log.snapshot = function()
     local L = RP.Current()
     local t = RP.Totals(L)
-    RP.Log.Add("snapshot", "ledger", L and L.name, "of", #RP.Ledgers(true), "| pot", t.pot, "each", t.each, "owed", t.owed,
+    RP.Log.Add("snapshot", "ledger", L and L.name, "of", #RP.Ledgers(true), "| pot", t.pot, "bank", t.bank, "each", t.each, "owed", t.owed,
       "members", t.members, "| items", L and #L.items, "sales", L and #L.sales, "| mailbox open", RP.mailOpen)
   end
   RP.Log.Attach(RP.db, "/rpot")

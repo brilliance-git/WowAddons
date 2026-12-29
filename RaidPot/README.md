@@ -2,7 +2,7 @@
 
 A weekly raid loot ledger: list the items the raid is selling, track their Auction House sales, split the pot evenly and mail everyone their share.
 
-Version 1.2.2 · interface 16001 (WoW Forever 1.60.1)
+Version 1.3.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -15,9 +15,10 @@ Run `.\scripts\deploy.ps1 RaidPot` from the repo root (see the [repo README](../
 3. **Items:** `/rpot add <shift-click item> [x3]`, or add them in the Items tab.
 4. **Sales are credited by themselves.** When you take the gold from an "Auction successful" mail, by hand or through any mail addon, the sale goes to the oldest open ledger that still has that item unsold. The amount credited is the sale price minus the AH cut. Items that aren't in a ledger are ignored, so your own auctions never mix in.
 5. **Income and expenses:** `/rpot income 12g50s [note]`, `/rpot expense 5g [note]`. Add deposits lost on expired auctions as an expense.
-6. **Payout:** open a mailbox and click **RaidPot payout** next to it. Each click sends one mail to the next member still owed. A member is only marked paid once the game confirms the mail went out, or your gold drops by exactly that amount. Members can be set to keep their share.
+6. **Raid bank (optional):** funding a raid bank or raid costs? On the **Money** tab, set what to keep: a share (`25%`), an amount (`50g`) or **Whole pot**. It comes off the pot first and only the rest is split and mailed. It's set per ledger and off for each new one. The export and the payout mails say how much was kept. Set it before you start mailing: shares already sent aren't recalculated.
+7. **Payout:** open a mailbox and click **RaidPot payout** next to it. Each click sends one mail to the next member still owed. A member is only marked paid once the game confirms the mail went out, or your gold drops by exactly that amount. Members can be set to keep their share.
 
-The pot is sales + income − expenses, split evenly over the roster. The **Export** tab gives a plain-text summary to paste into Discord. Older ledgers stay available: use the arrows in the window or `/rpot use <ledger name>`.
+The pot is sales + income − expenses. What's left after the raid bank is split evenly over the roster. The **Export** tab gives a plain-text summary to paste into Discord. Older ledgers stay available: use the arrows in the window or `/rpot use <ledger name>`.
 
 ## Commands
 
@@ -32,6 +33,7 @@ The pot is sales + income − expenses, split evenly over the roster. The **Expo
 | `/rpot add <item link> [x3]` | Add items |
 | `/rpot snapshot` | Add everyone in your raid |
 | `/rpot income <12g50s> [note]`, `/rpot expense <5g> [note]` | Money in or out of the pot |
+| `/rpot bank <all \| 25% \| 50g \| off>` | Keep some or all of the pot for the raid bank (alone: show the setting) |
 | `/rpot log` | Troubleshooting log (`log errors`, `clear`, `verbose`, `chat`) |
 
 Data is saved in `RaidPotDB`.
