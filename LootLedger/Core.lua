@@ -405,18 +405,29 @@ function LL.RemoveAdjust(L, index)
   LL.Refresh()
 end
 
--- pot, each, and the numbers around them
+-- What the payout list says when nobody is owed anything
+function LL.NobodyOwedText(t)
+  if t.bank > 0 and t.bank == t.pot then return "The pot goes to the raid bank. Nothing to mail." end
+  return "Everyone is paid up."
+end
+
+-- pot, bank, each, and the numbers around them. L.bank is RaidPot's raid bank
+-- setting, held back before the split: nil, { pct = 25 } or { amount = copper }.
 function LL.Totals(L)
-  local t = { sales = 0, income = 0, expenses = 0, paid = 0, owed = 0, members = 0, each = 0 }
+  local t = { sales = 0, income = 0, expenses = 0, paid = 0, owed = 0, members = 0, each = 0, bank = 0 }
   if not L then t.pot = 0 return t end
   for _, s in ipairs(L.sales) do t.sales = t.sales + (s.net or 0) end
   for _, a in ipairs(L.adjust) do
     if a.amount >= 0 then t.income = t.income + a.amount else t.expenses = t.expenses - a.amount end
   end
   t.pot = math.max(0, t.sales + t.income - t.expenses)
+  if L.bank then
+    t.bank = math.min(t.pot, L.bank.amount or math.floor(t.pot * L.bank.pct / 100))
+  end
   t.members = #L.roster
-  t.each = t.members > 0 and math.floor(t.pot / t.members) or 0
-  t.remainder = t.pot - t.each * t.members
+  local split = t.pot - t.bank
+  t.each = t.members > 0 and math.floor(split / t.members) or 0
+  t.remainder = split - t.each * t.members
   for _, m in ipairs(L.roster) do
     t.paid = t.paid + (m.paid or 0)
     t.owed = t.owed + LL.Owed(L, m, t.each)
@@ -573,7 +584,7 @@ boot:SetScript("OnEvent", function(self, _, name)
   LL.Log.snapshot = function()
     local L = LL.Current()
     local t = LL.Totals(L)
-    LL.Log.Add("snapshot", "ledger", L and L.name, "of", #LL.Ledgers(true), "| pot", t.pot, "each", t.each, "owed", t.owed,
+    LL.Log.Add("snapshot", "ledger", L and L.name, "of", #LL.Ledgers(true), "| pot", t.pot, "bank", t.bank, "each", t.each, "owed", t.owed,
       "members", t.members, "| items", L and #L.items, "sales", L and #L.sales, "| mailbox open", LL.mailOpen,
       "| drops", L and #L.drops, "rolling", LL.Roll.state.active, "| RaidPot", LL.RaidPotLoaded(), "QuickRoll", LL.QuickRollLoaded(), "Gargul", LL.GargulLoaded())
     local R, db = LL.Roll.state, LL.db

@@ -2,7 +2,7 @@
 
 One ledger per raid: track the loot, roll it off with +1 priority, trade the winner, and split the pot from everything sold. It combines [RaidPot](../RaidPot/README.md) and [QuickRoll](../QuickRoll/README.md).
 
-Version 0.6.0 (test version) · interface 16001 (WoW Forever 1.60.1)
+Version 0.6.1 (test version) · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -12,7 +12,7 @@ Run `.\scripts\deploy.ps1 LootLedger` from the repo root (see the [repo README](
 
 LootLedger has its own saved data and only ever reads RaidPot's.
 
-- **Your RaidPot ledgers are copied** the first time you log in with both enabled. After that the copies are separate: `/ll import` adds newer RaidPot ledgers, `/ll import update` refreshes the items, sales and roster of the ones you already have. Who RaidPot has paid is read at every login and logout while both are enabled.
+- **Your RaidPot ledgers are copied** the first time you log in with both enabled. After that the copies are separate: `/ll import` adds newer RaidPot ledgers, `/ll import update` refreshes the items, sales and roster of the ones you already have. Who RaidPot has paid, and what each ledger keeps for the raid bank (set in RaidPot), is read at every login and logout while both are enabled.
 - **Payouts are off in LootLedger while RaidPot is enabled**, so nobody is paid twice.
 - **Alt+Click stays with QuickRoll or Gargul** while one of them is enabled. Use the Loot tab, drag the item, or `/ll roll [item]`.
 - Both addons credit a sale, each to its own copy of the ledger.

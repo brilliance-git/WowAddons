@@ -13,6 +13,7 @@ local function Tooltip(tip)
     local t = LL.Totals(L)
     tip:AddLine(L.name, 1, 1, 1)
     tip:AddDoubleLine("Pot", LL.Money(t.pot), 0.8, 0.8, 0.8, 1, 1, 1)
+    if L.bank then tip:AddDoubleLine("Raid bank", LL.Money(t.bank), 0.8, 0.8, 0.8, 1, 1, 1) end
     tip:AddDoubleLine("Each (" .. t.members .. ")", LL.Money(t.each), 0.8, 0.8, 0.8, 1, 1, 1)
     tip:AddDoubleLine("Still owed", LL.Money(t.owed), 0.8, 0.8, 0.8, 1, 0.82, 0)
   else

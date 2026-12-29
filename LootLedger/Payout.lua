@@ -99,7 +99,7 @@ function Payout.SendNext(L)
   if LL.db.pendingPay then return Payout.AskPending() end
   if not LL.mailOpen then return LL.Error("Open a mailbox first.") end
   local q = Payout.Queue(L)[1]
-  if not q then return LL.Print("Everyone in " .. (L and L.name or "this ledger") .. " is paid up.") end
+  if not q then return LL.Print(L and (L.name .. ": " .. LL.NobodyOwedText(LL.Totals(L))) or "No ledger selected.") end
 
   if L.importedFrom and not L.payHere then
     return LL.Glass.Confirm(("|cffffff00%s|r was copied from RaidPot. Its payouts are included up to %s.\n\nHas anyone been paid from RaidPot since then? If so, cancel, enable RaidPot and log in once so LootLedger can read them."):format(
@@ -122,9 +122,11 @@ function Payout.SendNext(L)
   end
 
   local subject = ("LootLedger: %s"):format(L.name):sub(1, 60)
-  local body = ("Hi %s, here is your share of %s: %s.\n\nPot %s split %d ways. Thanks for raiding!"):format(
+  local t = LL.Totals(L)
+  local bank = t.bank > 0 and (", %s kept for the raid bank, the rest"):format(LL.MoneyPlain(t.bank)) or ""
+  local body = ("Hi %s, here is your share of %s: %s.\n\nPot %s%s split %d ways. Thanks for raiding!"):format(
     m.name:match("^%S+") or m.name, L.name, LL.MoneyPlain(amount),
-    LL.MoneyPlain(LL.Totals(L).pot), #L.roster)
+    LL.MoneyPlain(t.pot), bank, #L.roster)
 
   ClearSendMail()
   if SetSendMailMoney(amount) == false then

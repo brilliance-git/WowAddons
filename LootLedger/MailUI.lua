@@ -78,8 +78,9 @@ local function Update()
 
   panel.name:SetText(L and L.name or "|cff888888No ledger|r")
   if L then
-    panel.info:SetText(("Pot: %s  (%d members)\nShare each: %s\nStill owed: |cffffd100%s|r to %d people\nYour gold: %s"):format(
-      LL.Money(t.pot), t.members, LL.Money(t.each), LL.Money(t.owed), #queue, LL.Money(GetMoney())))
+    local bank = L.bank and ("Raid bank keeps: " .. LL.Money(t.bank) .. "\n") or ""
+    panel.info:SetText(("Pot: %s  (%d members)\n%sShare each: %s\nStill owed: |cffffd100%s|r to %d people\nYour gold: %s"):format(
+      LL.Money(t.pot), t.members, bank, LL.Money(t.each), LL.Money(t.owed), #queue, LL.Money(GetMoney())))
   else
     panel.info:SetText("Create a ledger with /ll new <group>.")
   end
@@ -87,7 +88,7 @@ local function Update()
   panel.list:Fill(#queue, function(r, i)
     r.name:SetText((i == 1 and "|cffffff00> |r" or "  ") .. queue[i].member.name)
     r.amount:SetText(LL.Money(queue[i].owed))
-  end, L and "Everyone is paid up." or "")
+  end, L and LL.NobodyOwedText(t) or "")
 
   local pending = LL.db.pendingPay
   local sending = LL.Payout.sending and pending

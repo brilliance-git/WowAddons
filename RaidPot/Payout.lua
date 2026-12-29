@@ -46,7 +46,7 @@ function Payout.SendNext(L)
   if Payout.sending then return RP.Error("Still waiting for the last mail to go through.") end
   if not RP.mailOpen then return RP.Error("Open a mailbox first.") end
   local q = Payout.Queue(L)[1]
-  if not q then return RP.Print("Everyone in " .. (L and L.name or "this ledger") .. " is paid up.") end
+  if not q then return RP.Print(L and (L.name .. ": " .. RP.NobodyOwedText(L, RP.Totals(L))) or "No ledger selected.") end
 
   local m, amount = q.member, q.owed
   if RP.IsMe(m.name) then
@@ -58,9 +58,11 @@ function Payout.SendNext(L)
   end
 
   local subject = ("RaidPot: %s"):format(L.name):sub(1, 60)
-  local body = ("Hi %s, here is your share of %s: %s.\n\nPot %s split %d ways. Thanks for raiding!"):format(
+  local t = RP.Totals(L)
+  local bank = t.bank > 0 and (", %s kept for the raid bank, the rest"):format(RP.MoneyPlain(t.bank)) or ""
+  local body = ("Hi %s, here is your share of %s: %s.\n\nPot %s%s split %d ways. Thanks for raiding!"):format(
     m.name:match("^%S+") or m.name, L.name, RP.MoneyPlain(amount),
-    RP.MoneyPlain(RP.Totals(L).pot), #L.roster)
+    RP.MoneyPlain(t.pot), bank, #L.roster)
 
   gen = gen + 1
   local myGen = gen

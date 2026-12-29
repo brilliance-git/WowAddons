@@ -1,5 +1,8 @@
 # LootLedger changelog
 
+## 0.6.1
+- Ledgers copied from RaidPot keep RaidPot's raid bank (new in RaidPot 1.3.0): that money is held back here too, instead of being split and mailed. It's set in RaidPot and read at login, logout, `/ll import update` and in shadow mode.
+
 ## 0.6.0
 - **Shadow mode** (`/ll shadow on`, off by default): run the raid with QuickRoll and RaidPot while LootLedger only watches, then see where it agrees and where it doesn't with `/ll shadow report`. It covers rolls, trades, loot capture, sales and payouts, and sends nothing.
 
