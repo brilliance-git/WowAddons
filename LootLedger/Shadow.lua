@@ -372,8 +372,9 @@ function Shadow.Mirror()
         end
       end
       L.shadow.sold = sold
+      local bank = LL.Import.TakeBank(L, old) -- before the payouts are checked
       local d = CheckPayouts(L, old)
-      if a or b or c or d then LL.Refresh() end
+      if a or b or c or d or bank then LL.Refresh() end
     else
       Book(L) -- copied from RaidPot since the last look
     end

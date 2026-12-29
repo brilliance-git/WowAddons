@@ -90,6 +90,15 @@ function Import.NewPayouts(L, old)
   return out
 end
 
+-- The raid bank is only set in RaidPot, so its value always wins. True if it changed.
+function Import.TakeBank(L, old)
+  local a, b = L.bank or {}, old.bank or {}
+  if a.pct == b.pct and a.amount == b.amount then return false end
+  L.bank = LL.Util.PlainCopy(old.bank)
+  LL.Log.Add("import", "raid bank of", L.name, "is now", b.pct or b.amount or "off", b.pct and "%" or "")
+  return true
+end
+
 function Import.TakePayout(L, p) MergePaid(L, {}, { p }) end
 
 -- Takes over who RaidPot has paid. Runs at login and logout while RaidPot is
@@ -101,6 +110,7 @@ function Import.SyncPaid()
   for id, old in pairs(src.ledgers) do
     local L = type(old) == "table" and FindImported(SourceKey(id, old))
     if L then
+      Import.TakeBank(L, old)
       local n = MergePaid(L, old.roster, old.payouts)
       if n > 0 then LL.Log.Add("import", "took over", n, "RaidPot payouts for", L.name) end
       L.paidSynced, L.payHere = time(), nil
@@ -150,6 +160,7 @@ function Import.Update()
       local roster, payouts = L.roster, L.payouts
       for _, k in ipairs(POT_FIELDS) do L[k] = copy[k] end
       L.name, L.group, L.raidDate, L.archived = copy.name, copy.group, copy.raidDate, copy.archived
+      Import.TakeBank(L, old)
       LL.FixLedger(L)
       LL.KeepNameUnique(L)
       MergePaid(L, roster, payouts)

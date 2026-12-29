@@ -608,7 +608,13 @@ function LL.ExportText(L)
   for _, s in ipairs(L.sales) do if s.source == "vendor" then vendor = vendor + (s.net or 0) end end
   out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s"):format(
     LL.MoneyPlain(t.sales - vendor), LL.MoneyPlain(vendor), LL.MoneyPlain(t.income), LL.MoneyPlain(t.expenses))
-  out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(LL.MoneyPlain(t.pot), t.members, LL.MoneyPlain(t.each))
+  if L.bank then
+    out[#out + 1] = ("Pot: %s"):format(LL.MoneyPlain(t.pot))
+    out[#out + 1] = ("Raid bank: %s"):format(LL.MoneyPlain(t.bank))
+    out[#out + 1] = ("Split: %s over %d = %s each"):format(LL.MoneyPlain(t.pot - t.bank), t.members, LL.MoneyPlain(t.each))
+  else
+    out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(LL.MoneyPlain(t.pot), t.members, LL.MoneyPlain(t.each))
+  end
   out[#out + 1] = ""
   out[#out + 1] = "Payouts:"
   for _, m in ipairs(L.roster) do
@@ -708,8 +714,10 @@ local function Update()
   local t = LL.Totals(L)
   if L then
     ledgerName:SetText(L.name .. (L.archived and " |cff888888(archived)|r" or ""))
-    summary:SetText(("Pot |cffffffff%s|r   •   %d members   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
-      LL.Money(t.pot), t.members, LL.Money(t.each), LL.Money(t.paid), LL.Money(t.owed)))
+    -- One line: the raid bank takes the place of the member count
+    local second = L.bank and ("Raid bank |cffffd100" .. LL.Money(t.bank) .. "|r") or (t.members .. " members")
+    summary:SetText(("Pot |cffffffff%s|r   •   %s   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
+      LL.Money(t.pot), second, LL.Money(t.each), LL.Money(t.paid), LL.Money(t.owed)))
   else
     ledgerName:SetText("|cff888888No ledger yet|r")
     summary:SetText("Click |cffffff00New week|r to start a ledger for your group.")
