@@ -366,7 +366,7 @@ function RP.SetBank(L, str)
   local t = RP.Totals(L)
   RP.Print(("Raid bank for |cffffff00%s|r: %s. Each share is now %s."):format(L.name, RP.BankText(L), RP.Money(t.each)))
   if t.paid > 0 then
-    RP.Print(("|cffff9933%s was already mailed from this ledger.|r Those payouts stay as they are; only what is still owed changes."):format(RP.Money(t.paid)))
+    RP.Print(("|cffff9933%s was already mailed from this ledger.|r Those payouts stay as they are, so the raid bank can end up with less than shown."):format(RP.Money(t.paid)))
   end
   RP.Refresh()
   return true
@@ -374,7 +374,7 @@ end
 
 -- What the payout list says when nobody is owed anything
 function RP.NobodyOwedText(L, t)
-  if L.bank and t.bank > 0 and t.each == 0 then return "The pot goes to the raid bank. Nothing to mail." end
+  if t.bank > 0 and t.bank == t.pot then return "The pot goes to the raid bank. Nothing to mail." end
   return "Everyone is paid up."
 end
 
