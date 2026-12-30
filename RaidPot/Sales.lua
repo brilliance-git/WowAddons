@@ -238,11 +238,10 @@ function Sales.EditSale(L, s, count, net)
   if s.source ~= "fix" then
     if count and count < 1 then return RP.Error("The quantity must be at least 1. Remove the sale with its x instead.") end
     if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
-  else
-    local units, money = RP.RowSums(L, s.row)
-    if units + (count or s.count) - s.count < 0 or money + (net or s.net) - s.net < 0 then
-      return RP.Error("That would put the item's Sold or Earned below 0.")
-    end
+  end
+  local units, money = RP.RowSums(L, s.row)
+  if s.row and (units + (count or s.count or 1) - (s.count or 1) < 0 or money + (net or s.net) - s.net < 0) then
+    return RP.Error("With this item's corrections, that would put its Sold or Earned below 0. Change or remove the correction first.")
   end
   RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
   s.count = count or s.count
@@ -251,7 +250,6 @@ function Sales.EditSale(L, s, count, net)
     s.gross = net + (s.cut or 0)
   end
   RP.Recount(L, s.row)
-  if s.source ~= "fix" then TrimCorrections(L, s.row) end
   RP.Refresh()
   return true
 end
