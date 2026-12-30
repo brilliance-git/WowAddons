@@ -12,7 +12,6 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 | [Simple Invite](SimpleInvite/README.md) | 1.3.0 | Invites anyone whose whisper starts with a keyword (default `inv`), and sorts raid groups by spec and party-only buffs (Tremor first for fear fights). `/si`, `/si groups` |
 | [QuickRoll](QuickRoll/README.md) | 1.2.3 | Roll-off for one item: collects MS (`/roll 100`) and OS (`/roll 99`) rolls, awards the winner and puts the item in the trade window. `/qr` |
 | [RaidPot](RaidPot/README.md) | 1.3.0 | Weekly raid loot ledger: tracks AH sales from your mail and vendor sales, keeps a cut for the raid bank if you want, splits the pot evenly and mails everyone their share. `/rpot` |
-| [LootLedger](LootLedger/README.md) | 0.6.1 | Test version of RaidPot and QuickRoll in one: raid loot, rolls with +1 priority, trades and the pot in one ledger per raid. Glass look. Runs next to both. `/ll` |
 | [Auto Replace Enchant](AutoReplaceEnchant/README.md) | 1.0.0 | Presses Yes on the "replace existing enchant?" pop-up for you while it's on. `/are` |
 
 ## Install
