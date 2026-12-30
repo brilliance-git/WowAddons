@@ -9,7 +9,7 @@ Run `.\scripts\deploy.ps1 WarriorRotationHelper` from the repo root (see the [re
 ## The rotation icon
 
 Single target:
-Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 (off by default) > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Hamstring spam (30+ rage)
+Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 (off by default) > Whirlwind > Overpower (then Rend if it's missing) > Bloodthirst > Reckless Swings > Berserker Rage > Rend weave > Hamstring weave (30+ rage)
 
 Execute (under 20%):
 Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 rage when swapping back) > Whirlwind > Reckless Swings > Execute > Berserker Rage (when you can't Execute)
@@ -20,7 +20,12 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 **Heroic Strike:** has its own small icon to the left of the main one, because it goes on your next swing without a global cooldown: press it alongside the main suggestion. It lights up at 60+ rage (Arms 80+, `/wrh hs <n>`) and hides while one is queued and under 20% health. The game hides your rage in combat, so the addon never knows whether it is lit: it gives the game a threshold and the game sets the icon's opacity. `/wrh hs off` turns it off.
 
-**Hamstring spam:** fills free global cooldowns with Hamstring while you have 30+ rage. `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off; `/wrh hamstring 40` changes the rage floor.
+**Hamstring weave:** when nothing better can be pressed, it fills the free global cooldown with Hamstring for more Windfury, Sword Specialization and Flurry chances.
+
+- It needs 30+ rage as Fury and 45+ as Arms. `/wrh hamstring 40` changes that for the spec you're in.
+- It waits if a main spell (Fury: Bloodthirst, Whirlwind; Arms: Mortal Strike, Slam) comes off cooldown before Hamstring's global cooldown would end. Those times are counted from your own casts, because the game hides them in combat.
+- Never under 20% health (Execute wants the rage) or while Sweeping Strikes has charges.
+- `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off.
 
 It only shows for Fury (you know Bloodthirst) or Arms (you know Mortal Strike), not when you know Shield Slam. In your Prot spec it stays quiet. This client has no talent-points API, so it goes by known spells; `/wrh spec` forces the current spec group on or off if that guesses wrong.
 
@@ -35,7 +40,7 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default)
+Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+ rage)
 
 Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike > Mortal Strike > Overpower > Execute > Reckless Swings. No Slam.
 
@@ -72,7 +77,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh sunder`: Sunder Armor suggestions on/off (off by default)
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
-- `/wrh hamstring always|wf|off|<rage>`: Hamstring spam mode, or its minimum rage (default always, 30)
+- `/wrh hamstring always|wf|off|<rage>`: Hamstring weave mode for both specs, or the minimum rage for the current spec (default always; Fury 30, Arms 45)
 - `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 80); `/wrh hs on|off` shows or hides its icon
 - `/wrh cleave`: Arms cleave mode always on, or only while Sweeping Strikes is up (default)
 - `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off (off by default)

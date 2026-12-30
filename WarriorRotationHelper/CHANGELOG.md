@@ -1,5 +1,11 @@
 # Warrior Rotation Helper changelog
 
+## 1.12.0
+- Arms now weaves Hamstring too: at 45+ rage, when nothing else on the list can be pressed. Not while Sweeping Strikes has charges, and not under 20% health.
+- Both specs: Hamstring waits when a main spell (Arms: Mortal Strike, Slam; Fury: Bloodthirst, Whirlwind) comes off cooldown before Hamstring's global cooldown would end, so it no longer delays them. The game hides cooldown times in combat, so they are counted from your own casts.
+- Hamstring thresholds the addon can't check in combat now work: the game fades Hamstring in over the greyed icon from that rage on. Before, a Fury setting above 30 never showed in combat.
+- `/wrh hamstring <rage>` sets the threshold for the spec you are in (Fury 30, Arms 45). `always`, `wf` and `off` apply to both.
+
 ## 1.11.4
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.
