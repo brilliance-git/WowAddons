@@ -1,5 +1,11 @@
 # RaidPot changelog
 
+## 1.6.0
+- **Fix mistakes by hand:** an **Edit** button on every item, sale, income, expense, roster member, deposit and spending. Change a sale's quantity or amount, an item's Sold and Earned, or what someone was paid.
+- **Set pot** on the Money tab (or `/rpot pot 97g21s`) makes the pot exactly the amount you type. The difference shows as one line you can remove.
+- Changing an item's Earned adds a **Correction** line to the Money tab, so the pot and the item keep matching. The export lists corrections apart from sales.
+- Removing a sale from an item that had more sales than its quantity (possible before 1.5.1) no longer opens a slot while the other sales still fill it.
+
 ## 1.5.1
 - Fix: a mail sale larger than what the raid had left added all of its gold to the pot. Only the units the raid still has are credited now, with their part of the gold, and chat says how many weren't counted. If a later raid has the item too, the rest goes there.
 - Fix: one sale mail could be counted twice when a mail addon asked for its gold again. Separate sales that look the same and are collected together still count one by one.

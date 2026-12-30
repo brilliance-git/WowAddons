@@ -44,12 +44,14 @@ end
 -- Plain text (for mail bodies and exports)
 function RP.MoneyPlain(c)
   c = math.floor(tonumber(c) or 0)
+  local sign = ""
+  if c < 0 then sign, c = "-", -c end
   local g, s, cc = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
   local out = {}
   if g > 0 then out[#out + 1] = g .. "g" end
   if s > 0 then out[#out + 1] = s .. "s" end
   if cc > 0 or #out == 0 then out[#out + 1] = cc .. "c" end
-  return table.concat(out, " ")
+  return sign .. table.concat(out, " ")
 end
 
 -- "12g50s", "12g 50s 3c", "12.5" (gold) -> copper, or nil
@@ -69,6 +71,13 @@ function RP.ParseMoney(str)
   local rest = str:gsub("%d+%.?%d*[gsc]", "")
   if not any or rest ~= "" then return nil end
   return math.floor(total + 0.5)
+end
+
+-- The same with a "-" or "+" in front
+function RP.ParseSigned(str)
+  local sign, rest = tostring(str or ""):match("^%s*([%+%-]?)(.*)$")
+  local amount = RP.ParseMoney(rest)
+  return amount and (sign == "-" and -amount or amount)
 end
 
 ---------------------------------------------------------------------------
@@ -227,10 +236,10 @@ function RP.NewLedger(group, ts)
   local L = {
     id = id, group = group, name = name, created = time(), raidDate = ts, archived = false,
     items = {},    -- { link, name, itemID, qty, sold, net }; kept = true on some from before 1.5.0: not for sale
-    sales = {},    -- { item, count, gross, cut, net, ts, char }
+    sales = {},    -- { item, count, gross, cut, net, ts, char, source }; source "vendor", or "fix": a correction, can be negative
     adjust = {},   -- { amount (+income / -expense), note, ts }
     roster = {},   -- { name, paid, keep }
-    payouts = {},  -- { to, amount, ts, char }
+    payouts = {},  -- { to, amount, ts, char, source }; source "fix": paid amount changed by hand, amount is the change
     -- bank: held back from the split, see RP.ParseBank (nil = off)
   }
   RP.db.ledgers[id] = L
@@ -338,7 +347,7 @@ function RP.RemoveMember(L, index)
   local m = L.roster[index]
   if not m then return end
   if (m.paid or 0) > 0 then
-    return RP.Error(m.name .. " has already been paid " .. RP.Money(m.paid) .. " from this ledger; can't remove them.")
+    return RP.Error(m.name .. " has already been paid " .. RP.Money(m.paid) .. " from this ledger; can't remove them. If that's wrong, Edit them and set Paid to 0 first.")
   end
   table.remove(L.roster, index)
   RP.Refresh()
@@ -352,6 +361,61 @@ function RP.AddAdjust(L, amount, note)
   if not amount or amount == 0 then return RP.Error("Enter an amount, e.g. 12g50s.") end
   L.adjust[#L.adjust + 1] = { amount = amount, note = note ~= "" and note or nil, ts = time() }
   RP.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Corrections by hand. In every Edit function nil leaves a value as it is.
+-- They return true when saved. Sales are corrected in Sales.lua.
+---------------------------------------------------------------------------
+function RP.IndexOf(list, value)
+  for i, v in ipairs(list or {}) do if v == value then return i end end
+end
+
+-- An income/expense line, or a deposit/spent line of an account
+function RP.EditEntry(list, entry, amount, note)
+  if not RP.IndexOf(list, entry) then return RP.Error("That line is gone.") end
+  if amount == 0 then return RP.Error("The amount can't be 0. Remove the line with its x instead.") end
+  RP.Log.Add("fix", "entry", entry.amount, entry.note, "->", amount, note)
+  entry.amount = amount or entry.amount
+  if note then entry.note = note ~= "" and note or nil end
+  RP.Refresh()
+  return true
+end
+
+function RP.EditMember(L, m, name, paid)
+  if not RP.IndexOf(L.roster, m) then return RP.Error("That person is no longer on the roster.") end
+  if RP.Payout.sending and RP.Payout.sending.member == m then
+    return RP.Error("A mail to " .. m.name .. " is still being sent. Try again in a moment.")
+  end
+  if name then
+    name = RP.StoredName(name)
+    if name == "" then return RP.Error("Enter a name.") end
+    local other = RP.FindMember(L, name)
+    if other and other ~= m then return RP.Error(name .. " is already on the roster.") end
+  end
+  if paid and paid < 0 then return RP.Error("Paid can't be below 0.") end
+  RP.Log.Add("fix", "member", m.name, m.paid, "->", name, paid)
+  m.name = name or m.name
+  local change = paid and paid - (m.paid or 0) or 0
+  if change ~= 0 then
+    m.paid = paid
+    L.payouts[#L.payouts + 1] = { to = m.name, amount = change, ts = time(), char = RP.UnitFullName("player"), source = "fix" }
+  end
+  RP.Refresh()
+  return true
+end
+
+-- Makes the pot exactly this much, with one income or expense line for the difference
+function RP.SetPot(L, amount)
+  if not L then return RP.Error("Create a ledger first.") end
+  if not amount or amount < 0 then return RP.Error("Enter what the pot should be, e.g. 97g21s.") end
+  local t = RP.Totals(L)
+  local change = amount - (t.sales + t.income - t.expenses)
+  if change == 0 then RP.Print("The pot is already " .. RP.Money(amount) .. ".") return true end
+  RP.Log.Add("fix", "pot", t.pot, "->", amount)
+  RP.AddAdjust(L, change, "Pot set to " .. RP.MoneyPlain(amount))
+  RP.Print(("Pot of |cffffff00%s|r set to %s. Remove the line on the Money tab to undo it."):format(L.name, RP.Money(amount)))
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -566,6 +630,7 @@ local HELP = {
   "/rpot minimap - show or hide the minimap button",
   "/rpot log - troubleshooting log (log clear | verbose | chat)",
   "/rpot income <12g50s> [note]  /  /rpot expense <5g> [note]",
+  "/rpot pot <97g21s> - correct the pot to this amount",
   "/rpot bank <all | 25% | 50g | off> - keep some or all of the pot for the raid bank",
 }
 
@@ -610,6 +675,10 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     else
       RP.SetBank(L, rest)
     end
+  elseif cmd == "pot" then
+    local amount = RP.ParseMoney(rest)
+    if not amount then return RP.Error("Usage: /rpot pot 97g21s") end
+    RP.SetPot(RP.Current(), amount)
   elseif cmd == "income" or cmd == "expense" then
     local amt, note = rest:match("^(%S+)%s*(.-)$")
     local c = RP.ParseMoney(amt)

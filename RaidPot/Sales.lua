@@ -200,18 +200,75 @@ function Sales.OnTake(index)
   RP.Refresh()
 end
 
+-- Adds units and money to an item's Sold and Earned. Call it before changing
+-- L.sales. Before 1.5.1 Sold stopped at the quantity while every sale was kept:
+-- such an item only goes down once the remaining sales no longer fill it.
+local function ChangeSold(L, name, units, net)
+  local recorded = 0
+  for _, s in ipairs(L.sales) do
+    if s.item == name then recorded = recorded + (s.count or 1) end
+  end
+  for _, it in ipairs(L.items) do
+    if it.name == name then
+      local sold = it.sold or 0
+      if recorded > sold then
+        it.sold = math.min(sold, math.max(0, recorded + units))
+      else
+        it.sold = math.max(0, sold + units)
+      end
+      it.net = math.max(0, (it.net or 0) + net)
+      return
+    end
+  end
+end
+
 function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
-  for _, it in ipairs(L.items) do
-    if it.name == s.item then
-      it.sold = math.max(0, (it.sold or 0) - (s.count or 1))
-      it.net = math.max(0, (it.net or 0) - (s.net or 0))
-      break
-    end
-  end
+  RP.Log.Add("fix", "sale removed", s.item, "x", s.count or 1, "net", s.net)
+  ChangeSold(L, s.item, -(s.count or 1), -(s.net or 0))
   table.remove(L.sales, index)
   RP.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Corrections by hand (see Core.lua): nil leaves a value as it is
+---------------------------------------------------------------------------
+function Sales.EditSale(L, s, count, net)
+  if not RP.IndexOf(L.sales, s) then return RP.Error("That sale is gone.") end
+  if s.source ~= "fix" then
+    if count and count < 1 then return RP.Error("The quantity must be at least 1. Remove the sale with its x instead.") end
+    if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
+  end
+  RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
+  ChangeSold(L, s.item, count and count - (s.count or 1) or 0, net and net - (s.net or 0) or 0)
+  s.count = count or s.count
+  if net then
+    s.net = net
+    s.gross = net + (s.cut or 0)
+  end
+  RP.Refresh()
+  return true
+end
+
+-- The pot is counted from the sales, so a changed Earned adds a correction to
+-- them for the difference, which can be edited or removed like a sale.
+function Sales.EditItem(L, it, qty, sold, net)
+  if not RP.IndexOf(L.items, it) then return RP.Error("That item is gone.") end
+  if qty and qty < 1 then return RP.Error("The quantity must be at least 1. Remove the item with its x instead.") end
+  if sold and sold < 0 or net and net < 0 then return RP.Error("Sold and Earned can't be below 0.") end
+  RP.Log.Add("fix", "item", it.name, it.qty, it.sold, it.net, "->", qty, sold, net)
+  local units = sold and sold - (it.sold or 0) or 0
+  local change = net and net - (it.net or 0) or 0
+  if change ~= 0 then
+    L.sales[#L.sales + 1] = {
+      item = it.name, link = it.link, count = units, gross = change, cut = 0, net = change,
+      ts = time(), char = RP.UnitFullName("player"), source = "fix",
+    }
+  end
+  it.qty, it.sold, it.net = qty or it.qty, sold or it.sold, net or it.net
+  RP.Refresh()
+  return true
 end
 
 if hooksecurefunc then

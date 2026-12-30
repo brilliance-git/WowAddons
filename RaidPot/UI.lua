@@ -77,6 +77,20 @@ local function Header(parent, cols)
   return out
 end
 
+local function Signed(amount, plus)
+  if amount < 0 then return "|cffff5555" .. RP.Money(amount) .. "|r" end
+  return "|cff33ff33" .. (plus and "+" or "") .. RP.Money(amount) .. "|r"
+end
+
+local function Tip(widget, text)
+  widget:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(text, nil, nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  widget:SetScript("OnLeave", GameTooltip_Hide)
+end
+
 local function ShortDate(ts) return ts and date("%m/%d %H:%M", ts) or "" end
 
 ---------------------------------------------------------------------------
@@ -230,6 +244,96 @@ archiveBtn:SetScript("OnClick", function()
   if L then RP.SetArchived(L, not L.archived) end
 end)
 
+-- Correction dialog, opened by the Edit buttons in the lists.
+-- OpenFix(title, hint, fields, save): fields = { { label, text, parse, error } }.
+-- save gets one value per field, nil where the text wasn't changed (a sale can
+-- come in while the dialog is open), and returns true to close it.
+local OpenFix
+do
+  local MAX = 3
+  local d = Glass.Window("RaidPotFixDialog", "Edit", 330, 200)
+  d:SetPoint("CENTER", 0, 80)
+  d:SetFrameStrata("DIALOG")
+  local what = W.Label(d, "", "GameFontHighlight")
+  what:SetPoint("TOPLEFT", 18, -34)
+  what:SetWidth(294)
+  what:SetWordWrap(false)
+  local hint = W.Label(d, "", "GameFontDisableSmall")
+  hint:SetWidth(294)
+  local save = W.Button(d, "Save", 80)
+  save:SetPoint("BOTTOMRIGHT", -14, 12)
+  local labels, boxes = {}, {}
+  local fields, onSave
+
+  local function Save()
+    local values = {}
+    for i, field in ipairs(fields) do
+      local text = strtrim(boxes[i]:GetText())
+      if text ~= field[2] then
+        local value = text
+        if field[3] then value = field[3](text) end
+        if value == nil then return RP.Error(field[4]) end
+        values[i] = value
+      end
+    end
+    if next(values) == nil or onSave(values[1], values[2], values[3]) then d:Hide() end
+  end
+  save:SetScript("OnClick", Save)
+
+  for i = 1, MAX do
+    labels[i] = W.Label(d, "", "GameFontNormalSmall")
+    labels[i]:SetPoint("TOPLEFT", 18, -62 - (i - 1) * 26)
+    boxes[i] = W.EditBox(d, 200)
+    boxes[i]:SetPoint("TOPLEFT", 108, -58 - (i - 1) * 26)
+    boxes[i]:SetScript("OnEnterPressed", Save)
+    boxes[i]:SetScript("OnTabPressed", function()
+      local nextBox = boxes[i % #fields + 1]
+      nextBox:SetFocus()
+      nextBox:HighlightText()
+    end)
+  end
+
+  OpenFix = function(title, hintText, newFields, saveFn)
+    fields, onSave = newFields, saveFn
+    what:SetText(title)
+    for i = 1, MAX do
+      local field = fields[i]
+      labels[i]:SetShown(field ~= nil)
+      boxes[i]:SetShown(field ~= nil)
+      if field then
+        labels[i]:SetText(field[1])
+        field[2] = strtrim(tostring(field[2] or ""))
+        boxes[i]:SetText(field[2])
+        boxes[i]:SetCursorPosition(0)
+      end
+    end
+    hint:ClearAllPoints()
+    hint:SetPoint("TOPLEFT", 18, -66 - #fields * 26)
+    hint:SetText(hintText)
+    d:SetHeight(148 + #fields * 26)
+    d:Show()
+    boxes[1]:SetFocus()
+    boxes[1]:HighlightText()
+  end
+  -- A dialog left open would otherwise save to a raid that's no longer on screen
+  f:HookScript("OnHide", function() d:Hide() end)
+end
+
+local function Whole(text) return tonumber(text:match("^%-?%d+$")) end
+local function MoneyField(label, amount, parse)
+  return { label, RP.MoneyPlain(amount), parse or RP.ParseMoney, "Amount like 12g50s, or just 12 for 12 gold." }
+end
+local function CountField(label, n)
+  return { label, n or 0, Whole, label .. " must be a whole number." }
+end
+
+-- Income, expense, deposit or spent
+local function FixEntry(list, entry, title)
+  OpenFix(title, "Put a - in front of money that went out.",
+    { MoneyField("Amount", entry.amount, RP.ParseSigned), { "Note", entry.note } },
+    function(amount, note) return RP.EditEntry(list, entry, amount, note) end)
+end
+
 -- Summary line
 local summary = W.Label(raidPage, "", "GameFontHighlightSmall") -- small: five amounts on one line
 summary:SetPoint("TOPLEFT", 4, -58)
@@ -284,9 +388,11 @@ do
     r.linkBtn:SetScript("OnLeave", GameTooltip_Hide)
     r.qty = Col(r, 290, 40)
     r.sold = Col(r, 340, 60)
-    r.net = Col(r, 405, 100)
+    r.net = Col(r, 405, 120)
     r.del = Glass.Cross(r, 20)
     r.del:SetPoint("RIGHT", -2, 0)
+    r.edit = W.Button(r, "Edit", 44, 20)
+    r.edit:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
   list.sf:SetPoint("BOTTOMRIGHT", -12, 58)
@@ -373,6 +479,11 @@ do
         r.sold:SetText(it.sold .. "/" .. it.qty)
       end
       r.net:SetText((it.net or 0) > 0 and RP.Money(it.net) or "")
+      r.edit:SetScript("OnClick", function()
+        OpenFix(it.link or it.name, "Changing Earned changes the pot: the difference is added to the Money tab as a correction.",
+          { CountField("Quantity", it.qty), CountField("Sold", it.sold), MoneyField("Earned", it.net) },
+          function(qty, sold, net) return RP.Sales.EditItem(L, it, qty, sold, net) end)
+      end)
       r.del:SetScript("OnClick", function() RP.RemoveItem(L, i) end)
     end, L and "No items yet. Shift-click or drag items in below." or "Click 'New week' to start a ledger.")
   end
@@ -383,23 +494,20 @@ end
 ---------------------------------------------------------------------------
 do
   local c = tabs.roster
-  local head = Header(c, { { "Name", 0, 230 }, { "Share", 240, 100 }, { "Paid", 345, 100 }, { "Owed", 450, 100 } })
+  local head = Header(c, { { "Name", 0, 195 }, { "Share", 200, 90 }, { "Paid", 295, 90 }, { "Owed", 390, 86 } })
 
   local list = W.List(c, LW, 22, function(r)
-    r.name = Col(r, 4, 230)
-    r.share = Col(r, 240, 100)
-    r.paid = Col(r, 345, 100)
-    r.owed = Col(r, 450, 70)
+    r.name = Col(r, 4, 191)
+    r.share = Col(r, 200, 90)
+    r.paid = Col(r, 295, 90)
+    r.owed = Col(r, 390, 86)
     r.del = Glass.Cross(r, 20)
     r.del:SetPoint("RIGHT", -2, 0)
     r.keep = W.Button(r, "Keep", 52, 20)
     r.keep:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
-    r.keep:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetText("Keep: this person still counts for a share, but it isn't mailed (yours, or paid another way).", nil, nil, nil, nil, true)
-      GameTooltip:Show()
-    end)
-    r.keep:SetScript("OnLeave", GameTooltip_Hide)
+    Tip(r.keep, "Keep: this person still counts for a share, but it isn't mailed (yours, or paid another way).")
+    r.edit = W.Button(r, "Edit", 44, 20)
+    r.edit:SetPoint("RIGHT", r.keep, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
   list.sf:SetPoint("BOTTOMRIGHT", -12, 36)
@@ -442,6 +550,11 @@ do
       r.keep:SetShown(shares)
       r.keep:SetText(m.keep and "Pay" or "Keep")
       r.keep:SetScript("OnClick", function() m.keep = not m.keep RP.Refresh() end)
+      r.edit:SetScript("OnClick", function()
+        OpenFix(m.name, "Paid is what this person already got, by mail or by trade. Anything below their share is owed and can be mailed.",
+          { { "Name", m.name }, MoneyField("Paid", m.paid) },
+          function(name, paid) return RP.EditMember(L, m, name, paid) end)
+      end)
       r.del:SetScript("OnClick", function() RP.RemoveMember(L, i) end)
     end, L and "Nobody yet. Click 'Snapshot raid' while in your raid." or "Click 'New week' to start a ledger.")
   end
@@ -452,14 +565,16 @@ end
 ---------------------------------------------------------------------------
 do
   local c = tabs.money
-  Header(c, { { "When", 0, 80 }, { "What", 90, 340 }, { "Amount", 440, 110 } })
+  Header(c, { { "When", 0, 80 }, { "What", 90, 320 }, { "Amount", 415, 115 } })
 
   local list = W.List(c, LW, 20, function(r)
     r.when = Col(r, 4, 80)
-    r.what = Col(r, 90, 340)
-    r.amount = Col(r, 440, 110)
+    r.what = Col(r, 90, 320)
+    r.amount = Col(r, 415, 115)
     r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
+    r.edit = W.Button(r, "Edit", 44, 18)
+    r.edit:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
   list.sf:SetPoint("BOTTOMRIGHT", -12, 62)
@@ -488,12 +603,7 @@ do
   bankBox:SetScript("OnEnterPressed", function() DoBank(bankBox:GetText()) end)
   bankAll:SetScript("OnClick", function() DoBank("all") end)
   bankOff:SetScript("OnClick", function() DoBank("off") end)
-  bankBox:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("A share like 25%, or an amount like 50g. It comes off the pot first; the rest is split over the roster.", nil, nil, nil, nil, true)
-    GameTooltip:Show()
-  end)
-  bankBox:SetScript("OnLeave", GameTooltip_Hide)
+  Tip(bankBox, "A share like 25%, or an amount like 50g. It comes off the pot first; the rest is split over the roster.")
 
   local amtLabel = W.Label(c, "Amount")
   amtLabel:SetPoint("BOTTOMLEFT", 6, 10)
@@ -507,6 +617,16 @@ do
   incBtn:SetPoint("LEFT", noteBox, "RIGHT", 8, 0)
   local expBtn = W.Button(c, "- Expense", 80)
   expBtn:SetPoint("LEFT", incBtn, "RIGHT", 4, 0)
+  local potBtn = W.Button(c, "Set pot", 60)
+  potBtn:SetPoint("LEFT", expBtn, "RIGHT", 4, 0)
+  Tip(potBtn, "Makes the pot exactly the amount you typed. The difference is added as one line, so you can see it and remove it again.")
+  potBtn:SetScript("OnClick", function()
+    local amount = RP.ParseMoney(amtBox:GetText())
+    if not amount then return RP.Error("Type what the pot should be in Amount, like 97g21s, then click Set pot.") end
+    if not RP.SetPot(RP.Current(), amount) then return end
+    amtBox:SetText("")
+    amtBox:ClearFocus()
+  end)
   local function DoAdjust(sign)
     local amount = RP.ParseMoney(amtBox:GetText())
     if not amount then return RP.Error("Amount like 12g50s, or just 12 for 12 gold.") end
@@ -527,18 +647,28 @@ do
     local rows = {}
     if L then
       for i, s in ipairs(L.sales) do
+        local fix = s.source == "fix"
+        local count = s.count and (" x" .. s.count) or ""
+        if fix then count = s.count ~= 0 and (" (%+d sold)"):format(s.count) or "" end
         rows[#rows + 1] = { ts = s.ts, kind = "sale", i = i,
-          what = (s.source == "vendor" and "Vendored " or "Sold on AH ") .. (s.link or s.item) .. (s.count and (" x" .. s.count) or "") .. (s.char and ("  |cff888888(" .. s.char .. ")|r") or ""),
-          amount = "|cff33ff33+" .. RP.Money(s.net) .. "|r" }
+          what = (fix and "Correction: " or s.source == "vendor" and "Vendored " or "Sold on AH ") .. (s.link or s.item) .. count .. (s.char and ("  |cff888888(" .. s.char .. ")|r") or ""),
+          amount = Signed(s.net, true),
+          edit = function()
+            OpenFix(s.link or s.item, fix and "What this correction adds to the item. Put a - in front to take off."
+              or "Amount is what the pot gets for this sale, after the Auction House cut.",
+              { CountField(fix and "Sold" or "Quantity", s.count or 1), MoneyField("Amount", s.net, RP.ParseSigned) },
+              function(n, net) return RP.Sales.EditSale(L, s, n, net) end)
+          end }
       end
       for i, a in ipairs(L.adjust) do
         rows[#rows + 1] = { ts = a.ts, kind = "adjust", i = i,
           what = (a.amount >= 0 and "Income" or "Expense") .. (a.note and (": " .. a.note) or ""),
-          amount = a.amount >= 0 and ("|cff33ff33+" .. RP.Money(a.amount) .. "|r") or ("|cffff5555" .. RP.Money(a.amount) .. "|r") }
+          amount = Signed(a.amount, true),
+          edit = function() FixEntry(L.adjust, a, a.amount >= 0 and "Income" or "Expense") end }
       end
       for _, p in ipairs(L.payouts) do
         rows[#rows + 1] = { ts = p.ts, kind = "payout",
-          what = "|cff88ccffMailed to " .. p.to .. "|r", amount = "|cff888888" .. RP.Money(p.amount) .. "|r" }
+          what = "|cff88ccff" .. (p.source == "fix" and "Paid changed by hand: " or "Mailed to ") .. p.to .. "|r", amount = "|cff888888" .. RP.Money(p.amount) .. "|r" }
       end
     end
     table.sort(rows, function(a, b) return (a.ts or 0) > (b.ts or 0) end)
@@ -547,6 +677,8 @@ do
       r.when:SetText(ShortDate(e.ts))
       r.what:SetText(e.what)
       r.amount:SetText(e.amount)
+      r.edit:SetShown(e.edit ~= nil)
+      r.edit:SetScript("OnClick", e.edit)
       r.del:SetShown(e.kind ~= "payout")
       r.del:SetScript("OnClick", function()
         if e.kind == "sale" then RP.Sales.RemoveSale(L, e.i)
@@ -580,17 +712,19 @@ do
   head:SetPoint("TOPLEFT", 0, -46)
   head:SetPoint("TOPRIGHT", 0, -46)
   head:SetHeight(14)
-  Header(head, { { "Date", 0, 70 }, { "What", 80, 240 }, { "Pot", 330, 100 }, { "Raid bank", 435, 105 } })
+  Header(head, { { "Date", 0, 70 }, { "What", 80, 240 }, { "Pot", 330, 100 }, { "Raid bank", 435, 98 } })
 
   local list = W.List(c, LW, 20, function(r)
     r.when = Col(r, 4, 70)
     r.what = Col(r, 80, 240)
     r.pot = Col(r, 330, 100)
-    r.bank = Col(r, 435, 105)
+    r.bank = Col(r, 435, 98)
     r.open = W.Button(r, "Open", 50, 18)
     r.open:SetPoint("RIGHT", -2, 0)
     r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
+    r.edit = W.Button(r, "Edit", 44, 18)
+    r.edit:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -62)
   list.sf:SetPoint("BOTTOMRIGHT", -12, 36)
@@ -620,11 +754,6 @@ do
   inBtn:SetScript("OnClick", function() DoEntry(1) end)
   outBtn:SetScript("OnClick", function() DoEntry(-1) end)
 
-  local function Signed(amount, plus)
-    if amount < 0 then return "|cffff5555" .. RP.Money(amount) .. "|r" end
-    return "|cff33ff33" .. (plus and "+" or "") .. RP.Money(amount) .. "|r"
-  end
-
   local function ShowGroups(accounts)
     list:Fill(#accounts, function(r, i)
       local A = accounts[i]
@@ -633,6 +762,7 @@ do
       r.pot:SetText(RP.Money(A.pot))
       r.bank:SetText(Signed(A.balance))
       r.del:Hide()
+      r.edit:Hide()
       r.open:Show()
       r.open:SetScript("OnClick", function() View(A.key) end)
     end, "Click 'New week' to start a ledger.")
@@ -644,6 +774,7 @@ do
       r.when:SetText(date("%m/%d/%y", e.ts))
       r.open:SetShown(e.ledger ~= nil)
       r.del:SetShown(e.entry ~= nil)
+      r.edit:SetShown(e.entry ~= nil)
       if e.ledger then
         r.what:SetText(e.ledger.name)
         r.pot:SetText(RP.Money(e.pot))
@@ -656,6 +787,10 @@ do
         r.what:SetText((e.amount >= 0 and "Deposit" or "Spent") .. (e.entry.note and (": " .. e.entry.note) or ""))
         r.pot:SetText("")
         r.bank:SetText(Signed(e.amount, true))
+        r.edit:SetScript("OnClick", function()
+          local acc = RP.db.accounts[A.key]
+          FixEntry(acc and acc.entries, e.entry, e.amount >= 0 and "Deposit" or "Spent")
+        end)
         r.del:SetScript("OnClick", function() RP.RemoveAccountEntry(A.key, e.entry) end)
       end
     end)
@@ -692,10 +827,14 @@ function RP.ExportText(L)
       (it.net or 0) > 0 and (" - " .. RP.MoneyPlain(it.net)) or "")
   end
   out[#out + 1] = ""
-  local vendor = 0
-  for _, s in ipairs(L.sales) do if s.source == "vendor" then vendor = vendor + (s.net or 0) end end
-  out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s"):format(
-    RP.MoneyPlain(t.sales - vendor), RP.MoneyPlain(vendor), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses))
+  local vendor, fixed = 0, 0
+  for _, s in ipairs(L.sales) do
+    if s.source == "vendor" then vendor = vendor + (s.net or 0)
+    elseif s.source == "fix" then fixed = fixed + (s.net or 0) end
+  end
+  out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s%s"):format(
+    RP.MoneyPlain(t.sales - vendor - fixed), RP.MoneyPlain(vendor), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses),
+    fixed ~= 0 and ("   Corrections: " .. RP.MoneyPlain(fixed)) or "")
   if RP.KeepsAll(L) and t.paid == 0 then
     out[#out + 1] = ("Pot: %s, all kept for the raid bank"):format(RP.MoneyPlain(t.pot))
     return table.concat(out, "\n")
