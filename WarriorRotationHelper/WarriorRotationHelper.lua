@@ -5,7 +5,7 @@
 --   Battle Shout > Recklessness (last 15s of Death Wish) > Sunder to 5 >
 --   Whirlwind > Overpower (-> Rend if missing) > Bloodthirst > Reckless Swings >
 --   Berserker Rage > Rend weave (Rend missing, BT/WW 2.5s+ away, little rage) >
---   Heroic Strike (60+ rage) > Hamstring spam (30+ rage; or Windfury only)
+--   Heroic Strike (60+ rage) > Hamstring weave (30+ rage; or Windfury only)
 -- While the Overpower window is open the icon gets a pulsing orange border and
 -- an "OVERPOWER 3.2" countdown, and a small icon shows what comes next.
 -- Execute (<20%):
@@ -17,7 +17,7 @@
 --   Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike
 --   (<85 rage) > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) >
 --   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings >
---   Thunder Clap / Demoralizing Shout (off by default)
+--   Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+)
 --   Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
 --   Out of combat with a target: Reckless Swings (pre-pull, with /wrh ooc).
 --
@@ -41,7 +41,7 @@
 -- /wrh sunder     toggle Sunder Armor suggestions (off by default)
 -- /wrh rend       toggle the Rend weave
 -- /wrh opdelay <n> hold Overpower n seconds once usable in Battle Stance (default 3)
--- /wrh hamstring  always | wf | off | <min rage>  (Hamstring spam)
+-- /wrh hamstring  always | wf | off | <min rage for this spec>  (Hamstring weave)
 -- /wrh hs <n>     Heroic Strike rage threshold for this spec (Fury 60, Arms 80)
 -- /wrh cleave     Arms cleave mode: Sweeping Strikes, Cleave at 75+ (macro-friendly)
 -- /wrh debuffs    Arms: toggle Thunder Clap / Demoralizing Shout upkeep (off by default)
@@ -62,6 +62,7 @@ local RECK_DW_LEFT   = 15    -- Recklessness when Death Wish has <= this left
 local READY_SLACK    = 0.4   -- treat a cooldown with this little left as ready
 local OP_MIN_WINDOW  = 2.5   -- only swap for Overpower with this much of the window left
 local OP_GAP         = 1.5   -- ...and when Bloodthirst/Whirlwind are at least this far off
+local GCD            = 1.5   -- global cooldown: Hamstring only when no main spell is due within it
 local REND_GAP       = 4     -- Rend weave only when Bloodthirst/Whirlwind are this far off
 
 -- Stance indices from GetShapeshiftForm()
@@ -97,7 +98,7 @@ local S = {
 local db
 local debug = false
 local specMode = "fury"   -- "fury" or "arms", set by the spec check
-local hs = { works = false }   -- the small Heroic Strike / Cleave icon (see UI)
+local hs = { works = false, curves = {} }   -- the small Heroic Strike / Cleave icon (see UI)
 
 -- Logging ----------------------------------------------------------------
 -- Shared Log.lua: saved in WarriorRotationHelperDB (log, logPrev, logErrors).
@@ -768,6 +769,53 @@ local function SpearBonusTarget()
     return kind ~= nil and SPEAR_BONUS[kind] == true
 end
 
+-- Hamstring weave ------------------------------------------------------------
+-- Hamstring fills a global cooldown nothing better wants: more hits, so more
+-- Windfury / Sword Specialization procs and Flurry crits. It must not push back
+-- a main spell, so it waits when one comes off cooldown before the global
+-- cooldown Hamstring would start is over.
+-- The game hides cooldown times in combat, so they are counted from your casts.
+
+local castAt = {}      -- spell name -> GetTime() of your last cast
+local gcdStart = 0     -- when your last instant attack started the global cooldown
+local OFF_GCD = { [S.HeroicStrike] = true, [S.Cleave] = true, [S.Slam] = true, ["Pummel"] = true }   -- Slam's runs during its cast
+
+local function NoteCastTime(name)
+    castAt[name] = GetTime()
+    if (ATTACKS[name] and not OFF_GCD[name]) or name == S.BattleShout or name == S.DemoShout then
+        gcdStart = GetTime()
+    end
+end
+
+-- Seconds until a spell is off cooldown; math.huge when that can't be told.
+local function ReadyIn(name)
+    local left = CooldownLeft(name)
+    if left ~= math.huge then return left end
+    local at, id = castAt[name], SpellRef(name)
+    if type(id) ~= "number" then id = Clean(SpellInfo(name).spellID) end
+    local ms = at and id and Safe(GetSpellBaseCooldown, id)
+    if type(ms) ~= "number" or ms <= 0 then return math.huge end
+    return math.max(0, at + ms / 1000 - GetTime())
+end
+
+local function HamstringRage()
+    return specMode == "arms" and db.armsHamstringRage or db.hamstringRage
+end
+
+-- Everything but the rage threshold: is this global cooldown free for Hamstring?
+-- Returns true and the reason to show.
+local function HamstringFits()
+    if db.hamstring == "off" or not UnitAffectingCombat("player") or IsExecutePhase() then return false end
+    if SweepingCharges() > 0 or not Ready(S.Hamstring) then return false end   -- it would waste a charge
+    local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
+    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
+        if Known(name) and ReadyIn(name) < free then return false end
+    end
+    local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
+    if db.hamstring ~= "always" and not wf then return false end
+    return true, wf and "Windfury procs" or "filler"
+end
+
 -- Arms (Battle Stance, no swapping):
 --   Battle Shout > Sweeping Strikes (cleave) > Rend > Spearing Strike (<85 rage)
 --   > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) > Reckless Swings > Thunder Clap / Demo Shout (if on)
@@ -850,6 +898,11 @@ local function ArmsNextAction()
         if DebuffMissing(S.DemoShout) and Ready(S.DemoShout) then
             return S.DemoShout, "maintain"
         end
+    end
+
+    -- Hamstring weave (usually the overlay on the icon: rage is hidden).
+    if HamstringFits() and RageAtLeast(HamstringRage()) then
+        return S.Hamstring, "filler"
     end
     return nil
 end
@@ -978,14 +1031,10 @@ local function FuryNextAction()
         return S.HeroicStrike, "rage " .. db.hsRage .. "+"
     end
 
-    -- Hamstring spam: fill free global cooldowns (more swings = more procs),
-    -- keeping enough rage for Bloodthirst / Whirlwind.
-    if db.hamstring ~= "off" and RageAtLeast(db.hamstringRage) and Ready(S.Hamstring) then
-        local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
-        if db.hamstring == "always" or wf then
-            return S.Hamstring, wf and "Windfury procs" or "filler"
-        end
-    end
+    -- Hamstring weave, when the game lets us see there is enough rage. When it
+    -- doesn't, the overlay on the icon takes over (ham in the UI section).
+    local fits, hamWhy = HamstringFits()
+    if fits and RageAtLeast(HamstringRage()) then return S.Hamstring, hamWhy end
     return nil
 end
 
@@ -1218,14 +1267,14 @@ function hs.Opacity(n)
     local max = Safe(UnitPowerMax, "player", Enum.PowerType.Rage)
     if not max or max <= 0 then max = 100 end
     local at = math.min(1, math.max(0.001, n / max))
-    if hs.curveAt ~= at then
+    if not hs.curves[at] then
         local curve = C_CurveUtil.CreateCurve()
         curve:SetType(Enum.LuaCurveType.Step)
         curve:AddPoint(0, 0)
         curve:AddPoint(at, 1)
-        hs.curve, hs.curveAt = curve, at
+        hs.curves[at] = curve
     end
-    return UnitPowerPercent("player", Enum.PowerType.Rage, false, hs.curve)
+    return UnitPowerPercent("player", Enum.PowerType.Rage, false, hs.curves[at])
 end
 
 -- The spell to dump rage with and its threshold, or nil when there is none to
@@ -1246,6 +1295,35 @@ function hs.Update()
     hs.hotkey:SetText(KeyFor(spell) or "")
     hs.frame:SetAlpha(hs.Opacity(rage))
     hs.frame:Show()
+end
+
+-- Hamstring over the greyed "waiting" icon. No spell costs 45 rage, so the
+-- game can't be asked whether you have that much; like the Heroic Strike icon,
+-- the game sets the opacity: Hamstring from the threshold on, else see-through.
+local ham = CreateFrame("Frame", "WarriorRotationHelperHamstring", frame)
+ham:SetAllPoints(frame)
+ham.icon = ham:CreateTexture(nil, "ARTWORK")
+ham.icon:SetAllPoints()
+ham.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+ham.hotkey = ham:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+ham.hotkey:SetPoint("TOPRIGHT", ham, "TOPRIGHT", -2, -3)
+ham.hotkey:SetFont(STANDARD_TEXT_FONT, 16, "OUTLINE")
+ham.hotkey:SetTextColor(1, 1, 1)
+ham.label = ham:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+ham.label:SetPoint("TOP", ham, "BOTTOM", 0, -4)
+ham:Hide()
+
+-- `free`: the main icon has nothing to press.
+function ham.Update(free)
+    if not (free and hs.works and HamstringFits()) or RageAtLeast(HamstringRage()) == false then
+        ham:Hide()
+        return
+    end
+    ham.icon:SetTexture(Texture(S.Hamstring))
+    ham.hotkey:SetText(KeyFor(S.Hamstring) or "")
+    ham.label:SetText(specMode ~= "arms" and S.Hamstring or "")
+    ham:SetAlpha(hs.Opacity(HamstringRage()))
+    ham:Show()
 end
 
 -- Overpower alert: big countdown above the icon and a pulsing orange border
@@ -1316,6 +1394,7 @@ local function ShowMoveMode()
     icon:SetVertexColor(1, 1, 1)
     border:SetColorTexture(0, 0, 0, 1)
     thenFrame:Hide()
+    ham:Hide()
     if hs.works and db.hsIcon then
         hs.icon:SetTexture(Texture(S.HeroicStrike))
         hs.hotkey:SetText("")
@@ -1422,6 +1501,12 @@ local function Update()
             hs.works = false   -- back to the main icon, which needs readable rage
             hs.frame:Hide()
             Log("ERROR", "Heroic Strike icon: %s", tostring(hsErr))
+        end
+        -- Not while Overpower is only being held back: that one comes next.
+        hsOK, hsErr = pcall(ham.Update, waiting and not held)
+        if not hsOK then
+            ham:Hide()
+            Log("ERROR", "Hamstring overlay: %s", tostring(hsErr))
         end
 
         if thenSpell and not waiting then
@@ -1550,6 +1635,11 @@ local function Probe(quiet)
         local spell, rage = hs.Pick()
         return string.format("{%s at %s opacity=%s}", tostring(spell), tostring(rage), Describe(hs.Opacity(rage or 80)))
     end)
+    add("hamstring", function()
+        local a, b = S.Bloodthirst, S.Whirlwind
+        if specMode == "arms" then a, b = S.MortalStrike, S.Slam end
+        return string.format("{fits=%s %s=%.1fs %s=%.1fs}", tostring((HamstringFits())), a, ReadyIn(a), b, ReadyIn(b))
+    end)
     add("OP.usable", function() return C_Spell.IsSpellUsable(S.Overpower) end)
     add("Exec.usable", function() return C_Spell.IsSpellUsable(S.Execute) end)
     add("Exec.noRage", function() return select(2, C_Spell.IsSpellUsable(S.Execute)) end)
@@ -1650,6 +1740,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         db.opDelay = db.opDelay or 3                -- hold Overpower this long once usable in Battle Stance
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
         db.hamstringRage = db.hamstringRage or 30   -- keep this much for Bloodthirst/Whirlwind
+        db.armsHamstringRage = db.armsHamstringRage or 45   -- Wowhead's Arms guide: Hamstring above 45
         db.scale = db.scale or 1
         db.minimap = db.minimap or { angle = 200, hide = false }
         db.specGroups = db.specGroups or {}
@@ -1711,6 +1802,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
         local name = spellID and SpellNameOf(spellID)
+        if name then NoteCastTime(name) end
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then
             lastCast = GetTime()
@@ -1771,10 +1863,10 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         if arg == "always" or arg == "wf" or arg == "off" then
             db.hamstring = arg
         elseif tonumber(arg) then
-            db.hamstringRage = tonumber(arg)
+            db[specMode == "arms" and "armsHamstringRage" or "hamstringRage"] = tonumber(arg)
         end
-        Print("Hamstring spam:", db.hamstring == "always" and "always" or db.hamstring == "wf"
-            and "only with Windfury Totem" or "off", "| min rage", db.hamstringRage)
+        Print("Hamstring weave:", db.hamstring == "always" and "always" or db.hamstring == "wf"
+            and "only with Windfury Totem" or "off", "| min rage", HamstringRage(), specMode == "arms" and "(Arms)" or "(Fury)")
     elseif cmd == "hs" and (arg == "on" or arg == "off") then
         db.hsIcon = arg == "on"
         Print("Heroic Strike icon", arg)
@@ -1843,7 +1935,7 @@ SlashCmdList.WARRIORROTATIONHELPER = function(msg)
         print("  /wrh sunder     Sunder suggestions:", db.sunder and "on" or "off")
         print("  /wrh rend       Rend weave:", db.rendWeave and "on" or "off")
         print("  /wrh opdelay <n>  hold Overpower once usable in Battle Stance:", db.opDelay, "s (0 = off)")
-        print("  /wrh hamstring always|wf|off|<rage>  Hamstring spam:", db.hamstring, "min rage", db.hamstringRage)
+        print("  /wrh hamstring always|wf|off|<rage>  Hamstring weave:", db.hamstring, "min rage", HamstringRage())
         print("  /wrh hs <n>     Heroic Strike rage threshold (this spec):",
             specMode == "arms" and db.armsHsRage or db.hsRage, "| icon:", db.hsIcon and "on" or "off", "(/wrh hs on|off)")
         print("  /wrh cleave     Arms cleave mode:", db.cleave and "always on" or "with Sweeping Strikes")
