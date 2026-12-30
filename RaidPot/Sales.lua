@@ -182,7 +182,7 @@ function Sales.OnTake(index)
     it.sold = (it.sold or 0) + n
     it.net = (it.net or 0) + partNet
     L.sales[#L.sales + 1] = {
-      item = sale.item, link = it.link, count = sale.count and n, gross = partGross, cut = partGross - partNet,
+      row = it.id, item = sale.item, link = it.link, count = sale.count and n, gross = partGross, cut = partGross - partNet,
       net = partNet, ts = time(), char = RP.UnitFullName("player"),
     }
     RP.Log.Add("sales", "mail gold:", sale.item, "x", n, "of", count, "net", partNet, "->", L.name)
@@ -200,18 +200,85 @@ function Sales.OnTake(index)
   RP.Refresh()
 end
 
+-- A correction that took units or gold off a sale makes no sense once that sale
+-- is gone, so shrink corrections until the item is no longer below 0. Also when
+-- the item itself was removed: its sales still count in the pot.
+local function TrimCorrections(L, row)
+  local sold, net = RP.RowSums(L, row)
+  if sold >= 0 and net >= 0 then return end
+  local units, money = math.max(0, -sold), math.max(0, -net)
+  for i = #L.sales, 1, -1 do
+    local s = L.sales[i]
+    if s.row == row and s.source == "fix" then
+      local u, m = math.min(units, math.max(0, -s.count)), math.min(money, math.max(0, -s.net))
+      units, money = units - u, money - m
+      s.count, s.net, s.gross = s.count + u, s.net + m, s.net + m
+      if u + m > 0 then RP.Log.Add("fix", "correction reduced", s.item, "by", u, m) end
+      if s.count == 0 and s.net == 0 then table.remove(L.sales, i) end
+    end
+  end
+  RP.Recount(L, row)
+end
+
 function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
-  for _, it in ipairs(L.items) do
-    if it.name == s.item then
-      it.sold = math.max(0, (it.sold or 0) - (s.count or 1))
-      it.net = math.max(0, (it.net or 0) - (s.net or 0))
+  RP.Log.Add("fix", "sale removed", s.item, "x", s.count or 1, "net", s.net)
+  table.remove(L.sales, index)
+  RP.Recount(L, s.row)
+  TrimCorrections(L, s.row)
+  for _, c in ipairs(L.sales) do
+    if s.row and c.row == s.row and c.source == "fix" and s.source ~= "fix" then
+      RP.Print(("%s still has a correction on the Money tab. If it was for the sale you removed, remove it too."):format(s.link or s.item))
       break
     end
   end
-  table.remove(L.sales, index)
   RP.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Corrections by hand (see Core.lua): nil leaves a value as it is
+---------------------------------------------------------------------------
+function Sales.EditSale(L, s, count, net)
+  if not RP.IndexOf(L.sales, s) then return RP.Error("That sale is gone.") end
+  if s.source ~= "fix" then
+    if count and count < 1 then return RP.Error("The quantity must be at least 1. Remove the sale with its x instead.") end
+    if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
+  end
+  local units, money = RP.RowSums(L, s.row)
+  if s.row and (units + (count or s.count or 1) - (s.count or 1) < 0 or money + (net or s.net) - s.net < 0) then
+    return RP.Error("With this item's corrections, that would put its Sold or Earned below 0. Change or remove the correction first.")
+  end
+  RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
+  s.count = count or s.count
+  if net then
+    s.net = net
+    s.gross = net + (s.cut or 0)
+  end
+  RP.Recount(L, s.row)
+  RP.Refresh()
+  return true
+end
+
+-- A changed Sold or Earned adds a correction to the sales for the difference,
+-- which can be edited or removed like a sale.
+function Sales.EditItem(L, it, qty, sold, net)
+  if not RP.IndexOf(L.items, it) then return RP.Error("That item is gone.") end
+  if qty and qty < 1 then return RP.Error("The quantity must be at least 1. Remove the item with its x instead.") end
+  if sold and sold < 0 or net and net < 0 then return RP.Error("Sold and Earned can't be below 0.") end
+  RP.Log.Add("fix", "item", it.name, it.qty, it.sold, it.net, "->", qty, sold, net)
+  local units = sold and sold - (it.sold or 0) or 0
+  local change = net and net - (it.net or 0) or 0
+  if units ~= 0 or change ~= 0 then
+    L.sales[#L.sales + 1] = {
+      row = it.id, item = it.name, link = it.link, count = units, gross = change, cut = 0, net = change,
+      ts = time(), char = RP.UnitFullName("player"), source = "fix",
+    }
+  end
+  it.qty = qty or it.qty
+  RP.Recount(L, it.id)
+  RP.Refresh()
+  return true
 end
 
 if hooksecurefunc then
@@ -266,7 +333,7 @@ function Sales.OnVendor(bag, slot)
   it.sold = (it.sold or 0) + count
   it.net = (it.net or 0) + net
   local sale = {
-    item = name, link = it.link, count = count, gross = net, cut = 0, net = net,
+    row = it.id, item = name, link = it.link, count = count, gross = net, cut = 0, net = net,
     ts = time(), char = RP.UnitFullName("player"), source = "vendor",
   }
   L.sales[#L.sales + 1] = sale
