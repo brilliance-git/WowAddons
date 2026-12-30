@@ -356,6 +356,7 @@ summary:SetWordWrap(false)
 local tabs, tabButtons, activeTab = {}, {}, "items"
 local function ShowTab(key)
   activeTab = key
+  RaidPotFixDialog:Hide() -- its values may be corrected on the other tab
   for k, frame in pairs(tabs) do frame:SetShown(k == key) end
   for k, b in pairs(tabButtons) do
     Glass.Select(b, k == key)

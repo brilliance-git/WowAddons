@@ -95,14 +95,17 @@ RP.IsMe = Util.IsMe
 ---------------------------------------------------------------------------
 -- Sold and Earned of an item are always the sum of its sales and corrections:
 -- items have an id, and each sale names its item's (row).
+function RP.RowSums(L, row)
+  local sold, net = 0, 0
+  for _, s in ipairs(L.sales) do
+    if row and s.row == row then sold, net = sold + (s.count or 1), net + (s.net or 0) end
+  end
+  return sold, net
+end
+
 function RP.Recount(L, row)
   for _, it in ipairs(L.items) do
-    if it.id == row then
-      it.sold, it.net = 0, 0
-      for _, s in ipairs(L.sales) do
-        if s.row == row then it.sold, it.net = it.sold + (s.count or 1), it.net + (s.net or 0) end
-      end
-    end
+    if it.id == row then it.sold, it.net = RP.RowSums(L, row) end
   end
 end
 
@@ -133,8 +136,8 @@ local function LinkSales(L)
         end
       end
       for i = 1, count or atLeast or #own do own[i].row = it.id end
-      if #own > 0 then RP.Recount(L, it.id) end
     end
+    RP.Recount(L, it.id)
   end
 end
 

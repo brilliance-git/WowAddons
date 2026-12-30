@@ -201,12 +201,12 @@ function Sales.OnTake(index)
 end
 
 -- A correction that took units or gold off a sale makes no sense once that sale
--- is gone, so shrink corrections until the item is no longer below 0.
+-- is gone, so shrink corrections until the item is no longer below 0. Also when
+-- the item itself was removed: its sales still count in the pot.
 local function TrimCorrections(L, row)
-  local item
-  for _, it in ipairs(L.items) do if it.id == row then item = it end end
-  if not item or (item.sold >= 0 and item.net >= 0) then return end
-  local units, money = math.max(0, -item.sold), math.max(0, -item.net)
+  local sold, net = RP.RowSums(L, row)
+  if sold >= 0 and net >= 0 then return end
+  local units, money = math.max(0, -sold), math.max(0, -net)
   for i = #L.sales, 1, -1 do
     local s = L.sales[i]
     if s.row == row and s.source == "fix" then
@@ -238,6 +238,11 @@ function Sales.EditSale(L, s, count, net)
   if s.source ~= "fix" then
     if count and count < 1 then return RP.Error("The quantity must be at least 1. Remove the sale with its x instead.") end
     if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
+  else
+    local units, money = RP.RowSums(L, s.row)
+    if units + (count or s.count) - s.count < 0 or money + (net or s.net) - s.net < 0 then
+      return RP.Error("That would put the item's Sold or Earned below 0.")
+    end
   end
   RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
   s.count = count or s.count
