@@ -7,20 +7,13 @@ local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their erro
 local W = {}
 RP.W = W
 
-function W.Button(parent, text, w, h)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w, h or 22)
-  b:SetText(text)
-  return b
-end
-
-function W.EditBox(parent, w)
-  local e = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-  e:SetSize(w, 20)
-  e:SetAutoFocus(false)
-  e:SetScript("OnEscapePressed", e.ClearFocus)
-  return e
-end
+local Glass = RP.GlassLook.New({
+  accent = { 1, 0.82, 0.25 },   -- gold
+  opacity = function() return 90 end,
+  restoreFont = true,
+})
+W.Glass = Glass
+W.Button, W.EditBox = Glass.Button, Glass.EditBox
 
 function W.Label(parent, text, template)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
@@ -30,8 +23,9 @@ function W.Label(parent, text, template)
 end
 
 -- A scrolling list of fixed-height rows. makeRow(row) builds a row once; fill(row, i) updates it.
-function W.List(parent, width, rowH, makeRow)
-  local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+-- The bar sits 5-11px to the right of list.sf.
+function W.List(parent, width, rowH, makeRow, plain)
+  local sf = Glass.Scroll(parent, rowH * 3)
   local child = CreateFrame("Frame", nil, sf)
   child:SetSize(width, 1)
   sf:SetScrollChild(child)
@@ -47,7 +41,7 @@ function W.List(parent, width, rowH, makeRow)
         r:SetPoint("TOPLEFT", 0, -(i - 1) * rowH)
         local bg = r:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints()
-        bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.05 or 0)
+        bg:SetColorTexture(1, 1, 1, (not plain and i % 2 == 0) and 0.05 or 0)
         makeRow(r)
         self.rows[i] = r
       end
@@ -70,13 +64,17 @@ local function Col(row, x, w, justify)
   return fs
 end
 
+-- Returns the labels, in the order given
 local function Header(parent, cols)
-  for _, c in ipairs(cols) do
+  local out = {}
+  for i, c in ipairs(cols) do
     local fs = W.Label(parent, c[1], "GameFontNormalSmall")
     fs:SetPoint("TOPLEFT", c[2] + 4, 0)
     fs:SetWidth(c[3])
     fs:SetJustifyH(c[4] or "LEFT")
+    out[i] = fs
   end
+  return out
 end
 
 local function ShortDate(ts) return ts and date("%m/%d %H:%M", ts) or "" end
@@ -84,60 +82,61 @@ local function ShortDate(ts) return ts and date("%m/%d %H:%M", ts) or "" end
 ---------------------------------------------------------------------------
 -- Main window
 ---------------------------------------------------------------------------
-local FW, FH = 660, 480
-local LW = FW - 58 -- list width
+-- Left: the sidebar with the groups and their raids. Right: the raid picked
+-- there (with tabs), or a group's account.
+local FW, FH = 840, 480
+local SIDE = 196
+local PX = 8 + SIDE + 12     -- left edge of the right side
+local LW = FW - PX - 22      -- list width; leaves room for the scroll bar
 
-local f = CreateFrame("Frame", "RaidPotFrame", UIParent, "BasicFrameTemplateWithInset")
-f:SetSize(FW, FH)
+local f = Glass.Window("RaidPotFrame", "RaidPot", FW, FH)
 f:SetPoint("CENTER")
 f:SetFrameStrata("HIGH")
-f:SetMovable(true)
-f:SetClampedToScreen(true)
-f:EnableMouse(true)
-f:RegisterForDrag("LeftButton")
-f:SetScript("OnDragStart", f.StartMoving)
-f:SetScript("OnDragStop", f.StopMovingOrSizing)
-f:Hide()
-tinsert(UISpecialFrames, "RaidPotFrame")
 
-local title = f.TitleText or W.Label(f, "", "GameFontNormal")
-if not f.TitleText then title:SetPoint("TOP", 0, -5) end
-title:SetText("RaidPot")
+-- What the right side shows: nil = the current raid, ALL = every group, or one
+-- group's account key
+local ALL = "*"
+local viewing
+local viewedLedger -- the raid that was current then: when it changes, the raid shows
 
--- Ledger header
-local prevBtn = W.Button(f, "<", 24)
-prevBtn:SetPoint("TOPLEFT", 14, -30)
-local nextBtn = W.Button(f, ">", 24)
-nextBtn:SetPoint("LEFT", prevBtn, "RIGHT", 2, 0)
-local ledgerName = W.Label(f, "", "GameFontNormalLarge")
-ledgerName:SetPoint("LEFT", nextBtn, "RIGHT", 8, 0)
-ledgerName:SetWidth(250)
+local function View(key)
+  viewing = key
+  viewedLedger = RP.db.current
+  RP.Refresh()
+end
+
+local function OpenRaid(L)
+  RP.db.current = L.id
+  View(nil)
+end
+
+local raidPage = CreateFrame("Frame", nil, f)
+raidPage:SetPoint("TOPLEFT", PX, -32)
+raidPage:SetPoint("BOTTOMRIGHT", -10, 8)
+local accountPage = CreateFrame("Frame", nil, f)
+accountPage:SetPoint("TOPLEFT", PX, -32)
+accountPage:SetPoint("BOTTOMRIGHT", -10, 8)
+accountPage:Hide()
+
+-- Raid header
+local ledgerName = W.Label(raidPage, "", "GameFontNormalLarge")
+ledgerName:SetPoint("TOPLEFT", 4, -3)
+ledgerName:SetWidth(380)
 ledgerName:SetWordWrap(false)
-prevBtn:SetScript("OnClick", function() RP.CycleLedger(-1) end)
-nextBtn:SetScript("OnClick", function() RP.CycleLedger(1) end)
 
-local deleteBtn = W.Button(f, "Delete", 64)
-deleteBtn:SetPoint("TOPRIGHT", -14, -30)
-local archiveBtn = W.Button(f, "Archive", 80)
+local deleteBtn = W.Button(raidPage, "Delete", 64)
+deleteBtn:SetPoint("TOPRIGHT", 0, 0)
+local archiveBtn = W.Button(raidPage, "Archive", 80)
 archiveBtn:SetPoint("RIGHT", deleteBtn, "LEFT", -4, 0)
-local newBtn = W.Button(f, "New week", 90)
-newBtn:SetPoint("RIGHT", archiveBtn, "LEFT", -4, 0)
-local editBtn = W.Button(f, "Edit", 54)
-editBtn:SetPoint("RIGHT", newBtn, "LEFT", -4, 0)
+local editBtn = W.Button(raidPage, "Edit", 54)
+editBtn:SetPoint("RIGHT", archiveBtn, "LEFT", -4, 0)
+local newBtn = W.Button(f, "New week", SIDE, 24)
+newBtn:SetPoint("BOTTOMLEFT", 8, 8)
 
 -- Edit dialog: group name + raid date
-local edit = CreateFrame("Frame", "RaidPotEditDialog", UIParent, "BasicFrameTemplateWithInset")
-edit:SetSize(320, 160)
+local edit = Glass.Window("RaidPotEditDialog", "Edit raid", 320, 160)
 edit:SetPoint("CENTER", 0, 80)
 edit:SetFrameStrata("DIALOG")
-edit:EnableMouse(true)
-edit:Hide()
-tinsert(UISpecialFrames, "RaidPotEditDialog")
-do
-  local t = edit.TitleText or W.Label(edit, "", "GameFontNormal")
-  if not edit.TitleText then t:SetPoint("TOP", 0, -5) end
-  t:SetText("Edit ledger")
-end
 local gLabel = W.Label(edit, "Group name", "GameFontNormalSmall")
 gLabel:SetPoint("TOPLEFT", 18, -36)
 local groupBox = W.EditBox(edit, 280)
@@ -231,9 +230,10 @@ archiveBtn:SetScript("OnClick", function()
 end)
 
 -- Summary line
-local summary = W.Label(f, "", "GameFontHighlight")
-summary:SetPoint("TOPLEFT", 18, -88)
-summary:SetWidth(FW - 36)
+local summary = W.Label(raidPage, "", "GameFontHighlight")
+summary:SetPoint("TOPLEFT", 4, -58)
+summary:SetWidth(LW)
+summary:SetWordWrap(false)
 
 -- Tabs
 local tabs, tabButtons, activeTab = {}, {}, "items"
@@ -241,20 +241,20 @@ local function ShowTab(key)
   activeTab = key
   for k, frame in pairs(tabs) do frame:SetShown(k == key) end
   for k, b in pairs(tabButtons) do
-    if k == key then b:LockHighlight() else b:UnlockHighlight() end
+    Glass.Select(b, k == key)
   end
   RP.Refresh()
 end
 
-local tabOrder = { { "items", "Items" }, { "roster", "Roster" }, { "money", "Money" }, { "account", "Account" }, { "export", "Export" } }
+local tabOrder = { { "items", "Items" }, { "roster", "Roster" }, { "money", "Money" }, { "export", "Export" } }
 for i, t in ipairs(tabOrder) do
-  local b = W.Button(f, t[2], 90)
-  b:SetPoint("TOPLEFT", 14 + (i - 1) * 94, -60)
+  local b = W.Button(raidPage, t[2], 90)
+  b:SetPoint("TOPLEFT", (i - 1) * 94, -28)
   b:SetScript("OnClick", function() ShowTab(t[1]) end)
   tabButtons[t[1]] = b
-  local c = CreateFrame("Frame", nil, f)
-  c:SetPoint("TOPLEFT", 14, -108)
-  c:SetPoint("BOTTOMRIGHT", -14, 10)
+  local c = CreateFrame("Frame", nil, raidPage)
+  c:SetPoint("TOPLEFT", 0, -80)
+  c:SetPoint("BOTTOMRIGHT", 0, 0)
   c:Hide()
   tabs[t[1]] = c
 end
@@ -284,13 +284,11 @@ do
     r.qty = Col(r, 290, 40)
     r.sold = Col(r, 340, 60)
     r.net = Col(r, 405, 100)
-    r.del = W.Button(r, "X", 24, 20)
+    r.del = Glass.Cross(r, 20)
     r.del:SetPoint("RIGHT", -2, 0)
-    r.keep = W.Button(r, "Keep", 60, 20)
-    r.keep:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
-  list.sf:SetPoint("BOTTOMRIGHT", -26, 58)
+  list.sf:SetPoint("BOTTOMRIGHT", -12, 58)
 
   local hint = W.Label(c, "Shift-click an item (or drag one here), set the quantity, then Add.", "GameFontDisableSmall")
   hint:SetPoint("BOTTOMLEFT", 6, 34)
@@ -374,8 +372,6 @@ do
         r.sold:SetText(it.sold .. "/" .. it.qty)
       end
       r.net:SetText((it.net or 0) > 0 and RP.Money(it.net) or "")
-      r.keep:SetText(it.kept and "Sell" or "Keep")
-      r.keep:SetScript("OnClick", function() it.kept = not it.kept RP.Refresh() end)
       r.del:SetScript("OnClick", function() RP.RemoveItem(L, i) end)
     end, L and "No items yet. Shift-click or drag items in below." or "Click 'New week' to start a ledger.")
   end
@@ -386,14 +382,14 @@ end
 ---------------------------------------------------------------------------
 do
   local c = tabs.roster
-  Header(c, { { "Name", 0, 230 }, { "Share", 240, 100 }, { "Paid", 345, 100 }, { "Owed", 450, 100 } })
+  local head = Header(c, { { "Name", 0, 230 }, { "Share", 240, 100 }, { "Paid", 345, 100 }, { "Owed", 450, 100 } })
 
   local list = W.List(c, LW, 22, function(r)
     r.name = Col(r, 4, 230)
     r.share = Col(r, 240, 100)
     r.paid = Col(r, 345, 100)
     r.owed = Col(r, 450, 70)
-    r.del = W.Button(r, "X", 24, 20)
+    r.del = Glass.Cross(r, 20)
     r.del:SetPoint("RIGHT", -2, 0)
     r.keep = W.Button(r, "Keep", 52, 20)
     r.keep:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
@@ -405,7 +401,7 @@ do
     r.keep:SetScript("OnLeave", GameTooltip_Hide)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
-  list.sf:SetPoint("BOTTOMRIGHT", -26, 36)
+  list.sf:SetPoint("BOTTOMRIGHT", -12, 36)
 
   local snap = W.Button(c, "Snapshot raid", 120)
   snap:SetPoint("BOTTOMLEFT", 4, 6)
@@ -430,13 +426,19 @@ do
 
   c.Update = function(L, t)
     local roster = L and L.roster or {}
+    local shares = not RP.KeepsAll(L)
+    for i = 2, 4 do head[i]:SetShown(shares) end
     list:Fill(#roster, function(r, i)
       local m = roster[i]
       local owed = RP.Owed(L, m, t.each)
-      r.name:SetText(m.name .. (m.keep and " |cff888888(keeps share)|r" or ""))
+      r.name:SetText(m.name .. (shares and m.keep and " |cff888888(keeps share)|r" or ""))
       r.share:SetText(RP.Money(t.each))
       r.paid:SetText((m.paid or 0) > 0 and RP.Money(m.paid) or "|cff8888880|r")
       r.owed:SetText(owed > 0 and ("|cffffd100" .. RP.Money(owed) .. "|r") or "|cff33ff33-|r")
+      r.share:SetShown(shares)
+      r.paid:SetShown(shares)
+      r.owed:SetShown(shares)
+      r.keep:SetShown(shares)
       r.keep:SetText(m.keep and "Pay" or "Keep")
       r.keep:SetScript("OnClick", function() m.keep = not m.keep RP.Refresh() end)
       r.del:SetScript("OnClick", function() RP.RemoveMember(L, i) end)
@@ -455,11 +457,11 @@ do
     r.when = Col(r, 4, 80)
     r.what = Col(r, 90, 340)
     r.amount = Col(r, 440, 110)
-    r.del = W.Button(r, "X", 24, 18)
+    r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -16)
-  list.sf:SetPoint("BOTTOMRIGHT", -26, 62)
+  list.sf:SetPoint("BOTTOMRIGHT", -12, 62)
 
   -- Raid bank: held back from the pot before the split
   local bankLabel = W.Label(c, "Keep for raid bank")
@@ -553,25 +555,19 @@ do
 end
 
 ---------------------------------------------------------------------------
--- Account tab: every raid of one group name plus money in and out, entry by
--- entry with a total. The first page lists all groups.
+-- Account page: every raid of one group name plus money in and out, entry by
+-- entry with a total. "All groups" lists every group.
 ---------------------------------------------------------------------------
 do
-  local c = tabs.account
-  local ALL = "*"
-  local picked, pickedFor -- account key or ALL; nil = the current ledger's group
-  local pages, shown = {}, nil
+  local c = accountPage
+  local shown -- the account on the page; nil on "All groups"
 
-  local prev = W.Button(c, "<", 24)
-  prev:SetPoint("TOPLEFT", 0, 0)
-  local nxt = W.Button(c, ">", 24)
-  nxt:SetPoint("LEFT", prev, "RIGHT", 2, 0)
-  local name = W.Label(c, "", "GameFontNormal")
-  name:SetPoint("LEFT", nxt, "RIGHT", 8, 0)
+  local name = W.Label(c, "", "GameFontNormalLarge")
+  name:SetPoint("TOPLEFT", 4, -3)
   name:SetWidth(280)
   name:SetWordWrap(false)
   local balance = W.Label(c, "", "GameFontNormal")
-  balance:SetPoint("TOPRIGHT", -6, -5)
+  balance:SetPoint("TOPRIGHT", -14, -5)
   balance:SetJustifyH("RIGHT")
   local totals = W.Label(c, "", "GameFontHighlightSmall")
   totals:SetPoint("TOPLEFT", 4, -28)
@@ -591,11 +587,11 @@ do
     r.bank = Col(r, 435, 105)
     r.open = W.Button(r, "Open", 50, 18)
     r.open:SetPoint("RIGHT", -2, 0)
-    r.del = W.Button(r, "X", 24, 18)
+    r.del = Glass.Cross(r, 18)
     r.del:SetPoint("RIGHT", -2, 0)
   end)
   list.sf:SetPoint("TOPLEFT", 0, -62)
-  list.sf:SetPoint("BOTTOMRIGHT", -26, 36)
+  list.sf:SetPoint("BOTTOMRIGHT", -12, 36)
 
   local amtLabel = W.Label(c, "Amount")
   amtLabel:SetPoint("BOTTOMLEFT", 6, 10)
@@ -622,15 +618,6 @@ do
   inBtn:SetScript("OnClick", function() DoEntry(1) end)
   outBtn:SetScript("OnClick", function() DoEntry(-1) end)
 
-  local function Pick(key) picked = key RP.Refresh() end
-  local function Step(dir)
-    local at = 1
-    for i, key in ipairs(pages) do if key == (shown and shown.key or ALL) then at = i end end
-    Pick(pages[(at - 1 + dir) % #pages + 1])
-  end
-  prev:SetScript("OnClick", function() Step(-1) end)
-  nxt:SetScript("OnClick", function() Step(1) end)
-
   local function Signed(amount, plus)
     if amount < 0 then return "|cffff5555" .. RP.Money(amount) .. "|r" end
     return "|cff33ff33" .. (plus and "+" or "") .. RP.Money(amount) .. "|r"
@@ -640,12 +627,12 @@ do
     list:Fill(#accounts, function(r, i)
       local A = accounts[i]
       r.when:SetText("")
-      r.what:SetText(("%s |cff888888(%d raids)|r"):format(A.name, A.raids))
+      r.what:SetText(("%s |cff888888(%d %s)|r"):format(A.name, A.raids, A.raids == 1 and "raid" or "raids"))
       r.pot:SetText(RP.Money(A.pot))
       r.bank:SetText(Signed(A.balance))
       r.del:Hide()
       r.open:Show()
-      r.open:SetScript("OnClick", function() Pick(A.key) end)
+      r.open:SetScript("OnClick", function() View(A.key) end)
     end, "Click 'New week' to start a ledger.")
   end
 
@@ -660,7 +647,7 @@ do
         r.pot:SetText(RP.Money(e.pot))
         r.bank:SetText(e.amount > 0 and Signed(e.amount, true) or "|cff888888-|r")
         r.open:SetScript("OnClick", function()
-          RP.db.current = e.ledger.id
+          OpenRaid(e.ledger)
           ShowTab("money")
         end)
       else
@@ -672,22 +659,18 @@ do
     end)
   end
 
-  c.Update = function(L)
-    if pickedFor ~= (L and L.id) then picked, pickedFor = nil, L and L.id end
-    local accounts = RP.Accounts()
-    local want = picked or (L and strlower(strtrim(RP.GroupOf(L)))) or ALL
-    pages, shown = { ALL }, nil
-    local sum = { raids = 0, pot = 0, paid = 0, owed = 0, balance = 0 }
+  c.Update = function(accounts)
+    shown = nil
+    local sum = { raids = 0, split = 0, pot = 0, paid = 0, owed = 0, balance = 0 }
     for _, A in ipairs(accounts) do
-      pages[#pages + 1] = A.key
-      if A.key == want then shown = A end
+      if A.key == viewing then shown = A end
       for k, v in pairs(sum) do sum[k] = v + A[k] end
     end
     local T = shown or sum
     name:SetText(shown and shown.name or "All groups")
     balance:SetText("Raid bank: " .. Signed(T.balance))
-    totals:SetText(("%d raids   •   All pots |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
-      T.raids, RP.Money(T.pot), RP.Money(T.paid), RP.Money(T.owed)))
+    totals:SetText(("%d %s   •   All pots |cffffffff%s|r"):format(T.raids, T.raids == 1 and "raid" or "raids", RP.Money(T.pot))
+      .. (T.split > 0 and ("   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(RP.Money(T.paid), RP.Money(T.owed)) or ""))
     inBtn:SetEnabled(shown ~= nil)
     outBtn:SetEnabled(shown ~= nil)
     if shown then ShowAccount(shown) else ShowGroups(accounts) end
@@ -711,7 +694,10 @@ function RP.ExportText(L)
   for _, s in ipairs(L.sales) do if s.source == "vendor" then vendor = vendor + (s.net or 0) end end
   out[#out + 1] = ("AH sales: %s   Vendor: %s   Income: %s   Expenses: %s"):format(
     RP.MoneyPlain(t.sales - vendor), RP.MoneyPlain(vendor), RP.MoneyPlain(t.income), RP.MoneyPlain(t.expenses))
-  if L.bank then
+  if RP.KeepsAll(L) and t.paid == 0 then
+    out[#out + 1] = ("Pot: %s, all kept for the raid bank"):format(RP.MoneyPlain(t.pot))
+    return table.concat(out, "\n")
+  elseif L.bank then
     out[#out + 1] = ("Pot: %s"):format(RP.MoneyPlain(t.pot))
     out[#out + 1] = ("Raid bank: %s"):format(RP.MoneyPlain(t.bank))
     out[#out + 1] = ("Split: %s over %d = %s each"):format(RP.MoneyPlain(t.pot - t.bank), t.members, RP.MoneyPlain(t.each))
@@ -731,18 +717,18 @@ end
 
 do
   local c = tabs.export
-  local sf = CreateFrame("ScrollFrame", nil, c, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 4, -4)
-  sf:SetPoint("BOTTOMRIGHT", -26, 36)
-  local bg = c:CreateTexture(nil, "BACKGROUND")
-  bg:SetPoint("TOPLEFT", sf, -2, 2)
-  bg:SetPoint("BOTTOMRIGHT", sf, 2, -2)
-  bg:SetColorTexture(0, 0, 0, 0.4)
+  local box = CreateFrame("Frame", nil, c)
+  box:SetPoint("TOPLEFT", 0, 0)
+  box:SetPoint("BOTTOMRIGHT", 0, 32)
+  Glass.Inset(box)
+  local sf = Glass.Scroll(box)
+  sf:SetPoint("TOPLEFT", 6, -6)
+  sf:SetPoint("BOTTOMRIGHT", -14, 6)
   local eb = CreateFrame("EditBox", nil, sf)
   eb:SetMultiLine(true)
   eb:SetAutoFocus(false)
   eb:SetFontObject(ChatFontNormal)
-  eb:SetWidth(LW - 10)
+  eb:SetWidth(LW - 12)
   eb:SetScript("OnEscapePressed", eb.ClearFocus)
   sf:SetScrollChild(eb)
   local text = ""
@@ -757,20 +743,133 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Sidebar: the groups with their raid bank, then the raids by week, newest first
+---------------------------------------------------------------------------
+local UpdateSidebar
+do
+  local side = CreateFrame("Frame", nil, f)
+  side:SetPoint("TOPLEFT", 8, -32)
+  side:SetPoint("BOTTOMLEFT", 8, 38)
+  side:SetWidth(SIDE)
+  Glass.Inset(side)
+  local ROW_W = SIDE - 18
+
+  local list = W.List(side, ROW_W, 20, function(r)
+    r.sel = Glass.Fill(r, Glass.ACCENT[1], Glass.ACCENT[2], Glass.ACCENT[3], 0.2)
+    r.btn = CreateFrame("Button", nil, r)
+    r.btn:SetAllPoints()
+    Glass.Hover(r.btn, 0.12)
+    r.btn:SetScript("OnEnter", function(self)
+      local L = self.ledger
+      if not L then return end
+      local t = RP.Totals(L)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(L.name)
+      GameTooltip:AddDoubleLine("Pot", RP.Money(t.pot), 1, 1, 1, 1, 1, 1)
+      if L.bank then GameTooltip:AddDoubleLine("Raid bank", RP.Money(RP.BankKept(L, t)), 1, 1, 1, 1, 1, 1) end
+      if t.owed > 0 then GameTooltip:AddDoubleLine("Still owed", RP.Money(t.owed), 1, 1, 1, 1, 0.82, 0) end
+      GameTooltip:Show()
+    end)
+    r.btn:SetScript("OnLeave", GameTooltip_Hide)
+    r.left = W.Label(r, "")
+    r.left:SetWordWrap(false)
+    r.right = W.Label(r, "")
+    r.right:SetPoint("RIGHT", -4, 0)
+    r.right:SetJustifyH("RIGHT")
+    r.left:SetPoint("LEFT", 4, 0)
+    r.left:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
+  end, true)
+  list.sf:SetPoint("TOPLEFT", 3, -4)
+  list.sf:SetPoint("BOTTOMRIGHT", -14, 4)
+
+  local showArchived = false
+  local rows
+
+  local function Head(left, right)
+    rows[#rows + 1] = { left = "|cffffd140" .. left .. "|r", right = "|cff888888" .. (right or "") .. "|r" }
+  end
+
+  local function Raid(L)
+    local again = L.name:match("%- %a+ %d+ (%(%d+%))$") -- a second raid on the same day
+    rows[#rows + 1] = {
+      left = ("%s  %s%s"):format(date("%b %d", RP.RaidDate(L)), RP.GroupOf(L), again and (" " .. again) or ""),
+      right = RP.MoneyShort(RP.Totals(L).pot), ledger = L,
+      on = viewing == nil and RP.db.current == L.id, click = function() OpenRaid(L) end,
+    }
+  end
+
+  local function WeekName(week)
+    local days = math.floor((RP.WeekStart(time()) - week) / 86400 + 0.5)
+    return days == 0 and "This week" or days == 7 and "Last week" or "Week of " .. date("%b %d", week)
+  end
+
+  UpdateSidebar = function(accounts)
+    rows = {}
+    if #accounts > 0 then Head("Groups", "Raid bank") end
+    if #accounts > 1 then
+      rows[#rows + 1] = { left = "All groups", right = "", on = viewing == ALL, click = function() View(ALL) end }
+    end
+    for _, A in ipairs(accounts) do
+      rows[#rows + 1] = {
+        left = A.name, right = (A.balance < 0 and "|cffff5555" or "|cffffffff") .. RP.MoneyShort(A.balance) .. "|r",
+        on = viewing == A.key, click = function() View(A.key) end,
+      }
+    end
+
+    local all, archived, week = RP.Ledgers(true), {}, nil
+    for i = #all, 1, -1 do
+      local L = all[i]
+      if L.archived then
+        archived[#archived + 1] = L
+      else
+        local w = RP.WeekStart(RP.RaidDate(L))
+        if w ~= week then Head(WeekName(w), not week and "Pot" or nil) end
+        week = w
+        Raid(L)
+      end
+    end
+    if #archived > 0 then
+      rows[#rows + 1] = {
+        left = ("|cff888888%s Archived (%d)|r"):format(showArchived and "-" or "+", #archived), right = "",
+        click = function() showArchived = not showArchived RP.Refresh() end,
+      }
+      -- The open raid is listed even while the others are folded away
+      for _, L in ipairs(archived) do
+        if showArchived or L.id == RP.db.current then Raid(L) end
+      end
+    end
+
+    list:Fill(#rows, function(r, i)
+      local e = rows[i]
+      r.left:SetText(e.left)
+      r.right:SetText(e.right)
+      r.sel:SetShown(e.on == true)
+      r.btn.ledger = e.ledger
+      r.btn:SetShown(e.click ~= nil)
+      r.btn:SetScript("OnClick", e.click)
+    end, "No raids yet")
+  end
+end
+
+---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
-local function Update()
-  if not f:IsShown() or not RP.db then return end
-  local L = RP.Current()
+local function UpdateRaid(L)
   local t = RP.Totals(L)
   if L then
     ledgerName:SetText(L.name .. (L.archived and " |cff888888(archived)|r" or ""))
-    -- One line: the raid bank takes the place of the member count
-    local second = L.bank and ("Raid bank |cffffd100" .. RP.Money(t.bank) .. "|r") or (t.members .. " members")
-    summary:SetText(("Pot |cffffffff%s|r   •   %s   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
-      RP.Money(t.pot), second, RP.Money(t.each), RP.Money(t.paid), RP.Money(t.owed)))
+    local text = ("Pot |cffffffff%s|r"):format(RP.Money(t.pot))
+    if RP.KeepsAll(L) then
+      text = text .. ("   •   Raid bank |cffffd100%s|r"):format(RP.Money(RP.BankKept(L, t)))
+    else
+      -- One line: the raid bank takes the place of the member count
+      local second = L.bank and ("Raid bank |cffffd100" .. RP.Money(t.bank) .. "|r") or (t.members .. " members")
+      text = text .. ("   •   %s   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
+        second, RP.Money(t.each), RP.Money(t.paid), RP.Money(t.owed))
+    end
+    summary:SetText(text)
   else
-    ledgerName:SetText("|cff888888No ledger yet|r")
+    ledgerName:SetText("|cff888888No raid yet|r")
     summary:SetText("Click |cffffff00New week|r to start a ledger for your group.")
   end
   archiveBtn:SetText(L and L.archived and "Unarchive" or "Archive")
@@ -780,13 +879,33 @@ local function Update()
   local c = tabs[activeTab]
   if c and c.Update then c.Update(L, t) end
 end
+
+local function Update()
+  if not f:IsShown() or not RP.db then return end
+  local L = RP.Current()
+  local accounts = RP.Accounts()
+  -- Show the raid again when another one was picked (slash command, new week,
+  -- payout panel) or the group on the page is gone
+  if viewedLedger ~= RP.db.current then viewing = nil end
+  viewedLedger = RP.db.current
+  if viewing and viewing ~= ALL then
+    local found
+    for _, A in ipairs(accounts) do found = found or A.key == viewing end
+    if not found then viewing = nil end
+  end
+  raidPage:SetShown(viewing == nil)
+  accountPage:SetShown(viewing ~= nil)
+  UpdateSidebar(accounts)
+  if viewing then accountPage.Update(accounts) else UpdateRaid(L) end
+end
 table.insert(RP.refreshers, Update)
 
 f:SetScript("OnShow", function() ShowTab(activeTab) end)
 
 function RP.OpenAccount()
+  local L = RP.Current()
   f:Show()
-  ShowTab("account")
+  View(L and RP.GroupKey(RP.GroupOf(L)) or ALL)
 end
 
 function RP.ToggleWindow()

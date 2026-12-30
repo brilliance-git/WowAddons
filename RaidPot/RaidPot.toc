@@ -2,7 +2,7 @@
 ## Title: RaidPot
 ## Notes: Weekly raid loot ledger: add items, track AH sales, split the pot evenly and mail everyone their share.
 ## Author: brilliance-git
-## Version: 1.4.1
+## Version: 1.5.0
 ## Category: Custom
 ## IconTexture: Interface\AddOns\RaidPot\RaidPot
 ## SavedVariables: RaidPotDB
@@ -11,6 +11,7 @@
 Log.lua
 Util.lua
 MinimapButton.lua
+GlassLook.lua
 Core.lua
 Sales.lua
 Payout.lua

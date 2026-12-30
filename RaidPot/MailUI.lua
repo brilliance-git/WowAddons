@@ -1,6 +1,7 @@
 local _, RP = ...
 local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their errors
 local W = RP.W
+local Glass = W.Glass
 
 ---------------------------------------------------------------------------
 -- Mailbox panel. Hidden until you click the "RaidPot payout" button next to
@@ -15,16 +16,13 @@ local function Build()
 
   toggle = W.Button(MailFrame, "RaidPot payout", 120)
   toggle:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 0, -30)
+  local dark = toggle:CreateTexture(nil, "BACKGROUND", nil, -8) -- it sits on the game world, not on a window
+  dark:SetAllPoints()
+  dark:SetColorTexture(0.05, 0.07, 0.11, 0.9)
   toggle:SetScript("OnClick", function() panel:SetShown(not panel:IsShown()) end)
 
-  panel = CreateFrame("Frame", "RaidPotMailPanel", MailFrame, "BasicFrameTemplateWithInset")
-  panel:SetSize(290, 400)
+  panel = Glass.Window("RaidPotMailPanel", "RaidPot payout", 290, 400, MailFrame)
   panel:SetPoint("TOPLEFT", MailFrame, "TOPRIGHT", 0, -56)
-  panel:EnableMouse(true)
-  panel:Hide()
-  local title = panel.TitleText or W.Label(panel, "", "GameFontNormal")
-  if not panel.TitleText then title:SetPoint("TOP", 0, -5) end
-  title:SetText("RaidPot payout")
 
   local prev = W.Button(panel, "<", 24)
   prev:SetPoint("TOPLEFT", 12, -30)
@@ -43,7 +41,7 @@ local function Build()
   panel.info:SetWidth(258)
   panel.info:SetSpacing(2)
 
-  local list = W.List(panel, 230, 18, function(r)
+  local list = W.List(panel, 254, 18, function(r)
     r.name = W.Label(r, "")
     r.name:SetPoint("LEFT", 4, 0)
     r.name:SetWidth(140)
@@ -53,7 +51,7 @@ local function Build()
     r.amount:SetJustifyH("RIGHT")
   end)
   list.sf:SetPoint("TOPLEFT", 12, -136)
-  list.sf:SetPoint("BOTTOMRIGHT", -34, 80)
+  list.sf:SetPoint("BOTTOMRIGHT", -24, 80)
   panel.list = list
 
   panel.status = W.Label(panel, "", "GameFontDisableSmall")
@@ -83,7 +81,10 @@ local function Update()
   if not panel:IsShown() then return end
 
   panel.name:SetText(L and L.name or "|cff888888No ledger|r")
-  if L then
+  if RP.KeepsAll(L) then
+    panel.info:SetText(("Pot: %s\nRaid bank keeps: |cffffd100%s|r\nYour gold: %s"):format(
+      RP.Money(t.pot), RP.Money(RP.BankKept(L, t)), RP.Money(GetMoney())))
+  elseif L then
     local bank = L.bank and ("Raid bank keeps: " .. RP.Money(t.bank) .. "\n") or ""
     panel.info:SetText(("Pot: %s  (%d members)\n%sShare each: %s\nStill owed: |cffffd100%s|r to %d people\nYour gold: %s"):format(
       RP.Money(t.pot), t.members, bank, RP.Money(t.each), RP.Money(t.owed), #queue, RP.Money(GetMoney())))

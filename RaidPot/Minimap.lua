@@ -6,7 +6,7 @@ local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their erro
 ---------------------------------------------------------------------------
 local btn
 
--- The raid bank balance of each group, as on the Account tab. Groups that never
+-- The raid bank balance of each group, as in the sidebar of the window. Groups that never
 -- put anything in the bank are left out.
 local function Tooltip(tip)
   tip:AddLine("Raid bank")
