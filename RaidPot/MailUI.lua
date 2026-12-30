@@ -64,7 +64,10 @@ local function Build()
 
   local open = W.Button(panel, "Open ledger", 100, 20)
   open:SetPoint("BOTTOM", 0, 8)
-  open:SetScript("OnClick", function() if not RaidPotFrame:IsShown() then RP.ToggleWindow() end end)
+  open:SetScript("OnClick", function()
+    RaidPotFrame:Show()
+    RP.OpenRaid(RP.Current())
+  end)
 
   MailFrame:HookScript("OnShow", function() RP.mailOpen = true RP.Refresh() end)
   MailFrame:HookScript("OnHide", function() RP.mailOpen = false panel:Hide() end)
@@ -82,10 +85,11 @@ local function Update()
 
   panel.name:SetText(L and L.name or "|cff888888No ledger|r")
   if RP.KeepsAll(L) then
-    panel.info:SetText(("Pot: %s\nRaid bank keeps: |cffffd100%s|r\nYour gold: %s"):format(
-      RP.Money(t.pot), RP.Money(RP.BankKept(L, t)), RP.Money(GetMoney())))
+    local mailed = t.paid > 0 and ("Mailed: " .. RP.Money(t.paid) .. "\n") or ""
+    panel.info:SetText(("Pot: %s\nRaid bank keeps: |cffffd100%s|r\n%sYour gold: %s"):format(
+      RP.Money(t.pot), RP.Money(RP.BankKept(L, t)), mailed, RP.Money(GetMoney())))
   elseif L then
-    local bank = L.bank and ("Raid bank keeps: " .. RP.Money(t.bank) .. "\n") or ""
+    local bank = L.bank and ("Raid bank keeps: " .. RP.Money(RP.BankKept(L, t)) .. "\n") or ""
     panel.info:SetText(("Pot: %s  (%d members)\n%sShare each: %s\nStill owed: |cffffd100%s|r to %d people\nYour gold: %s"):format(
       RP.Money(t.pot), t.members, bank, RP.Money(t.each), RP.Money(t.owed), #queue, RP.Money(GetMoney())))
   else

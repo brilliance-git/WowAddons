@@ -583,7 +583,7 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     RP.NewLedger(rest)
   elseif cmd == "use" then
     local L = RP.FindLedgerByName(rest)
-    if L then RP.SetCurrent(L) RP.Print("Using " .. L.name .. ".") else RP.Error("No ledger matches '" .. rest .. "'.") end
+    if L then RP.OpenRaid(L) RP.Print("Using " .. L.name .. ".") else RP.Error("No ledger matches '" .. rest .. "'.") end
   elseif cmd == "minimap" then
     RP.ToggleMinimapButton()
   elseif cmd == "rename" then

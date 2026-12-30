@@ -105,8 +105,9 @@ local function View(key)
   RP.Refresh()
 end
 
-local function OpenRaid(L)
-  RP.db.current = L.id
+-- Shows this raid even if a group's page is open
+function RP.OpenRaid(L)
+  RP.db.current = L and L.id or nil
   View(nil)
 end
 
@@ -230,7 +231,7 @@ archiveBtn:SetScript("OnClick", function()
 end)
 
 -- Summary line
-local summary = W.Label(raidPage, "", "GameFontHighlight")
+local summary = W.Label(raidPage, "", "GameFontHighlightSmall") -- small: five amounts on one line
 summary:SetPoint("TOPLEFT", 4, -58)
 summary:SetWidth(LW)
 summary:SetWordWrap(false)
@@ -426,7 +427,7 @@ do
 
   c.Update = function(L, t)
     local roster = L and L.roster or {}
-    local shares = not RP.KeepsAll(L)
+    local shares = not RP.KeepsAll(L) or t.paid > 0 -- who was already paid stays visible
     for i = 2, 4 do head[i]:SetShown(shares) end
     list:Fill(#roster, function(r, i)
       local m = roster[i]
@@ -519,7 +520,8 @@ do
   expBtn:SetScript("OnClick", function() DoAdjust(-1) end)
 
   c.Update = function(L, t)
-    bankState:SetText(L and L.bank and ("Keeping |cffffd100" .. RP.BankText(L) .. "|r" .. (L.bank.amount == t.bank and "" or " = " .. RP.Money(t.bank)))
+    local kept = L and RP.BankKept(L, t)
+    bankState:SetText(L and L.bank and ("Keeping |cffffd100" .. RP.BankText(L) .. "|r" .. (L.bank.amount == kept and "" or " = " .. RP.Money(kept)))
       or "|cff888888Off: the whole pot is split|r")
     bankOff:SetEnabled(L ~= nil and L.bank ~= nil)
     local rows = {}
@@ -647,7 +649,7 @@ do
         r.pot:SetText(RP.Money(e.pot))
         r.bank:SetText(e.amount > 0 and Signed(e.amount, true) or "|cff888888-|r")
         r.open:SetScript("OnClick", function()
-          OpenRaid(e.ledger)
+          RP.OpenRaid(e.ledger)
           ShowTab("money")
         end)
       else
@@ -670,7 +672,7 @@ do
     name:SetText(shown and shown.name or "All groups")
     balance:SetText("Raid bank: " .. Signed(T.balance))
     totals:SetText(("%d %s   •   All pots |cffffffff%s|r"):format(T.raids, T.raids == 1 and "raid" or "raids", RP.Money(T.pot))
-      .. (T.split > 0 and ("   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(RP.Money(T.paid), RP.Money(T.owed)) or ""))
+      .. ((T.split > 0 or T.paid > 0) and ("   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(RP.Money(T.paid), RP.Money(T.owed)) or ""))
     inBtn:SetEnabled(shown ~= nil)
     outBtn:SetEnabled(shown ~= nil)
     if shown then ShowAccount(shown) else ShowGroups(accounts) end
@@ -699,7 +701,7 @@ function RP.ExportText(L)
     return table.concat(out, "\n")
   elseif L.bank then
     out[#out + 1] = ("Pot: %s"):format(RP.MoneyPlain(t.pot))
-    out[#out + 1] = ("Raid bank: %s"):format(RP.MoneyPlain(t.bank))
+    out[#out + 1] = ("Raid bank: %s"):format(RP.MoneyPlain(RP.BankKept(L, t)))
     out[#out + 1] = ("Split: %s over %d = %s each"):format(RP.MoneyPlain(t.pot - t.bank), t.members, RP.MoneyPlain(t.each))
   else
     out[#out + 1] = ("Pot: %s split %d ways = %s each"):format(RP.MoneyPlain(t.pot), t.members, RP.MoneyPlain(t.each))
@@ -794,7 +796,7 @@ do
     rows[#rows + 1] = {
       left = ("%s  %s%s"):format(date("%b %d", RP.RaidDate(L)), RP.GroupOf(L), again and (" " .. again) or ""),
       right = RP.MoneyShort(RP.Totals(L).pot), ledger = L,
-      on = viewing == nil and RP.db.current == L.id, click = function() OpenRaid(L) end,
+      on = viewing == nil and RP.db.current == L.id, click = function() RP.OpenRaid(L) end,
     }
   end
 
@@ -861,9 +863,10 @@ local function UpdateRaid(L)
     local text = ("Pot |cffffffff%s|r"):format(RP.Money(t.pot))
     if RP.KeepsAll(L) then
       text = text .. ("   •   Raid bank |cffffd100%s|r"):format(RP.Money(RP.BankKept(L, t)))
+        .. (t.paid > 0 and ("   •   Mailed " .. RP.Money(t.paid)) or "")
     else
       -- One line: the raid bank takes the place of the member count
-      local second = L.bank and ("Raid bank |cffffd100" .. RP.Money(t.bank) .. "|r") or (t.members .. " members")
+      local second = L.bank and ("Raid bank |cffffd100" .. RP.Money(RP.BankKept(L, t)) .. "|r") or (t.members .. " members")
       text = text .. ("   •   %s   •   Each |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
         second, RP.Money(t.each), RP.Money(t.paid), RP.Money(t.owed))
     end
