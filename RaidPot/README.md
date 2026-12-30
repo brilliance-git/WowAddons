@@ -2,7 +2,7 @@
 
 A weekly raid loot ledger: list the items the raid is selling, track their Auction House sales, split the pot evenly and mail everyone their share.
 
-Version 1.4.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.5.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -12,17 +12,21 @@ Run `.\scripts\deploy.ps1 RaidPot` from the repo root (see the [repo README](../
 
 1. **Start a ledger** for the week: `/rpot new <group name>` makes one named `<group> - <date>`.
 2. **Roster:** `/rpot snapshot` adds everyone in your raid (you included). Existing members stay.
-3. **Items:** `/rpot add <shift-click item> [x3]`, or add them in the Items tab.
+3. **Items:** `/rpot add <shift-click item> [x3]`, or add them in the Items tab. Only add what you mean to sell.
 4. **Sales are credited by themselves.** When you take the gold from an "Auction successful" mail, by hand or through any mail addon, the sale goes to the oldest open ledger that still has that item unsold. The amount credited is the sale price minus the AH cut. Items that aren't in a ledger are ignored, so your own auctions never mix in.
 5. **Income and expenses:** `/rpot income 12g50s [note]`, `/rpot expense 5g [note]`. Add deposits lost on expired auctions as an expense.
-6. **Raid bank (optional):** funding a raid bank or raid costs? On the **Money** tab, set what to keep: a share (`25%`), an amount (`50g`) or **Whole pot**. It comes off the pot first and only the rest is split and mailed. It's set per ledger and off for each new one. The export and the payout mails say how much was kept. Set it before you start mailing: shares already sent aren't recalculated.
+6. **Raid bank (optional):** funding a raid bank or raid costs? On the **Money** tab, set what to keep: a share (`25%`), an amount (`50g`) or **Whole pot**. It comes off the pot first and only the rest is split and mailed. It's set per ledger and off for each new one. The export and the payout mails say how much was kept. Set it before you start mailing: shares already sent aren't recalculated. With **Whole pot**, the shares, mailed and owed amounts are hidden, since there's nothing to split (unless you had already mailed some).
 7. **Payout:** open a mailbox and click **RaidPot payout** next to it. Each click sends one mail to the next member still owed. A member is only marked paid once the game confirms the mail went out, or your gold drops by exactly that amount. Members can be set to keep their share.
 
-The pot is sales + income − expenses. What's left after the raid bank is split evenly over the roster. The **Export** tab gives a plain-text summary to paste into Discord. Older ledgers stay available: use the arrows in the window or `/rpot use <ledger name>`.
+The pot is sales + income − expenses. What's left after the raid bank is split evenly over the roster. The **Export** tab gives a plain-text summary to paste into Discord.
+
+## Sidebar
+
+The left side of the window lists your groups with their raid bank, then every raid by week, newest first, with its pot. Click a raid to open it, or a group for its account. Weeks start on the realm's reset day. Archived raids are folded away at the bottom. **New week** is below the list. `/rpot use <ledger name>` opens a raid too.
 
 ## Account
 
-The **Account** tab puts every raid with the same group name together, so all your `Wildcard` ledgers are one account (upper and lower case don't matter, any other difference makes a separate group). It lists each raid with its pot and what it kept for the raid bank, and totals the pots, the mailed gold and the raid bank. Use the arrows to switch group, or to see all groups at once.
+A group's page (click it in the sidebar) puts every raid with the same group name together, so all your `Wildcard` ledgers are one account (upper and lower case don't matter, any other difference makes a separate group). It lists each raid with its pot and what it kept for the raid bank, and totals the pots, the mailed gold and the raid bank. With more than one group, **All groups** in the sidebar shows them together.
 
 At the bottom, **+ Deposit** and **- Spent** record money that isn't part of a raid's pot, such as consumables you bought. They only change the raid bank balance.
 
@@ -36,7 +40,7 @@ At the bottom, **+ Deposit** and **- Spent** record money that isn't part of a r
 |---|---|
 | `/rpot` or `/raidpot` | Open the window |
 | `/rpot new <group name>` | Start this week's ledger |
-| `/rpot account` | Open the Account tab |
+| `/rpot account` | Open the current group's account |
 | `/rpot use <ledger name>` | Switch ledger |
 | `/rpot rename <group name>` | Change the ledger's group name |
 | `/rpot date <12/18>` | Change the raid date (also `2026-12-18`, `Dec 18`) |
@@ -56,7 +60,8 @@ Data is saved in `RaidPotDB`.
 | `Core.lua` | Database, ledgers, roster, money, slash commands |
 | `Sales.lua` | Reads "Auction successful" mails and credits sales |
 | `Payout.lua` | One-mail-per-click payouts, confirmed before marking paid |
-| `UI.lua` | Main window: Items, Roster, Money, Account and Export tabs |
+| `UI.lua` | Main window: sidebar, raid tabs (Items, Roster, Money, Export) and the group page |
 | `MailUI.lua` | Payout panel next to the mailbox |
+| `GlassLook.lua` | The glass look, shared with the other addons (edit `shared/GlassLook.lua`) |
 | `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button |

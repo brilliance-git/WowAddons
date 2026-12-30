@@ -33,6 +33,14 @@ function RP.Money(c)
   return sign .. table.concat(out, " ")
 end
 
+-- Gold only, for narrow columns; the full amount below 1 gold
+function RP.MoneyShort(c)
+  c = math.floor(tonumber(c) or 0)
+  if math.abs(c) < 10000 then return RP.Money(c) end
+  local gold = math.floor(math.abs(c) / 10000) * 10000
+  return RP.Money(c < 0 and -gold or gold)
+end
+
 -- Plain text (for mail bodies and exports)
 function RP.MoneyPlain(c)
   c = math.floor(tonumber(c) or 0)
@@ -166,6 +174,17 @@ function RP.ParseDate(str)
   return ts
 end
 
+-- Noon on the first day of the raid week that a time falls in. Weeks turn over
+-- on the realm's reset day, or on Tuesday when the game doesn't say.
+function RP.WeekStart(ts)
+  local reset = 2 -- 0 = Sunday
+  local Until = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset
+  local secs = Until and tonumber(Until())
+  if secs and secs > 0 and secs <= 7 * 86400 then reset = tonumber(date("%w", time() + secs)) end
+  local d = date("*t", ts)
+  return time({ year = d.year, month = d.month, day = d.day - (d.wday - 1 - reset) % 7, hour = 12 })
+end
+
 local function NameTaken(name, except)
   for _, L in pairs(RP.db.ledgers) do
     if L ~= except and strlower(L.name) == strlower(name) then return true end
@@ -207,7 +226,7 @@ function RP.NewLedger(group, ts)
   RP.db.nextId = RP.db.nextId + 1
   local L = {
     id = id, group = group, name = name, created = time(), raidDate = ts, archived = false,
-    items = {},    -- { link, name, itemID, qty, sold, net, kept }
+    items = {},    -- { link, name, itemID, qty, sold, net }; kept = true on some from before 1.5.0: not for sale
     sales = {},    -- { item, count, gross, cut, net, ts, char }
     adjust = {},   -- { amount (+income / -expense), note, ts }
     roster = {},   -- { name, paid, keep }
@@ -260,7 +279,7 @@ function RP.AddItem(L, link, qty)
       return it
     end
   end
-  local it = { link = link, name = name, itemID = itemID, qty = qty, sold = 0, net = 0, kept = false }
+  local it = { link = link, name = name, itemID = itemID, qty = qty, sold = 0, net = 0 }
   L.items[#L.items + 1] = it
   RP.Print(("Added %dx %s to %s."):format(qty, link, L.name))
   RP.Refresh()
@@ -354,6 +373,11 @@ function RP.ParseBank(str)
   return amount > 0 and { amount = amount }
 end
 
+-- The whole pot goes to the raid bank, so there are no shares to show
+function RP.KeepsAll(L)
+  return L ~= nil and L.bank ~= nil and (L.bank.pct or 0) >= 100
+end
+
 function RP.BankText(L)
   local b = L and L.bank
   if not b then return "off" end
@@ -367,7 +391,8 @@ function RP.SetBank(L, str)
   if bank == nil then return RP.Error("Raid bank: all, a share like 25%, an amount like 50g, or off.") end
   L.bank = bank or nil
   local t = RP.Totals(L)
-  RP.Print(("Raid bank for |cffffff00%s|r: %s. Each share is now %s."):format(L.name, RP.BankText(L), RP.Money(t.each)))
+  RP.Print(("Raid bank for |cffffff00%s|r: %s."):format(L.name, RP.BankText(L))
+    .. (RP.KeepsAll(L) and "" or (" Each share is now %s."):format(RP.Money(t.each))))
   if t.paid > 0 then
     RP.Print(("|cffff9933%s was already mailed from this ledger.|r Those payouts stay as they are, so the raid bank can end up with less than shown."):format(RP.Money(t.paid)))
   end
@@ -421,6 +446,7 @@ function RP.GroupOf(L)
 end
 
 local function GroupKey(group) return strlower(strtrim(group)) end
+RP.GroupKey = GroupKey
 
 -- What a ledger really kept for the raid bank: shares mailed before the bank
 -- was set or raised came out of it.
@@ -432,9 +458,10 @@ function RP.BankKept(L, t)
 end
 
 -- One group's account. rows are newest first: { ts, ledger, pot, amount } for
--- a raid, { ts, entry, amount } for money in or out.
+-- a raid, { ts, entry, amount } for money in or out. split counts the raids that
+-- share out some of their pot.
 local function NewAccount(key, name)
-  return { key = key, name = name, raids = 0, pot = 0, paid = 0, owed = 0, kept = 0, moved = 0, balance = 0, rows = {} }
+  return { key = key, name = name, raids = 0, split = 0, pot = 0, paid = 0, owed = 0, kept = 0, moved = 0, balance = 0, rows = {} }
 end
 
 -- Every account, by name
@@ -453,6 +480,7 @@ function RP.Accounts()
     local A = Get(GroupKey(group), group)
     local kept = RP.BankKept(L, t)
     A.name = group -- spelled as in the newest raid
+    if not RP.KeepsAll(L) then A.split = A.split + 1 end
     A.raids, A.pot, A.paid, A.owed, A.kept = A.raids + 1, A.pot + t.pot, A.paid + t.paid, A.owed + t.owed, A.kept + kept
     A.rows[#A.rows + 1] = { ts = RP.RaidDate(L), ledger = L, pot = t.pot, amount = kept }
   end
@@ -555,7 +583,7 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     RP.NewLedger(rest)
   elseif cmd == "use" then
     local L = RP.FindLedgerByName(rest)
-    if L then RP.SetCurrent(L) RP.Print("Using " .. L.name .. ".") else RP.Error("No ledger matches '" .. rest .. "'.") end
+    if L then RP.OpenRaid(L) RP.Print("Using " .. L.name .. ".") else RP.Error("No ledger matches '" .. rest .. "'.") end
   elseif cmd == "minimap" then
     RP.ToggleMinimapButton()
   elseif cmd == "rename" then

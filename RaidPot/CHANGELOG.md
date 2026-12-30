@@ -1,5 +1,13 @@
 # RaidPot changelog
 
+## 1.5.0
+- **Sidebar:** every group with its raid bank, and every raid by week, newest first. Click one to open it. It replaces the arrows in the window, and a group's page replaces the Account tab. Archived raids are folded away at the bottom.
+- **Whole pot kept for the raid bank:** Each, Mailed and Still owed are hidden for that raid, in the window, the payout panel and the export. A group's page hides Mailed and Still owed when none of its raids split anything. Gold you had already mailed before keeping the whole pot still shows.
+- The Keep/Sell button on items is gone: what you add is for sale. Items you had already set to Keep still show as kept and don't take sales; remove them with the x.
+- The raid bank amount is the same everywhere: shares mailed before you set it are taken off.
+- Glass look for the window, the edit dialog and the payout panel.
+- New file: restart the game after updating.
+
 ## 1.4.1
 - The minimap tooltip shows only the total raid bank of each group, the same number as on the Account tab. The latest raid's pot, shares and amounts owed are gone from it; they are still in the window.
 
