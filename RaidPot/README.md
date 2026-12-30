@@ -25,7 +25,7 @@ Every line has an **Edit** button. Change what's wrong and press Save; what you 
 | Wrong | Where | What you can change |
 |---|---|---|
 | A sale | Money tab | Quantity and amount. The item's Sold and Earned follow. |
-| An income or expense | Money tab | Amount and note. `-` in front means expense. |
+| An income or expense | Money tab | Amount and note. The sign stays as it was unless you type `+` or `-`. |
 | An item | Items tab | Quantity, Sold and Earned. A changed Sold or Earned adds a **Correction** line to the Money tab, and Earned changes the pot. |
 | What someone was paid | Roster tab | Name and Paid, for example after paying by trade. Anything below their share is owed again and can be mailed. |
 | A deposit or spending | Group page | Amount and note |

@@ -122,16 +122,17 @@ local function LinkSales(L)
   for _, it in ipairs(L.items) do it.id, L.nextRow = L.nextRow, L.nextRow + 1 end
   for _, it in ipairs(rows) do
     if (it.sold or 0) > 0 or (it.net or 0) > 0 then
-      local net, own, count = 0, {}, nil
+      local net, own, count, atLeast = 0, {}, nil, nil
       for i = #L.sales, 1, -1 do
         local s = L.sales[i]
         if not s.row and s.item == it.name and (s.link or it.link) == it.link then
           own[#own + 1] = s
           net = net + (s.net or 0)
           if net == (it.net or 0) then count = #own break end
+          if net > (it.net or 0) and not atLeast then atLeast = #own end
         end
       end
-      for i = 1, count or #own do own[i].row = it.id end
+      for i = 1, count or atLeast or #own do own[i].row = it.id end
       if #own > 0 then RP.Recount(L, it.id) end
     end
   end

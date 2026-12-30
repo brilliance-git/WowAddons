@@ -324,18 +324,25 @@ do
   end
 end
 
-local function Whole(text) return tonumber(text:match("^%-?%d+$")) end
+local function Whole(text) return tonumber((text:match("^[%+%-]?%d+$") or ""):match("^%+?(.*)$")) end
+-- An amount typed without a sign keeps the old one's: "6g" over "-5g" is -6g
+local function KeepSign(parse, old)
+  return function(text)
+    local value = parse(text)
+    return value and (old < 0 and not text:match("^[%+%-]") and -value or value)
+  end
+end
 local function MoneyField(label, amount, parse)
   return { label, RP.MoneyPlain(amount), parse or RP.ParseMoney, "Amount like 12g50s, or just 12 for 12 gold." }
 end
-local function CountField(label, n)
-  return { label, n or 0, Whole, label .. " must be a whole number." }
+local function CountField(label, n, parse)
+  return { label, n or 0, parse or Whole, label .. " must be a whole number." }
 end
 
 -- Income, expense, deposit or spent
 local function FixEntry(list, entry, title)
-  OpenFix(title, "Put a - in front of money that went out.",
-    { MoneyField("Amount", entry.amount, RP.ParseSigned), { "Note", entry.note } },
+  OpenFix(title, "To change between money in and money out, put a + or - in front.",
+    { MoneyField("Amount", entry.amount, KeepSign(RP.ParseSigned, entry.amount)), { "Note", entry.note } },
     function(amount, note) return RP.EditEntry(list, entry, amount, note) end)
 end
 
@@ -485,9 +492,12 @@ do
       end
       r.net:SetText((it.net or 0) ~= 0 and RP.Money(it.net) or "")
       r.edit:SetScript("OnClick", function()
+        local sold0, net0 = it.sold, it.net -- a sale that comes in meanwhile is added on top
         OpenFix(it.link or it.name, "Changing Sold or Earned adds a correction to the Money tab for the difference. Earned also changes the pot.",
           { CountField("Quantity", it.qty), CountField("Sold", it.sold), MoneyField("Earned", it.net) },
-          function(qty, sold, net) return RP.Sales.EditItem(L, it, qty, sold, net) end)
+          function(qty, sold, net)
+            return RP.Sales.EditItem(L, it, qty, sold and sold + it.sold - sold0, net and net + it.net - net0)
+          end)
       end)
       r.del:SetScript("OnClick", function() RP.RemoveItem(L, i) end)
     end, L and "No items yet. Shift-click or drag items in below." or "Click 'New week' to start a ledger.")
@@ -556,9 +566,10 @@ do
       r.keep:SetText(m.keep and "Pay" or "Keep")
       r.keep:SetScript("OnClick", function() m.keep = not m.keep RP.Refresh() end)
       r.edit:SetScript("OnClick", function()
+        local paid0 = m.paid or 0 -- a mail confirmed meanwhile is added on top
         OpenFix(m.name, "Paid is what this person already got, by mail or by trade. Anything below their share is owed and can be mailed.",
           { { "Name", m.name }, MoneyField("Paid", m.paid) },
-          function(name, paid) return RP.EditMember(L, m, name, paid) end)
+          function(name, paid) return RP.EditMember(L, m, name, paid and paid + (m.paid or 0) - paid0) end)
       end)
       r.del:SetScript("OnClick", function() RP.RemoveMember(L, i) end)
     end, L and "Nobody yet. Click 'Snapshot raid' while in your raid." or "Click 'New week' to start a ledger.")
@@ -659,9 +670,9 @@ do
           what = (fix and "Correction: " or s.source == "vendor" and "Vendored " or "Sold on AH ") .. (s.link or s.item) .. count .. (s.char and ("  |cff888888(" .. s.char .. ")|r") or ""),
           amount = Signed(s.net, true),
           edit = function()
-            OpenFix(s.link or s.item, fix and "What this correction adds to the item. Put a - in front to take off."
+            OpenFix(s.link or s.item, fix and "What this correction adds (+) to the item or takes off (-)."
               or "Amount is what the pot gets for this sale, after the Auction House cut.",
-              { CountField(fix and "Sold" or "Quantity", s.count or 1), MoneyField("Amount", s.net, RP.ParseSigned) },
+              { CountField(fix and "Sold" or "Quantity", s.count or 1, KeepSign(Whole, s.count or 1)), MoneyField("Amount", s.net, KeepSign(RP.ParseSigned, s.net)) },
               function(n, net) return RP.Sales.EditSale(L, s, n, net) end)
           end }
       end

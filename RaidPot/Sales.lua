@@ -200,12 +200,33 @@ function Sales.OnTake(index)
   RP.Refresh()
 end
 
+-- A correction that took units or gold off a sale makes no sense once that sale
+-- is gone, so shrink corrections until the item is no longer below 0.
+local function TrimCorrections(L, row)
+  local item
+  for _, it in ipairs(L.items) do if it.id == row then item = it end end
+  if not item or (item.sold >= 0 and item.net >= 0) then return end
+  local units, money = math.max(0, -item.sold), math.max(0, -item.net)
+  for i = #L.sales, 1, -1 do
+    local s = L.sales[i]
+    if s.row == row and s.source == "fix" then
+      local u, m = math.min(units, math.max(0, -s.count)), math.min(money, math.max(0, -s.net))
+      units, money = units - u, money - m
+      s.count, s.net, s.gross = s.count + u, s.net + m, s.net + m
+      if u + m > 0 then RP.Log.Add("fix", "correction reduced", s.item, "by", u, m) end
+      if s.count == 0 and s.net == 0 then table.remove(L.sales, i) end
+    end
+  end
+  RP.Recount(L, row)
+end
+
 function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
   RP.Log.Add("fix", "sale removed", s.item, "x", s.count or 1, "net", s.net)
   table.remove(L.sales, index)
   RP.Recount(L, s.row)
+  TrimCorrections(L, s.row)
   RP.Refresh()
 end
 
@@ -225,6 +246,7 @@ function Sales.EditSale(L, s, count, net)
     s.gross = net + (s.cut or 0)
   end
   RP.Recount(L, s.row)
+  if s.source ~= "fix" then TrimCorrections(L, s.row) end
   RP.Refresh()
   return true
 end
