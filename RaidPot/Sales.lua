@@ -70,8 +70,8 @@ end
 -- and mails have no id. So remember each take, and tell mails with the same
 -- subject and gold apart by the time they have left. When that can't separate
 -- them, at most as many takes count as there are such mails holding gold.
-local pending = {} -- mail key -> { n = such mails in the inbox, takes = { { index, size, days, at, visit } } }
-local visit = 0    -- times the mailbox was opened
+local pending = {} -- mail key -> { n = such mails in the inbox, takes = { { index, size, days, at, visit, stale } } }
+local visit, openedAt = 0, 0 -- times the mailbox was opened, and when it last was
 local SECOND, SLACK = 1 / 86400, 600 / 86400 -- in days, like daysLeft
 
 local function InboxSize() return GetInboxNumItems and GetInboxNumItems() or 0 end
@@ -92,7 +92,7 @@ end
 local function CouldBe(take, days)
   local elapsed = (GetTime() - take.at) / 86400
   local newest = take.visit == visit and take.days + SECOND or take.days - elapsed + SLACK
-  return days >= take.days - elapsed - SLACK and days <= newest
+  return days >= take.days - elapsed - take.stale - SLACK and days <= newest
 end
 
 local function AnyCouldBe(takes, days)
@@ -105,7 +105,15 @@ end
 -- Forget one take for each mail that has lost its gold: first the takes whose mail is gone
 local function Settle(key)
   local p = pending[key]
-  if not p or InboxSize() == 0 then return end -- empty: may just be loading
+  if not p then return end
+  if InboxSize() == 0 then
+    -- Emptied during this visit: those takes went through. Older ones stay, the list may just be loading.
+    for i = #p.takes, 1, -1 do
+      if p.takes[i].visit == visit then table.remove(p.takes, i) end
+    end
+    if #p.takes == 0 then pending[key] = nil end
+    return
+  end
   local mails = LookAlikes(key)
   for _ = 1, math.min(p.n - #mails, #p.takes) do
     local gone = 1
@@ -144,7 +152,8 @@ local function FirstTake(index, sale)
     if #same >= n then return false end
   end
   p.n = #mails
-  p.takes[#p.takes + 1] = { index = index, size = size, days = days, at = GetTime(), visit = visit }
+  p.takes[#p.takes + 1] = { index = index, size = size, days = days, at = GetTime(), visit = visit,
+    stale = (GetTime() - openedAt) / 86400 } -- how old daysLeft can be
   pending[sale.key] = p
   return true
 end
@@ -214,7 +223,7 @@ local ev = RP.Log.CreateFrame("Frame")
 ev:RegisterEvent("MAIL_INBOX_UPDATE")
 ev:RegisterEvent("MAIL_SHOW")
 ev:SetScript("OnEvent", function(_, event)
-  if event == "MAIL_SHOW" then visit = visit + 1 else Sales.OnInboxUpdate() end
+  if event == "MAIL_SHOW" then visit, openedAt = visit + 1, GetTime() else Sales.OnInboxUpdate() end
 end)
 
 ---------------------------------------------------------------------------
