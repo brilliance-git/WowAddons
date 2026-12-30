@@ -387,7 +387,11 @@ end
 -- (After /qr newraid, finished rolls are still awarded in the raid they were made in.)
 function History.OnRemoved(raid)
     if state.raid ~= raid then return end
-    state.raid, state.entry, state.awardedTo, state.selected = nil, nil, nil, nil
+    state.raid, state.entry = nil, nil
+    if state.awardedTo then -- already given out: unload it, so it can't be awarded twice
+        state.item, state.awardedTo, state.selected = nil, nil, nil
+        state.rolls, state.byName = {}, {}
+    end
 end
 
 function History.OnChange()
