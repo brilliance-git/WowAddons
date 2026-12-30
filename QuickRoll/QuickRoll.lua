@@ -7,11 +7,13 @@ local ADDON, ns = ...
 local Log = ns.Log
 local CreateFrame = Log.CreateFrame   -- scripts on our frames log their errors
 local C_Timer = Log.Timer
+local History = ns.History
 local PREFIX = "|cff33ff99QuickRoll|r: "
 
 local DEFAULTS = {
     duration = 15,     -- seconds; 0 = no timer, stop manually
     autoTrade = true,  -- put awarded items into the trade window automatically
+    plusFirst = true,  -- among MS rolls, fewer +1s in this raid beats a higher roll
     minimapAngle = 220, -- degrees around the minimap
     hideMinimap = false,
 }
@@ -88,14 +90,16 @@ local ROLL_PATTERN = MakePattern(RANDOM_ROLL_RESULT)
 local state = {
     item = nil,        -- item link being rolled for
     active = false,    -- accepting rolls?
-    rolls = {},        -- array of { name, roll, low, high, spec, order }; spec is "MS", "OS" or nil (wrong range)
+    rolls = {},        -- array of { name, roll, low, high, spec, plus, order }; spec is "MS", "OS" or nil (wrong range)
     byName = {},       -- name -> entry
     endsAt = nil,
     ticker = nil,
     selected = nil,    -- name picked manually in the list
     awardedTo = nil,
+    raid = nil,        -- where this roll-off is recorded (History.lua)...
+    entry = nil,       -- ...and its item there
 }
-local pendingTrades = {} -- array of { name = "Bob", itemID = 123, link = "..." }
+local pendingTrades = {} -- array of { name = "Bob", itemID = 123, link = "...", entry = the item in the history }
 local counter = 0
 
 local UI -- forward declare
@@ -138,28 +142,46 @@ end
 local SPEC_BY_HIGH = { [100] = "MS", [99] = "OS" }
 local SPEC_RANK = { MS = 1, OS = 2 }
 local WRONG_RANGE = 3
-local HOW_TO_ROLL = "MS /roll 100, OS /roll 99"
+local function HowToRoll()
+    return QuickRollDB.plusFirst and "MS /roll 100 (fewest +1s first), OS /roll 99" or "MS /roll 100, OS /roll 99"
+end
 
 local function Rank(entry) return SPEC_RANK[entry.spec] or WRONG_RANGE end
 
+-- The +1s that count against this roll: only main spec rolls, and only when switched on
+local function PlusRank(entry)
+    return QuickRollDB.plusFirst and entry.spec == "MS" and entry.plus or 0
+end
+
+local function Describe(entry)
+    if not entry.spec then return tostring(entry.roll) end
+    return entry.spec .. " " .. entry.roll .. (PlusRank(entry) > 0 and (", +" .. entry.plus) or "")
+end
+
+-- Counts are looked up until the item is awarded; after that the list keeps showing
+-- what decided the roll.
 local function SortRolls()
+    if not state.awardedTo then
+        for _, r in ipairs(state.rolls) do r.plus = History.Plus(state.raid, r.name) end
+    end
     table.sort(state.rolls, function(a, b)
         if Rank(a) ~= Rank(b) then return Rank(a) < Rank(b) end
+        if PlusRank(a) ~= PlusRank(b) then return PlusRank(a) < PlusRank(b) end
         if a.roll ~= b.roll then return a.roll > b.roll end
         return a.order < b.order
     end)
 end
 
--- Names tied for the best roll, that roll and its spec: the highest MS roll, or
--- the highest OS roll if nobody rolled MS. Relies on state.rolls being sorted.
+-- Names tied for the best roll, and that roll: MS before OS, then the fewest +1s
+-- (MS only), then the highest number. Relies on state.rolls being sorted.
 local function TopRollers()
     local best, names = state.rolls[1], {}
     if not (best and best.spec) then return names end
     for _, r in ipairs(state.rolls) do
-        if r.spec ~= best.spec or r.roll ~= best.roll then break end
+        if r.spec ~= best.spec or r.roll ~= best.roll or PlusRank(r) ~= PlusRank(best) then break end
         names[#names + 1] = r.name
     end
-    return names, best.roll, best.spec
+    return names, best
 end
 
 local function StopTicker()
@@ -175,6 +197,8 @@ local function SetItem(link)
         Print("Stop the current roll before loading a new item.")
         return false
     end
+    -- The same item again before it was awarded is a reroll, recorded as one
+    if link ~= state.item or (state.entry and state.entry.winner) then state.raid, state.entry = nil, nil end
     state.item = link
     Log.Add("item", "loaded", link, "id", ItemIDFromLink(link))
     state.rolls, state.byName = {}, {}
@@ -189,14 +213,15 @@ local function StopRoll(silent)
     state.active = false
     StopTicker()
     if not silent then
-        local names, top, spec = TopRollers()
+        local names, best = TopRollers()
         if #names == 0 then
             Announce("Rolling closed for " .. state.item .. " - nobody rolled.")
         elseif #names == 1 then
-            Announce(("Rolling closed for %s - highest: %s (%s %d)"):format(state.item, names[1], spec, top))
+            Announce(("Rolling closed for %s - %s: %s (%s)"):format(state.item,
+                QuickRollDB.plusFirst and "first" or "highest", names[1], Describe(best)))
         else
-            Announce(("Rolling closed for %s - TIE at %s %d: %s. Pick one in the list or reroll."):format(
-                state.item, spec, top, table.concat(names, ", ")))
+            Announce(("Rolling closed for %s - TIE at %s: %s. Pick one in the list or reroll."):format(
+                state.item, Describe(best), table.concat(names, ", ")))
         end
     end
     Refresh()
@@ -211,12 +236,18 @@ local function StartRoll()
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     state.active = true
+    if state.entry and not state.entry.winner then
+        History.Reroll(state.raid, state.entry, state.rolls)
+    else
+        state.raid = History.CurrentRaid(true)
+        state.entry = History.AddItem(state.raid, state.item, state.rolls)
+    end
     state.warnedSecret, state.warnedNames = false, false
     Log.Add("roll", "started for", state.item, "timer", QuickRollDB.duration, "| raid", IsInRaid(), "group", IsInGroup())
 
     local duration = tonumber(QuickRollDB.duration) or 0
     if duration > 0 then
-        Announce(("Roll for %s - %s (%d sec)"):format(state.item, HOW_TO_ROLL, duration), true)
+        Announce(("Roll for %s - %s (%d sec)"):format(state.item, HowToRoll(), duration), true)
         state.endsAt = GetTime() + duration
         local warned = false
         state.ticker = C_Timer.NewTicker(0.25, function()
@@ -232,7 +263,7 @@ local function StartRoll()
             end
         end)
     else
-        Announce(("Roll for %s - %s"):format(state.item, HOW_TO_ROLL), true)
+        Announce(("Roll for %s - %s"):format(state.item, HowToRoll()), true)
     end
     Refresh()
 end
@@ -290,12 +321,8 @@ local function Award()
     if state.active then StopRoll() end
 
     local winner = state.selected
-    local roll, spec
-    if winner then
-        local entry = state.byName[winner]
-        if entry then roll, spec = entry.roll, entry.spec end
-    else
-        local names, top, topSpec = TopRollers()
+    local names = TopRollers()
+    if not winner then
         if #names == 0 then
             Print("No valid rolls. Click a name in the list to award anyway.")
             return
@@ -303,20 +330,31 @@ local function Award()
             Print("Tie between " .. table.concat(names, ", ") .. ". Click a name in the list, then Award.")
             return
         end
-        winner, roll, spec = names[1], top, topSpec
+        winner = names[1]
     end
+    if winner == state.awardedTo then
+        Print("Already awarded to " .. winner .. ". Undo it in /qr history, click another name to give them a second one, or press Start to roll again.")
+        return
+    end
+    local roll = state.byName[winner]
+    local byHand = not (#names == 1 and names[1] == winner)
 
-    if roll then
-        Announce(("%s wins %s with a %d%s!"):format(winner, state.item, roll, spec and " (" .. spec .. ")" or ""), true)
-    else
-        Announce(("%s is awarded %s"):format(winner, state.item), true)
+    if not state.entry then -- its raid was deleted from the history
+        state.raid = History.CurrentRaid(true)
+        state.entry = History.AddItem(state.raid, state.item, state.rolls)
+    elseif state.entry.winner then -- a second copy, to someone else on the same rolls
+        state.entry = History.AddCopy(state.raid, state.entry)
     end
-    state.awardedTo = winner
-    Log.Add("award", state.item, "to", winner, "roll", roll, spec or "", state.selected and "(picked by hand)" or "")
+    state.awardedTo = winner -- before it's recorded, so the list keeps the counts that decided it
+    History.Award(state.raid, state.entry, winner, roll, byHand)
+
+    Announce(("%s wins %s (%s)%s"):format(winner, state.item, Describe(roll),
+        QuickRollDB.plusFirst and state.entry.plus and " - now at +" .. History.Plus(state.raid, winner) or ""), true)
+    Log.Add("award", state.item, "to", winner, "roll", roll.roll, roll.spec or "", "+", roll.plus, byHand and "(picked by hand)" or "")
 
     if QuickRollDB.autoTrade and not ns.Util.IsMe(winner) then
         pendingTrades[#pendingTrades + 1] = {
-            name = winner, itemID = ItemIDFromLink(state.item), link = state.item,
+            name = winner, itemID = ItemIDFromLink(state.item), link = state.item, entry = state.entry,
         }
         TryOpenTrade(winner)
     end
@@ -324,11 +362,31 @@ local function Award()
 end
 
 local function Clear()
+    local cancelled = state.active and state.entry and #state.rolls == 0 and not state.entry.rounds
     StopRoll(true)
-    state.item = nil
+    if cancelled then History.Remove(state.raid, state.entry) end
+    state.item, state.raid, state.entry = nil, nil, nil
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     Refresh()
+end
+
+-- Changes made in the history window
+function History.OnUndone(it)
+    for i = #pendingTrades, 1, -1 do
+        if pendingTrades[i].entry == it then table.remove(pendingTrades, i) end
+    end
+    if state.entry == it then state.awardedTo, state.selected = nil, nil end -- its rolls stand, so someone else can have it
+end
+
+function History.OnRemoved(raid)
+    if state.raid == raid then state.raid, state.entry = nil, nil end
+end
+
+function History.OnChange()
+    SortRolls()
+    Refresh()
+    if ns.HistoryUI then ns.HistoryUI.Refresh() end
 end
 
 ------------------------------------------------------------------------
@@ -347,6 +405,21 @@ local function FindInBags(itemID, used)
 end
 
 local tradePartner
+local inTrade -- { [itemID] = count } on your side at the last accept
+
+local function ReadTrade()
+    if not GetTradePlayerItemLink then return nil end
+    local out = {}
+    for i = 1, 6 do
+        local id = ItemIDFromLink(ns.Util.Plain(GetTradePlayerItemLink(i)))
+        if id then
+            local count = GetTradePlayerItemInfo and ns.Util.Plain((select(3, GetTradePlayerItemInfo(i))))
+            out[id] = (out[id] or 0) + (tonumber(count) or 1)
+        end
+    end
+    return out
+end
+
 local function FillTrade()
     if not (TradeFrame and TradeFrame:IsShown()) then return end
     tradePartner = TradePartner()
@@ -373,10 +446,13 @@ end
 local function OnTradeComplete()
     if not tradePartner then return end
     Log.Add("trade", "complete with", tradePartner)
+    if inTrade then History.MarkTraded(tradePartner, inTrade) end
     for i = #pendingTrades, 1, -1 do
-        if pendingTrades[i].name == tradePartner then table.remove(pendingTrades, i) end
+        -- What wasn't in the window is still owed. If it couldn't be read, assume it all went over.
+        local p = pendingTrades[i]
+        if p.name == tradePartner and (not inTrade or p.entry.traded) then table.remove(pendingTrades, i) end
     end
-    tradePartner = nil
+    tradePartner, inTrade = nil, nil
     Refresh()
 end
 
@@ -402,7 +478,7 @@ end
 
 local function BuildUI()
     local f = CreateFrame("Frame", "QuickRollFrame", UIParent, "BackdropTemplate")
-    f:SetSize(280, 360)
+    f:SetSize(280, 384)
     f:SetPoint("CENTER", 300, 0)
     f:SetFrameStrata("DIALOG")
     f:SetBackdrop({
@@ -519,9 +595,26 @@ local function BuildUI()
     autoLabel:SetText("Auto-trade")
     f.auto = auto
 
+    local plus = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    plus:SetSize(22, 22)
+    plus:SetPoint("TOPLEFT", 12, -129)
+    plus:SetScript("OnClick", function(self)
+        QuickRollDB.plusFirst = self:GetChecked() and true or false
+        SortRolls()
+        Refresh()
+    end)
+    local plusLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    plusLabel:SetPoint("LEFT", plus, "RIGHT", 2, 0)
+    plusLabel:SetText("Fewest +1s first (MS)")
+    f.plus = plus
+
+    local history = MakeButton(f, "History", 80)
+    history:SetPoint("TOPRIGHT", -14, -129)
+    history:SetScript("OnClick", function() ns.HistoryUI.Toggle() end)
+
     -- Roll list
     local listBg = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    listBg:SetPoint("TOPLEFT", 12, -132)
+    listBg:SetPoint("TOPLEFT", 12, -156)
     listBg:SetPoint("BOTTOMRIGHT", -12, 30)
     listBg:SetBackdrop({
         bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -579,6 +672,7 @@ Refresh = function()
     if not UI then return end
     if not UI.dur:HasFocus() then UI.dur:SetText(tostring(QuickRollDB.duration)) end
     UI.auto:SetChecked(QuickRollDB.autoTrade)
+    UI.plus:SetChecked(QuickRollDB.plusFirst)
 
     if state.item then
         UI.slot.icon:SetTexture(ItemIcon(state.item) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -602,14 +696,15 @@ Refresh = function()
         UI.status:SetText("")
     end
 
-    local _, top, topSpec = TopRollers()
+    local _, best = TopRollers()
     for i, r in ipairs(state.rolls) do
         local row = GetRow(i)
         row.who = r.name
         row.name:SetText(ClassColored(r.name, r.class))
         if r.spec then
             local txt = r.spec .. "  " .. r.roll
-            if r.spec == topSpec and r.roll == top then txt = "|cff00ff00" .. txt .. "|r" end
+            if r.spec == best.spec and r.roll == best.roll and PlusRank(r) == PlusRank(best) then txt = "|cff00ff00" .. txt .. "|r" end
+            if r.plus > 0 then txt = "|cffffd100+" .. r.plus .. "|r  " .. txt end
             row.value:SetText(txt)
             row.name:SetAlpha(1)
         else
@@ -684,6 +779,13 @@ SlashCmdList.QUICKROLL = Log.Guard("/qr", function(msg)
         for _, p in ipairs(pendingTrades) do Print(p.name .. ": " .. p.link) end
     elseif cmd == "cleartrades" then
         wipe(pendingTrades); Print("Pending trades cleared."); Refresh()
+    elseif cmd == "history" then
+        ns.HistoryUI.Toggle()
+    elseif cmd == "newraid" then
+        if state.active then return Print("Stop the current roll first.") end
+        local raid = History.CloseRaid()
+        Print(raid and ("Closed %s - %s. The next item starts a new raid, with everyone at +0."):format(raid.instance, raid.date)
+            or "No raid is being recorded here yet. The first roll starts one.")
     elseif cmd == "minimap" then
         Print("Minimap button " .. (minimapButton.ToggleHidden() and "shown" or "hidden") .. ".")
     elseif cmd == "help" then
@@ -691,9 +793,11 @@ SlashCmdList.QUICKROLL = Log.Guard("/qr", function(msg)
         Print("/qr [item] - load item and start rolling")
         Print("/qr stop | award | clear")
         Print("/qr trades | cleartrades - list / forget pending auto-trades")
+        Print("/qr history - every roll-off by raid, with +1s")
+        Print("/qr newraid - start a new raid now, with everyone at +0")
         Print("/qr minimap - show / hide the minimap button")
         Print("/qr log - troubleshooting log (log clear | verbose | chat)")
-        Print("Rolls: MS is /roll 100, OS is /roll 99. Any MS roll beats any OS roll.")
+        Print("Rolls: MS is /roll 100, OS is /roll 99. Any MS roll beats any OS roll; each MS win gives a +1, and fewer +1s go first.")
         Print("Alt+Click an item or drag it onto the window to load it.")
     else
         ToggleWindow()
@@ -713,6 +817,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("CHAT_MSG_SYSTEM")
 events:RegisterEvent("TRADE_SHOW")
+events:RegisterEvent("TRADE_ACCEPT_UPDATE")
 events:RegisterEvent("UI_INFO_MESSAGE")
 events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 events:SetScript("OnEvent", function(_, event, a1, a2)
@@ -721,6 +826,7 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         for k, v in pairs(DEFAULTS) do
             if QuickRollDB[k] == nil then QuickRollDB[k] = v end
         end
+        History.Init()
         Log.snapshot = Snapshot
         Log.Attach(QuickRollDB, "/qr")
         UI = BuildUI()
@@ -728,7 +834,10 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         Refresh()
     elseif event == "CHAT_MSG_SYSTEM" then
         if IsSecret(a1) then
-            if state.active then Log.Add("roll", "a system message was hidden by the game") end
+            if state.active then
+                Log.Add("roll", "a system message was hidden by the game")
+                if state.entry then state.entry.hidden = true end
+            end
             if state.active and not state.warnedSecret then
                 state.warnedSecret = true
                 Print("|cffff9933The game is hiding system chat from addons right now (combat?), so /roll results can't be read. Roll out of combat.|r")
@@ -738,10 +847,14 @@ events:SetScript("OnEvent", function(_, event, a1, a2)
         local name, roll, low, high = a1:match(ROLL_PATTERN)
         if name then OnRoll(name, tonumber(roll), tonumber(low), tonumber(high)) end
     elseif event == "TRADE_SHOW" then
-        tradePartner = TradePartner()
+        tradePartner, inTrade = TradePartner(), nil
         if QuickRollDB.autoTrade and #pendingTrades > 0 then
             C_Timer.After(0.3, FillTrade)
         end
+    elseif event == "TRADE_ACCEPT_UPDATE" then
+        -- Changing an item cancels both accepts, so what's there at the last accept changes hands
+        a1, a2 = ns.Util.Plain(a1), ns.Util.Plain(a2)
+        if a1 == 1 or a2 == 1 then inTrade = ReadTrade() end
     elseif event == "UI_INFO_MESSAGE" then
         if (not IsSecret(a1) and a1 == ERR_TRADE_COMPLETE)
             or (not IsSecret(a2) and a2 == ERR_TRADE_COMPLETE) then

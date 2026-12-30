@@ -1,5 +1,13 @@
 # QuickRoll changelog
 
+## 1.3.0
+- History: every roll-off is saved with its instance and day, everyone's rolls, who got the item and whether it was traded. `/qr history` or the **History** button opens it, with a text version to copy.
+- +1s: each MS win gives the player a +1 for that raid and day. Among MS rolls the fewest +1s goes first, then the highest roll. Untick **Fewest +1s first** to go by the roll alone; wins are still counted.
+- In the history window you can undo an award, or change whether it gives a +1. `/qr newraid` starts everyone at +0 again.
+- Pressing Award again for the same winner no longer announces it twice. Click another name to give them a second copy.
+- After a trade, only what was in the trade window is taken off the pending list.
+- New files: restart the game after updating.
+
 ## 1.2.3
 - The minimap button comes from `MinimapButton.lua`, shared with the other addons. Its position and hidden state carry over.
 - Fix: hiding the button didn't stick when EllesmereUI collects the minimap buttons.
