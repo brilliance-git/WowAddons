@@ -227,6 +227,12 @@ function Sales.RemoveSale(L, index)
   table.remove(L.sales, index)
   RP.Recount(L, s.row)
   TrimCorrections(L, s.row)
+  for _, c in ipairs(L.sales) do
+    if s.row and c.row == s.row and c.source == "fix" and s.source ~= "fix" then
+      RP.Print(("%s still has a correction on the Money tab. If it was for the sale you removed, remove it too."):format(s.link or s.item))
+      break
+    end
+  end
   RP.Refresh()
 end
 
