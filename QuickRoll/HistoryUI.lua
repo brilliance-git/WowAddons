@@ -4,7 +4,6 @@
 local _, ns = ...
 local History, Util = ns.History, ns.Util
 local CreateFrame = ns.Log.CreateFrame   -- scripts on our frames log their errors
-local GetTime = GetTime
 local HistoryUI = {}
 ns.HistoryUI = HistoryUI
 
@@ -15,10 +14,11 @@ local Glass = ns.GlassLook.New({
 
 local W, H, LEFT_W, ROW_H = 680, 440, 190, 18
 local ITEMS_W = W - LEFT_W - 42
-local f, raidList, itemList, textArea, plusText, undoneHint
+local f, raidList, itemList, itemView, textView, textArea, plusText, undoneHint
 local selected, asText = nil, false
 local open = {}      -- items showing their rolls
-local deleteArmed    -- { raid, until }: Delete raid needs a second click
+local deleteArmed    -- the raid Delete raid was clicked for once; it needs a second click
+local armCount = 0
 
 local function ClassColored(name, class)
     local c = class and RAID_CLASS_COLORS[class]
@@ -72,7 +72,7 @@ local function MakeRaidRow(row)
     row.text:SetPoint("LEFT", 4, 0)
     row.text:SetPoint("RIGHT", -4, 0)
     row:SetScript("OnClick", function(self)
-        selected, open = self.raid, {}
+        selected, open, deleteArmed = self.raid, {}, nil
         HistoryUI.Refresh()
     end)
 end
@@ -166,7 +166,12 @@ local function Build()
     raidList.frame:SetPoint("BOTTOMLEFT", 10, 40)
     raidList.frame:SetWidth(LEFT_W)
 
-    itemList = List(f, ITEMS_W, MakeItemRow)
+    -- A view of its own for each, so its scroll bar hides with it
+    itemView, textView = CreateFrame("Frame", nil, f), CreateFrame("Frame", nil, f)
+    itemView:SetAllPoints()
+    textView:SetAllPoints()
+
+    itemList = List(itemView, ITEMS_W, MakeItemRow)
     itemList.frame:SetPoint("TOPLEFT", LEFT_W + 24, -56)
     itemList.frame:SetPoint("BOTTOMRIGHT", -18, 40)
 
@@ -174,7 +179,7 @@ local function Build()
     plusText:SetPoint("TOPLEFT", LEFT_W + 28, -36)
     plusText:SetPoint("RIGHT", -18, 0)
 
-    textArea = Glass.Scroll(f, ROW_H * 3)
+    textArea = Glass.Scroll(textView, ROW_H * 3)
     textArea:SetPoint("TOPLEFT", LEFT_W + 24, -56)
     textArea:SetPoint("BOTTOMRIGHT", -18, 40)
     local eb = CreateFrame("EditBox", nil, textArea)
@@ -198,13 +203,16 @@ local function Build()
     f.delete = Glass.Button(f, "Delete raid", 100)
     f.delete:SetPoint("BOTTOMLEFT", 10, 10)
     f.delete:SetScript("OnClick", function()
-        if deleteArmed and deleteArmed.raid == selected and GetTime() < deleteArmed.stop then
+        if deleteArmed and deleteArmed == selected then
             deleteArmed = nil
             History.DeleteRaid(selected)
         else
-            deleteArmed = { raid = selected, stop = GetTime() + 5 }
+            deleteArmed, armCount = selected, armCount + 1
+            local mine = armCount
             f.delete:SetText("Click again")
-            ns.Log.Timer.After(5, function() f.delete:SetText("Delete raid") end)
+            ns.Log.Timer.After(5, function()
+                if mine == armCount then deleteArmed = nil; f.delete:SetText("Delete raid") end
+            end)
         end
     end)
 
@@ -218,7 +226,7 @@ function HistoryUI.Refresh()
     if not f or not f:IsShown() then return end
     local raids, found = History.Raids(), false
     for _, r in ipairs(raids) do found = found or r == selected end
-    if not found then selected = raids[#raids] end
+    if not found then selected, deleteArmed = raids[#raids], nil end
 
     raidList.Begin()
     for i = #raids, 1, -1 do
@@ -230,14 +238,14 @@ function HistoryUI.Refresh()
     raidList.Finish()
 
     f.delete:SetEnabled(selected ~= nil)
-    if not (deleteArmed and deleteArmed.raid == selected) then f.delete:SetText("Delete raid") end
+    f.delete:SetText(deleteArmed and "Click again" or "Delete raid")
     f.view:SetText(asText and "Items" or "Text")
     f.copy:SetShown(asText)
     f.hint:SetText(undoneHint or "Click an item for its rolls")
     f.hint:SetShown(not asText)
     undoneHint = nil
-    itemList.frame:SetShown(not asText)
-    textArea:SetShown(asText)
+    itemView:SetShown(not asText)
+    textView:SetShown(asText)
 
     local plus = {}
     for _, p in ipairs(selected and History.PlusList(selected) or {}) do

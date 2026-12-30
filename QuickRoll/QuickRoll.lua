@@ -236,7 +236,7 @@ local function StartRoll()
     state.rolls, state.byName = {}, {}
     state.selected, state.awardedTo = nil, nil
     state.active = true
-    if state.entry and not state.entry.winner then
+    if state.entry and not state.entry.winner and state.raid == History.CurrentRaid() then
         History.Reroll(state.raid, state.entry, state.rolls)
     else
         state.raid = History.CurrentRaid(true)
@@ -302,6 +302,7 @@ local function OnRoll(name, roll, low, high)
     Log.Add("roll", name, roll, "range", low, high, spec or "(wrong range)")
     SortRolls()
     Refresh()
+    ns.HistoryUI.Refresh()
 end
 
 local function TryOpenTrade(name)
@@ -336,7 +337,6 @@ local function Award()
         Print("Already awarded to " .. winner .. ". Undo it in /qr history, click another name to give them a second one, or press Start to roll again.")
         return
     end
-    local roll = state.byName[winner]
     local byHand = not (#names == 1 and names[1] == winner)
 
     if not state.entry then -- its raid was deleted from the history
@@ -344,7 +344,11 @@ local function Award()
         state.entry = History.AddItem(state.raid, state.item, state.rolls)
     elseif state.entry.winner then -- a second copy, to someone else on the same rolls
         state.entry = History.AddCopy(state.raid, state.entry)
+        -- From here the list is the copy's, so undoing it can't change what the first one shows
+        state.rolls, state.byName = state.entry.rolls, {}
+        for _, r in ipairs(state.rolls) do state.byName[r.name] = r end
     end
+    local roll = state.byName[winner]
     state.awardedTo = winner -- before it's recorded, so the list keeps the counts that decided it
     History.Award(state.raid, state.entry, winner, roll, byHand)
 
@@ -379,7 +383,8 @@ function History.OnUndone(it)
     if state.entry == it then state.awardedTo, state.selected = nil, nil end -- its rolls stand, so someone else can have it
 end
 
-function History.OnRemoved(raid)
+-- The raid was deleted or closed: a loaded item that is awarded or rolled now goes in the current one
+function History.OnLeft(raid)
     if state.raid == raid then state.raid, state.entry = nil, nil end
 end
 
@@ -411,7 +416,9 @@ local function ReadTrade()
     if not GetTradePlayerItemLink then return nil end
     local out = {}
     for i = 1, 6 do
-        local id = ItemIDFromLink(ns.Util.Plain(GetTradePlayerItemLink(i)))
+        local link = GetTradePlayerItemLink(i)
+        if IsSecret(link) then return nil end
+        local id = ItemIDFromLink(link)
         if id then
             local count = GetTradePlayerItemInfo and ns.Util.Plain((select(3, GetTradePlayerItemInfo(i))))
             out[id] = (out[id] or 0) + (tonumber(count) or 1)
@@ -446,7 +453,13 @@ end
 local function OnTradeComplete()
     if not tradePartner then return end
     Log.Add("trade", "complete with", tradePartner)
-    if inTrade then History.MarkTraded(tradePartner, inTrade) end
+    if inTrade then
+        local owed = {}
+        for _, p in ipairs(pendingTrades) do
+            if p.name == tradePartner then owed[#owed + 1] = p.entry end
+        end
+        History.MarkTraded(tradePartner, inTrade, owed)
+    end
     for i = #pendingTrades, 1, -1 do
         -- What wasn't in the window is still owed. If it couldn't be read, assume it all went over.
         local p = pendingTrades[i]

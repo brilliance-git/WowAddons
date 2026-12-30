@@ -87,6 +87,7 @@ function History.CloseRaid()
     if not r then return nil end
     r.closed = true
     Log.Add("history", "closed", r.instance, r.date)
+    if History.OnLeft then History.OnLeft(r) end
     Changed()
     return r
 end
@@ -96,7 +97,7 @@ function History.DeleteRaid(raid)
         if r == raid then
             table.remove(QuickRollDB.raids, i)
             Log.Add("history", "deleted", r.instance, r.date, "items", #r.items)
-            if History.OnRemoved then History.OnRemoved(raid) end
+            if History.OnLeft then History.OnLeft(raid) end
             Changed()
             return
         end
@@ -172,21 +173,22 @@ function History.TogglePlus(it)
     Changed()
 end
 
--- Items traded to `name`: offered is { [itemID] = count }. Newest raid first.
-function History.MarkTraded(name, offered)
-    local left, n = {}, 0
+-- Items traded to `name`: offered is { [itemID] = count }. The awards in `owed` are
+-- ticked off first, then others in the history, newest raid first.
+function History.MarkTraded(name, offered, owed)
+    local left = {}
     for id, count in pairs(offered) do left[id] = count end
-    for i = #QuickRollDB.raids, 1, -1 do
-        for _, it in ipairs(QuickRollDB.raids[i].items) do
+    local function Mark(items)
+        for _, it in ipairs(items) do
             if it.winner and not it.traded and (left[it.itemID] or 0) > 0 and Util.SameName(it.winner, name) then
                 left[it.itemID] = left[it.itemID] - 1
                 it.traded = true
-                n = n + 1
             end
         end
     end
-    if n > 0 then Changed() end
-    return n
+    Mark(owed)
+    for i = #QuickRollDB.raids, 1, -1 do Mark(QuickRollDB.raids[i].items) end
+    Changed()
 end
 
 ------------------------------------------------------------------------
