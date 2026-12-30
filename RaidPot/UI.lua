@@ -184,7 +184,7 @@ editBtn:SetScript("OnClick", function()
   local L = RP.Current()
   if not L then return end
   edit.ledger = L
-  groupBox:SetText(L.group or L.name)
+  groupBox:SetText(RP.GroupOf(L))
   dateBox:SetText(date("%Y-%m-%d", RP.RaidDate(L)))
   edit:Show()
   groupBox:SetFocus()
@@ -200,7 +200,7 @@ StaticPopupDialogs["RAIDPOT_NEW"] = {
     local eb = self.editBox or self.EditBox
     local list = RP.Ledgers(true)
     local last = list[#list]
-    if eb then eb:SetText(last and last.group or "") eb:HighlightText() eb:SetFocus() end
+    if eb then eb:SetText(last and RP.GroupOf(last) or "") eb:HighlightText() eb:SetFocus() end
   end,
   OnAccept = function(self)
     local eb = self.editBox or self.EditBox
