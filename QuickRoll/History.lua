@@ -87,7 +87,6 @@ function History.CloseRaid()
     if not r then return nil end
     r.closed = true
     Log.Add("history", "closed", r.instance, r.date)
-    if History.OnLeft then History.OnLeft(r) end
     Changed()
     return r
 end
@@ -97,7 +96,7 @@ function History.DeleteRaid(raid)
         if r == raid then
             table.remove(QuickRollDB.raids, i)
             Log.Add("history", "deleted", r.instance, r.date, "items", #r.items)
-            if History.OnLeft then History.OnLeft(raid) end
+            if History.OnRemoved then History.OnRemoved(raid) end
             Changed()
             return
         end

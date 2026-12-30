@@ -383,9 +383,11 @@ function History.OnUndone(it)
     if state.entry == it then state.awardedTo, state.selected = nil, nil end -- its rolls stand, so someone else can have it
 end
 
--- The raid was deleted or closed: a loaded item that is awarded or rolled now goes in the current one
-function History.OnLeft(raid)
-    if state.raid == raid then state.raid, state.entry = nil, nil end
+-- A raid was deleted: a loaded item that is awarded or rolled now goes in the current one.
+-- (After /qr newraid, finished rolls are still awarded in the raid they were made in.)
+function History.OnRemoved(raid)
+    if state.raid ~= raid then return end
+    state.raid, state.entry, state.awardedTo, state.selected = nil, nil, nil, nil
 end
 
 function History.OnChange()
