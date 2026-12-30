@@ -481,12 +481,12 @@ do
       elseif it.sold >= it.qty then
         r.sold:SetText("|cff33ff33" .. it.sold .. "/" .. it.qty .. "|r")
       else
-        r.sold:SetText(RP.ItemSold(it) .. "/" .. it.qty)
+        r.sold:SetText(it.sold .. "/" .. it.qty)
       end
-      r.net:SetText((it.net or 0) > 0 and RP.Money(it.net) or "")
+      r.net:SetText((it.net or 0) ~= 0 and RP.Money(it.net) or "")
       r.edit:SetScript("OnClick", function()
-        OpenFix(it.link or it.name, "Changing Earned changes the pot: the difference is added to the Money tab as a correction.",
-          { CountField("Quantity", it.qty), CountField("Sold", RP.ItemSold(it)), MoneyField("Earned", math.max(0, it.net or 0)) },
+        OpenFix(it.link or it.name, "Changing Sold or Earned adds a correction to the Money tab for the difference. Earned also changes the pot.",
+          { CountField("Quantity", it.qty), CountField("Sold", it.sold), MoneyField("Earned", it.net) },
           function(qty, sold, net) return RP.Sales.EditItem(L, it, qty, sold, net) end)
       end)
       r.del:SetScript("OnClick", function() RP.RemoveItem(L, i) end)
@@ -827,9 +827,9 @@ function RP.ExportText(L)
   local t = RP.Totals(L)
   local out = { "RaidPot - " .. L.name, "" , "Items:" }
   for _, it in ipairs(L.items) do
-    local state = it.kept and "kept" or (RP.ItemSold(it) .. "/" .. it.qty .. " sold")
+    local state = it.kept and "kept" or (it.sold .. "/" .. it.qty .. " sold")
     out[#out + 1] = ("  [%s] x%d - %s%s"):format(it.name, it.qty, state,
-      (it.net or 0) > 0 and (" - " .. RP.MoneyPlain(it.net)) or "")
+      (it.net or 0) ~= 0 and (" - " .. RP.MoneyPlain(it.net)) or "")
   end
   out[#out + 1] = ""
   local vendor, fixed = 0, 0

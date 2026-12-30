@@ -93,40 +93,48 @@ RP.IsMe = Util.IsMe
 ---------------------------------------------------------------------------
 -- Database
 ---------------------------------------------------------------------------
--- Items have an id and each sale names its item's (row), so a correction changes
--- the right one. Ledgers from before 1.6.0 get them here. Sales of an item that
--- was removed keep no row: when it was added again, only the newest sales, those
--- that make up its Earned, are its own.
-local function LinkSales(L)
-  if L.nextRow then return end
-  L.nextRow = 1
-  local rows = {}
+-- Sold and Earned of an item are always the sum of its sales and corrections:
+-- items have an id, and each sale names its item's (row).
+function RP.Recount(L, row)
   for _, it in ipairs(L.items) do
-    it.id, L.nextRow = L.nextRow, L.nextRow + 1
-    if it.kept then rows[#rows + 1] = it else table.insert(rows, 1, it) end
-  end
-  for _, sameLink in ipairs({ true, false }) do
-    for _, it in ipairs(rows) do
-      local net, units, found, all, allUnits = 0, 0, nil, {}, 0
-      if not it.linked and ((it.sold or 0) > 0 or (it.net or 0) > 0) then
-        for i = #L.sales, 1, -1 do
-          local s = L.sales[i]
-          if not s.row and s.item == it.name and (s.link == it.link or not sameLink) then
-            all[#all + 1] = s
-            net, units = net + (s.net or 0), units + (s.count or 1)
-            if net == (it.net or 0) and not found then found, allUnits = #all, units end
-          end
-        end
-      end
-      if found or (#all > 0 and not sameLink) then
-        for i = 1, found or #all do all[i].row = it.id end
-        it.linked = true
-        -- Before 1.5.1 Sold stopped at the quantity: the units sold beyond it
-        it.over = math.max(0, (found and allUnits or units) - (it.sold or 0))
+    if it.id == row then
+      it.sold, it.net = 0, 0
+      for _, s in ipairs(L.sales) do
+        if s.row == row then it.sold, it.net = it.sold + (s.count or 1), it.net + (s.net or 0) end
       end
     end
   end
-  for _, it in ipairs(rows) do it.linked = nil end
+end
+
+-- Ledgers from before 1.6.0 get the ids here. Sales of an item that was removed
+-- keep no row: when it was added again, only the newest sales, those that make
+-- up its Earned, are its own. Before 1.5.1 Sold stopped at the quantity; now it
+-- shows every unit that was counted.
+local function LinkSales(L)
+  if L.nextRow then return end
+  L.nextRow = 1
+  local rows = {} -- kept items last: they rarely have sales
+  for pass = 1, 2 do
+    for _, it in ipairs(L.items) do
+      if (it.kept and 2 or 1) == pass then rows[#rows + 1] = it end
+    end
+  end
+  for _, it in ipairs(L.items) do it.id, L.nextRow = L.nextRow, L.nextRow + 1 end
+  for _, it in ipairs(rows) do
+    if (it.sold or 0) > 0 or (it.net or 0) > 0 then
+      local net, own, count = 0, {}, nil
+      for i = #L.sales, 1, -1 do
+        local s = L.sales[i]
+        if not s.row and s.item == it.name and (s.link or it.link) == it.link then
+          own[#own + 1] = s
+          net = net + (s.net or 0)
+          if net == (it.net or 0) then count = #own break end
+        end
+      end
+      for i = 1, count or #own do own[i].row = it.id end
+      if #own > 0 then RP.Recount(L, it.id) end
+    end
+  end
 end
 
 function RP.InitDB()
@@ -273,7 +281,7 @@ function RP.NewLedger(group, ts)
   local L = {
     id = id, group = group, name = name, created = time(), raidDate = ts, archived = false,
     nextRow = 1,   -- id for the next item
-    items = {},    -- { id, link, name, itemID, qty, sold, net, over }; over: see LinkSales; kept = true on some from before 1.5.0: not for sale
+    items = {},    -- { id, link, name, itemID, qty, sold, net }; kept = true on some from before 1.5.0: not for sale
     sales = {},    -- { row (item id), item, count, gross, cut, net, ts, char, source }; source "vendor", or "fix": a correction, can be negative
     adjust = {},   -- { amount (+income / -expense), note, ts }
     roster = {},   -- { name, paid, keep }
@@ -339,12 +347,9 @@ function RP.RemoveItem(L, index)
   RP.Refresh()
 end
 
--- A leftover correction can take Sold below 0 in the data, never on screen
-function RP.ItemSold(it) return math.max(0, it.sold or 0) end
-
 function RP.ItemRemaining(it)
   if it.kept then return 0 end
-  return math.max(0, (it.qty or 0) - RP.ItemSold(it))
+  return math.max(0, (it.qty or 0) - math.max(0, it.sold or 0))
 end
 
 ---------------------------------------------------------------------------

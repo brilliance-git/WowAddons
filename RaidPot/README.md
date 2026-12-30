@@ -26,7 +26,7 @@ Every line has an **Edit** button. Change what's wrong and press Save; what you 
 |---|---|---|
 | A sale | Money tab | Quantity and amount. The item's Sold and Earned follow. |
 | An income or expense | Money tab | Amount and note. `-` in front means expense. |
-| An item | Items tab | Quantity, Sold and Earned. A changed Earned changes the pot and adds a **Correction** line to the Money tab. |
+| An item | Items tab | Quantity, Sold and Earned. A changed Sold or Earned adds a **Correction** line to the Money tab, and Earned changes the pot. |
 | What someone was paid | Roster tab | Name and Paid, for example after paying by trade. Anything below their share is owed again and can be mailed. |
 | A deposit or spending | Group page | Amount and note |
 | The whole pot | Money tab, or `/rpot pot 97g21s` | Type the right amount and click **Set pot**. The difference is added as one line; remove that line to undo it. |

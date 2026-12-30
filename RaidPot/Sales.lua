@@ -200,29 +200,12 @@ function Sales.OnTake(index)
   RP.Refresh()
 end
 
--- Adds units and money to the Sold and Earned of a sale's item. Units an old
--- version sold beyond the quantity (over) come off first: they never were in Sold.
-local function ChangeSold(L, s, units, net)
-  for _, it in ipairs(L.items) do
-    if it.id == s.row then
-      local over = it.over or 0
-      if over > 0 then
-        it.over = math.max(0, over + units)
-        units = math.min(0, over + units)
-      end
-      it.sold = (it.sold or 0) + units
-      it.net = (it.net or 0) + net
-      return
-    end
-  end
-end
-
 function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
   RP.Log.Add("fix", "sale removed", s.item, "x", s.count or 1, "net", s.net)
-  ChangeSold(L, s, -(s.count or 1), -(s.net or 0))
   table.remove(L.sales, index)
+  RP.Recount(L, s.row)
   RP.Refresh()
 end
 
@@ -236,18 +219,18 @@ function Sales.EditSale(L, s, count, net)
     if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
   end
   RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
-  ChangeSold(L, s, count and count - (s.count or 1) or 0, net and net - (s.net or 0) or 0)
   s.count = count or s.count
   if net then
     s.net = net
     s.gross = net + (s.cut or 0)
   end
+  RP.Recount(L, s.row)
   RP.Refresh()
   return true
 end
 
--- The pot is counted from the sales, so a changed Earned adds a correction to
--- them for the difference, which can be edited or removed like a sale.
+-- A changed Sold or Earned adds a correction to the sales for the difference,
+-- which can be edited or removed like a sale.
 function Sales.EditItem(L, it, qty, sold, net)
   if not RP.IndexOf(L.items, it) then return RP.Error("That item is gone.") end
   if qty and qty < 1 then return RP.Error("The quantity must be at least 1. Remove the item with its x instead.") end
@@ -255,14 +238,14 @@ function Sales.EditItem(L, it, qty, sold, net)
   RP.Log.Add("fix", "item", it.name, it.qty, it.sold, it.net, "->", qty, sold, net)
   local units = sold and sold - (it.sold or 0) or 0
   local change = net and net - (it.net or 0) or 0
-  if change ~= 0 then
+  if units ~= 0 or change ~= 0 then
     L.sales[#L.sales + 1] = {
       row = it.id, item = it.name, link = it.link, count = units, gross = change, cut = 0, net = change,
       ts = time(), char = RP.UnitFullName("player"), source = "fix",
     }
   end
-  if sold then it.over = nil end -- typed by hand: that's the real number
-  it.qty, it.sold, it.net = qty or it.qty, sold or it.sold, net or it.net
+  it.qty = qty or it.qty
+  RP.Recount(L, it.id)
   RP.Refresh()
   return true
 end
