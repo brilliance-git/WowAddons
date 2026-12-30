@@ -1,5 +1,11 @@
 # RaidPot changelog
 
+## 1.5.1
+- Fix: a mail sale larger than what the raid had left added all of its gold to the pot. Only the units the raid still has are credited now, with their part of the gold, and chat says how many weren't counted. If a later raid has the item too, the rest goes there.
+- Fix: one sale mail could be counted twice when a mail addon asked for its gold again. Separate sales that look the same and are collected together still count one by one.
+- Set the quantity of an item to what you're really selling: a stack of 8 sold for an item listed as 1 now credits only 1.
+- Sales already in a ledger aren't changed.
+
 ## 1.5.0
 - **Sidebar:** every group with its raid bank, and every raid by week, newest first. Click one to open it. It replaces the arrows in the window, and a group's page replaces the Account tab. Archived raids are folded away at the bottom.
 - **Whole pot kept for the raid bank:** Each, Mailed and Still owed are hidden for that raid, in the window, the payout panel and the export. A group's page hides Mailed and Still owed when none of its raids split anything. Gold you had already mailed before keeping the whole pot still shows.

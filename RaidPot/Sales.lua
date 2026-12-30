@@ -4,8 +4,9 @@ local _, RP = ...
 -- AH sales. When you take the gold from an "Auction successful" mail (by hand,
 -- or through any mail addon: they all call TakeInboxMoney / AutoLootMailItem),
 -- we read the invoice and credit the sale to the oldest open ledger that still
--- has that item unsold. Items that aren't in a ledger are ignored, so your
--- personal auctions never mix in.
+-- has that item unsold, but never for more units than ledgers have left. Items
+-- that aren't in a ledger are ignored. Sales are matched by item name: your own
+-- auction of an item the raid is still selling counts as the raid's.
 --
 -- Credited amount = sale price - AH cut. The deposit comes back to you in the
 -- same mail and isn't pot money. Deposits lost on expired auctions can be added
@@ -28,6 +29,8 @@ local function ParseSubject(subject)
   return what
 end
 
+local function MailKey(subject, money) return tostring(subject) .. "|" .. money end
+
 function Sales.Read(index)
   local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(index)
   money = tonumber(money) or 0
@@ -49,7 +52,8 @@ function Sales.Read(index)
     if not name then return nil end
     sale = { item = name, count = count, gross = money, cut = 0, net = money }
   end
-  sale.key = table.concat({ tostring(subject), money, sale.gross, sale.cut, tostring(daysLeft) }, "|")
+  sale.key = MailKey(subject, money)
+  sale.daysLeft = daysLeft
   return sale
 end
 
@@ -62,30 +66,137 @@ function Sales.Match(itemName)
   end
 end
 
--- Same key with the same inbox size = the same mail taken twice before the server removed it
-local taken = {}
+-- Mail addons ask for the same mail's gold again until the server has taken it,
+-- and mails have no id. So remember each take, and tell mails with the same
+-- subject and gold apart by the time they have left. When that can't separate
+-- them, at most as many takes count as there are such mails holding gold.
+local pending = {} -- mail key -> { n = such mails in the inbox, takes = { { index, size, days, at, visit, stale } } }
+local visit, openedAt = 0, 0 -- times the mailbox was opened, and when it last was
+local SECOND, SLACK = 1 / 86400, 600 / 86400 -- in days, like daysLeft
+
+local function InboxSize() return GetInboxNumItems and GetInboxNumItems() or 0 end
+
+-- daysLeft of every mail with this key that still holds gold
+local function LookAlikes(key)
+  local out = {}
+  for i = 1, InboxSize() do
+    local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
+    money = tonumber(money) or 0
+    if money > 0 and MailKey(subject, money) == key then out[#out + 1] = tonumber(daysLeft) or 0 end
+  end
+  return out
+end
+
+-- Could a mail with this much time left be the one taken then? The time left
+-- only goes down, and may stand still while the mailbox is open.
+local function CouldBe(take, days)
+  local elapsed = (GetTime() - take.at) / 86400
+  local newest = take.visit == visit and take.days + SECOND or take.days - elapsed + SLACK
+  return days >= take.days - elapsed - take.stale - SLACK and days <= newest
+end
+
+local function AnyCouldBe(takes, days)
+  for _, take in ipairs(takes) do
+    if CouldBe(take, days) then return true end
+  end
+  return false
+end
+
+-- Forget one take for each mail that has lost its gold: first the takes whose mail is gone
+local function Settle(key)
+  local p = pending[key]
+  if not p then return end
+  if InboxSize() == 0 then
+    -- Emptied during this visit: those takes went through. Older ones stay, the list may just be loading.
+    for i = #p.takes, 1, -1 do
+      if p.takes[i].visit == visit then table.remove(p.takes, i) end
+    end
+    if #p.takes == 0 then pending[key] = nil end
+    return
+  end
+  local mails = LookAlikes(key)
+  for _ = 1, math.min(p.n - #mails, #p.takes) do
+    local gone = 1
+    for i, take in ipairs(p.takes) do
+      local found = false
+      for _, days in ipairs(mails) do found = found or CouldBe(take, days) end
+      if not found then gone = i break end
+    end
+    table.remove(p.takes, gone)
+  end
+  p.n = #mails
+  if #p.takes == 0 then pending[key] = nil end
+end
+
+function Sales.OnInboxUpdate()
+  for key in pairs(pending) do Settle(key) end
+end
+
+-- True the first time this mail's gold is taken
+local function FirstTake(index, sale)
+  Settle(sale.key)
+  local p = pending[sale.key] or { takes = {} }
+  local days, size, same = tonumber(sale.daysLeft) or 0, InboxSize(), {}
+  for _, take in ipairs(p.takes) do
+    if CouldBe(take, days) then
+      if take.visit == visit and take.index == index and take.size == size then return false end
+      same[#same + 1] = take
+    end
+  end
+  local mails = LookAlikes(sale.key)
+  if #same > 0 then
+    local n = 0
+    for _, d in ipairs(mails) do
+      if AnyCouldBe(same, d) then n = n + 1 end
+    end
+    if #same >= n then return false end
+  end
+  p.n = #mails
+  p.takes[#p.takes + 1] = { index = index, size = size, days = days, at = GetTime(), visit = visit,
+    stale = (GetTime() - openedAt) / 86400 } -- how old daysLeft can be
+  pending[sale.key] = p
+  return true
+end
 
 function Sales.OnTake(index)
   if not RP.db or type(index) ~= "number" then return end
   local ok, sale = pcall(Sales.Read, index)
   if not ok then RP.Log.Error("sales", "reading mail", index, sale) return end
   if not sale then return end
-  local inboxSize = GetInboxNumItems and GetInboxNumItems() or 0
-  if taken[sale.key] == inboxSize then return end
-  taken[sale.key] = inboxSize
+  if not FirstTake(index, sale) then
+    RP.Log.Add("sales", "same mail again, not counted:", sale.item, "x", sale.count or 1, "net", sale.net)
+    return
+  end
 
-  local L, it = Sales.Match(sale.item)
-  RP.Log.Add("sales", "mail gold:", sale.item, "x", sale.count or 1, "net", sale.net, "->", L and L.name or "not on a ledger")
-  if not L then return end
+  -- Fill what the ledgers have left, oldest first, each with its part of the gold
   local count = sale.count or 1
-  it.sold = math.min(it.qty, (it.sold or 0) + count)
-  it.net = (it.net or 0) + sale.net
-  L.sales[#L.sales + 1] = {
-    item = sale.item, link = it.link, count = sale.count, gross = sale.gross, cut = sale.cut,
-    net = sale.net, ts = time(), char = RP.UnitFullName("player"),
-  }
-  RP.Print(("Sold %s%s: +%s to |cffffff00%s|r."):format(it.link or sale.item,
-    sale.count and (" x" .. sale.count) or "", RP.Money(sale.net), L.name))
+  local left, gross, net = count, sale.gross, sale.net
+  local lastLink
+  while left > 0 do
+    local L, it = Sales.Match(sale.item)
+    if not L then break end
+    local n = math.min(left, RP.ItemRemaining(it))
+    local partGross, partNet = math.floor(gross * n / left), math.floor(net * n / left)
+    left, gross, net = left - n, gross - partGross, net - partNet
+    lastLink = it.link
+    it.sold = (it.sold or 0) + n
+    it.net = (it.net or 0) + partNet
+    L.sales[#L.sales + 1] = {
+      item = sale.item, link = it.link, count = sale.count and n, gross = partGross, cut = partGross - partNet,
+      net = partNet, ts = time(), char = RP.UnitFullName("player"),
+    }
+    RP.Log.Add("sales", "mail gold:", sale.item, "x", n, "of", count, "net", partNet, "->", L.name)
+    RP.Print(("Sold %s%s: +%s to |cffffff00%s|r."):format(it.link or sale.item,
+      sale.count and (" x" .. n) or "", RP.Money(partNet), L.name))
+  end
+  if left > 0 then
+    RP.Log.Add("sales", "mail gold:", sale.item, "x", left, "of", count, "net", net, "-> not on a ledger")
+  end
+  if left == count then return end
+  if left > 0 then
+    RP.Print(("%d of the %d %s sold weren't on a ledger, so their %s isn't in any pot."):format(
+      left, count, lastLink or sale.item, RP.Money(net)))
+  end
   RP.Refresh()
 end
 
@@ -107,6 +218,13 @@ if hooksecurefunc then
   if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
   if AutoLootMailItem then hooksecurefunc("AutoLootMailItem", RP.Log.Guard("Sales.OnTake", function(i) Sales.OnTake(i) end)) end
 end
+
+local ev = RP.Log.CreateFrame("Frame")
+ev:RegisterEvent("MAIL_INBOX_UPDATE")
+ev:RegisterEvent("MAIL_SHOW")
+ev:SetScript("OnEvent", function(_, event)
+  if event == "MAIL_SHOW" then visit, openedAt = visit + 1, GetTime() else Sales.OnInboxUpdate() end
+end)
 
 ---------------------------------------------------------------------------
 -- Vendor sales. Right-clicking a bag item while a merchant is open sells it
