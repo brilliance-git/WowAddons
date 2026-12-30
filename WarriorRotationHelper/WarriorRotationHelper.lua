@@ -777,25 +777,35 @@ end
 -- The game hides cooldown times in combat, so they are counted from your casts.
 
 local castAt = {}      -- spell name -> GetTime() of your last cast
-local gcdStart = 0     -- when your last instant attack started the global cooldown
-local OFF_GCD = { [S.HeroicStrike] = true, [S.Cleave] = true, [S.Slam] = true, ["Pummel"] = true }   -- Slam's runs during its cast
+local gcdStart = 0     -- when your last cast started the global cooldown
+local slamStart = 0    -- when you started casting Slam
+local ON_GCD = { [S.BattleShout] = true, [S.DemoShout] = true, [S.BerserkerRage] = true,
+                 [S.DeathWish] = true, [S.Recklessness] = true }
+for name in pairs(ATTACKS) do ON_GCD[name] = true end
+ON_GCD[S.HeroicStrike], ON_GCD[S.Cleave], ON_GCD["Pummel"] = nil, nil, nil
 
 local function NoteCastTime(name)
     castAt[name] = GetTime()
-    if (ATTACKS[name] and not OFF_GCD[name]) or name == S.BattleShout or name == S.DemoShout then
+    if name == S.Slam and GetTime() - slamStart < 4 then
+        gcdStart = slamStart   -- with a cast time, it started along with the cast
+    elseif ON_GCD[name] then
         gcdStart = GetTime()
     end
 end
 
--- Seconds until a spell is off cooldown; math.huge when that can't be told.
+-- Seconds until a spell is off cooldown. A main spell on cooldown whose cast we
+-- missed (a /reload mid-fight) counts as due now, so Hamstring can't delay it.
+-- math.huge for Slam when that can't be told: its cooldown isn't known.
+local BASE_CD = { [S.Bloodthirst] = 6, [S.MortalStrike] = 6, [S.Whirlwind] = 10 }   -- if the game doesn't say
 local function ReadyIn(name)
     local left = CooldownLeft(name)
     if left ~= math.huge then return left end
     local at, id = castAt[name], SpellRef(name)
     if type(id) ~= "number" then id = Clean(SpellInfo(name).spellID) end
     local ms = at and id and Safe(GetSpellBaseCooldown, id)
-    if type(ms) ~= "number" or ms <= 0 then return math.huge end
-    return math.max(0, at + ms / 1000 - GetTime())
+    local cd = type(ms) == "number" and ms > 0 and ms / 1000 or BASE_CD[name]
+    if not cd then return math.huge end
+    return at and math.max(0, at + cd - GetTime()) or 0
 end
 
 local function HamstringRage()
@@ -1688,6 +1698,7 @@ SafeRegister("PLAYER_REGEN_DISABLED")
 SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("UNIT_COMBAT", "target")
 SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
+SafeRegister("UNIT_SPELLCAST_START", "player")   -- Slam's global cooldown starts with its cast
 -- Talent/spec/spellbook changes all trigger a spec re-check.
 local SPEC_EVENTS = { PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
                       SPELLS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
@@ -1798,6 +1809,9 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         Dbg("dodge -> Overpower window")
     elseif event == "PLAYER_SWING" then
         NoteAutoAttack()
+    elseif event == "UNIT_SPELLCAST_START" then
+        local spellID = Clean(arg2)
+        if spellID and SpellNameOf(spellID) == S.Slam then slamStart = GetTime(); gcdStart = slamStart end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
