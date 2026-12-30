@@ -67,33 +67,57 @@ function Sales.Match(itemName)
 end
 
 -- Mail addons ask for the same mail's gold again until the server has taken it,
--- and mails have no id. So count look-alikes (same subject and gold): with n of
--- them holding gold in the inbox, at most n takes can be real. A take is settled
--- when one of them loses its gold.
-local pending = {} -- mail key -> { n = in the inbox, open = takes not settled yet, last = { index, size, daysLeft } }
+-- and mails have no id. So remember each take, and tell mails with the same
+-- subject and gold apart by the time they have left. When that can't separate
+-- them, at most as many takes count as there are such mails holding gold.
+local pending = {} -- mail key -> { n = such mails in the inbox, takes = { { index, size, days, at, visit } } }
+local visit = 0    -- times the mailbox was opened
+local SECOND, SLACK = 1 / 86400, 600 / 86400 -- in days, like daysLeft
 
 local function InboxSize() return GetInboxNumItems and GetInboxNumItems() or 0 end
 
-local function CountMails(key)
-  local n = 0
+-- daysLeft of every mail with this key that still holds gold
+local function LookAlikes(key)
+  local out = {}
   for i = 1, InboxSize() do
-    local _, _, _, subject, money = GetInboxHeaderInfo(i)
+    local _, _, _, subject, money, _, daysLeft = GetInboxHeaderInfo(i)
     money = tonumber(money) or 0
-    if money > 0 and MailKey(subject, money) == key then n = n + 1 end
+    if money > 0 and MailKey(subject, money) == key then out[#out + 1] = tonumber(daysLeft) or 0 end
   end
-  return n
+  return out
 end
 
+-- Could a mail with this much time left be the one taken then? The time left
+-- only goes down, and may stand still while the mailbox is open.
+local function CouldBe(take, days)
+  local elapsed = (GetTime() - take.at) / 86400
+  local newest = take.visit == visit and take.days + SECOND or take.days - elapsed + SLACK
+  return days >= take.days - elapsed - SLACK and days <= newest
+end
+
+local function AnyCouldBe(takes, days)
+  for _, take in ipairs(takes) do
+    if CouldBe(take, days) then return true end
+  end
+  return false
+end
+
+-- Forget one take for each mail that has lost its gold: first the takes whose mail is gone
 local function Settle(key)
   local p = pending[key]
-  if not p then return end
-  local n = CountMails(key)
-  if n < p.n then
-    p.open = math.max(0, p.open - (p.n - n))
-    p.last = nil
+  if not p or InboxSize() == 0 then return end -- empty: may just be loading
+  local mails = LookAlikes(key)
+  for _ = 1, math.min(p.n - #mails, #p.takes) do
+    local gone = 1
+    for i, take in ipairs(p.takes) do
+      local found = false
+      for _, days in ipairs(mails) do found = found or CouldBe(take, days) end
+      if not found then gone = i break end
+    end
+    table.remove(p.takes, gone)
   end
-  p.n = n
-  if p.open == 0 then pending[key] = nil end
+  p.n = #mails
+  if #p.takes == 0 then pending[key] = nil end
 end
 
 function Sales.OnInboxUpdate()
@@ -103,16 +127,25 @@ end
 -- True the first time this mail's gold is taken
 local function FirstTake(index, sale)
   Settle(sale.key)
-  local p = pending[sale.key]
-  if not p then
-    p = { n = CountMails(sale.key), open = 0 }
-    pending[sale.key] = p
+  local p = pending[sale.key] or { takes = {} }
+  local days, size, same = tonumber(sale.daysLeft) or 0, InboxSize(), {}
+  for _, take in ipairs(p.takes) do
+    if CouldBe(take, days) then
+      if take.visit == visit and take.index == index and take.size == size then return false end
+      same[#same + 1] = take
+    end
   end
-  local size, last = InboxSize(), p.last
-  if last and last.index == index and last.size == size and last.daysLeft == sale.daysLeft then return false end
-  if p.open >= math.max(1, p.n) then return false end
-  p.open = p.open + 1
-  p.last = { index = index, size = size, daysLeft = sale.daysLeft }
+  local mails = LookAlikes(sale.key)
+  if #same > 0 then
+    local n = 0
+    for _, d in ipairs(mails) do
+      if AnyCouldBe(same, d) then n = n + 1 end
+    end
+    if #same >= n then return false end
+  end
+  p.n = #mails
+  p.takes[#p.takes + 1] = { index = index, size = size, days = days, at = GetTime(), visit = visit }
+  pending[sale.key] = p
   return true
 end
 
@@ -179,7 +212,10 @@ end
 
 local ev = RP.Log.CreateFrame("Frame")
 ev:RegisterEvent("MAIL_INBOX_UPDATE")
-ev:SetScript("OnEvent", function() Sales.OnInboxUpdate() end)
+ev:RegisterEvent("MAIL_SHOW")
+ev:SetScript("OnEvent", function(_, event)
+  if event == "MAIL_SHOW" then visit = visit + 1 else Sales.OnInboxUpdate() end
+end)
 
 ---------------------------------------------------------------------------
 -- Vendor sales. Right-clicking a bag item while a merchant is open sells it
