@@ -11,7 +11,7 @@ My addons for **WoW Forever** (client 1.60.1, interface `16001`). Each top-level
 | [Character To-Do](CharacterToDo/README.md) | 1.6.1 | A running to-do list per character, numbered by priority: drag to reorder, tick off to a separate Done list, edit, link items. Glass look, minimap button, error log. `/todo` |
 | [Simple Invite](SimpleInvite/README.md) | 1.3.0 | Invites anyone whose whisper starts with a keyword (default `inv`), and sorts raid groups by spec and party-only buffs (Tremor first for fear fights). `/si`, `/si groups` |
 | [QuickRoll](QuickRoll/README.md) | 1.3.0 | Roll-off for one item: collects MS (`/roll 100`) and OS (`/roll 99`) rolls, puts fewest +1s first, awards the winner and puts the item in the trade window. Keeps a history of every roll-off by raid. `/qr` |
-| [RaidPot](RaidPot/README.md) | 1.4.0 | Weekly raid loot ledger: tracks AH sales from your mail and vendor sales, keeps a cut for the raid bank if you want, splits the pot evenly and mails everyone their share. Totals per group over all raids. `/rpot` |
+| [RaidPot](RaidPot/README.md) | 1.4.1 | Weekly raid loot ledger: tracks AH sales from your mail and vendor sales, keeps a cut for the raid bank if you want, splits the pot evenly and mails everyone their share. Totals per group over all raids. `/rpot` |
 | [Auto Replace Enchant](AutoReplaceEnchant/README.md) | 1.0.0 | Presses Yes on the "replace existing enchant?" pop-up for you while it's on. `/are` |
 
 ## Install

@@ -1,5 +1,8 @@
 # RaidPot changelog
 
+## 1.4.1
+- The minimap tooltip shows only the total raid bank of each group, the same number as on the Account tab. The latest raid's pot, shares and amounts owed are gone from it; they are still in the window.
+
 ## 1.4.0
 - **Account tab** (`/rpot account`): all raids with the same group name together, entry by entry, with totals for the pots, what was mailed and the raid bank. Archived ledgers count too.
 - Add your own deposits and spending (consumables, repairs...) per group; they change the raid bank balance, not any raid's pot.

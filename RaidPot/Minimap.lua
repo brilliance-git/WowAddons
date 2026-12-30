@@ -6,21 +6,19 @@ local CreateFrame = RP.Log.CreateFrame   -- scripts on our frames log their erro
 ---------------------------------------------------------------------------
 local btn
 
+-- The raid bank balance of each group, as on the Account tab. Groups that never
+-- put anything in the bank are left out.
 local function Tooltip(tip)
-  tip:AddLine("RaidPot")
-  local L = RP.Current()
-  if L then
-    local t = RP.Totals(L)
-    tip:AddLine(L.name, 1, 1, 1)
-    tip:AddDoubleLine("Pot", RP.Money(t.pot), 0.8, 0.8, 0.8, 1, 1, 1)
-    if L.bank then tip:AddDoubleLine("Raid bank", RP.Money(t.bank), 0.8, 0.8, 0.8, 1, 1, 1) end
-    tip:AddDoubleLine("Each (" .. t.members .. ")", RP.Money(t.each), 0.8, 0.8, 0.8, 1, 1, 1)
-    tip:AddDoubleLine("Still owed", RP.Money(t.owed), 0.8, 0.8, 0.8, 1, 0.82, 0)
-  else
-    tip:AddLine("No ledger yet", 0.6, 0.6, 0.6)
+  tip:AddLine("Raid bank")
+  local any
+  for _, A in ipairs(RP.Accounts()) do
+    if A.kept ~= 0 or #A.rows > A.raids then
+      any = true
+      local neg = A.balance < 0
+      tip:AddDoubleLine(A.name, RP.Money(A.balance), 1, 1, 1, 1, neg and 0.33 or 1, neg and 0.33 or 1)
+    end
   end
-  tip:AddLine(" ")
-  tip:AddLine("|cffffff00Click|r to open, |cffffff00drag|r to move", 0.7, 0.7, 0.7)
+  if not any then tip:AddLine("Nothing in it yet", 0.6, 0.6, 0.6) end
 end
 
 function RP.ToggleMinimapButton()
