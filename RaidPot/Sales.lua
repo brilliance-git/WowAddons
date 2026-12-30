@@ -182,7 +182,7 @@ function Sales.OnTake(index)
     it.sold = (it.sold or 0) + n
     it.net = (it.net or 0) + partNet
     L.sales[#L.sales + 1] = {
-      item = sale.item, link = it.link, count = sale.count and n, gross = partGross, cut = partGross - partNet,
+      row = it.id, item = sale.item, link = it.link, count = sale.count and n, gross = partGross, cut = partGross - partNet,
       net = partNet, ts = time(), char = RP.UnitFullName("player"),
     }
     RP.Log.Add("sales", "mail gold:", sale.item, "x", n, "of", count, "net", partNet, "->", L.name)
@@ -200,23 +200,18 @@ function Sales.OnTake(index)
   RP.Refresh()
 end
 
--- Adds units and money to an item's Sold and Earned. Call it before changing
--- L.sales. Before 1.5.1 Sold stopped at the quantity while every sale was kept:
--- such an item only goes down once the remaining sales no longer fill it.
-local function ChangeSold(L, name, units, net)
-  local recorded = 0
-  for _, s in ipairs(L.sales) do
-    if s.item == name then recorded = recorded + (s.count or 1) end
-  end
+-- Adds units and money to the Sold and Earned of a sale's item. Units an old
+-- version sold beyond the quantity (over) come off first: they never were in Sold.
+local function ChangeSold(L, s, units, net)
   for _, it in ipairs(L.items) do
-    if it.name == name then
-      local sold = it.sold or 0
-      if recorded > sold then
-        it.sold = math.min(sold, math.max(0, recorded + units))
-      else
-        it.sold = math.max(0, sold + units)
+    if it.id == s.row then
+      local over = it.over or 0
+      if over > 0 then
+        it.over = math.max(0, over + units)
+        units = math.min(0, over + units)
       end
-      it.net = math.max(0, (it.net or 0) + net)
+      it.sold = (it.sold or 0) + units
+      it.net = (it.net or 0) + net
       return
     end
   end
@@ -226,7 +221,7 @@ function Sales.RemoveSale(L, index)
   local s = L.sales[index]
   if not s then return end
   RP.Log.Add("fix", "sale removed", s.item, "x", s.count or 1, "net", s.net)
-  ChangeSold(L, s.item, -(s.count or 1), -(s.net or 0))
+  ChangeSold(L, s, -(s.count or 1), -(s.net or 0))
   table.remove(L.sales, index)
   RP.Refresh()
 end
@@ -241,7 +236,7 @@ function Sales.EditSale(L, s, count, net)
     if net and net < 0 then return RP.Error("A sale can't be below 0. Remove it with its x instead.") end
   end
   RP.Log.Add("fix", "sale", s.item, "x", s.count or 1, "net", s.net, "->", count, net)
-  ChangeSold(L, s.item, count and count - (s.count or 1) or 0, net and net - (s.net or 0) or 0)
+  ChangeSold(L, s, count and count - (s.count or 1) or 0, net and net - (s.net or 0) or 0)
   s.count = count or s.count
   if net then
     s.net = net
@@ -262,10 +257,11 @@ function Sales.EditItem(L, it, qty, sold, net)
   local change = net and net - (it.net or 0) or 0
   if change ~= 0 then
     L.sales[#L.sales + 1] = {
-      item = it.name, link = it.link, count = units, gross = change, cut = 0, net = change,
+      row = it.id, item = it.name, link = it.link, count = units, gross = change, cut = 0, net = change,
       ts = time(), char = RP.UnitFullName("player"), source = "fix",
     }
   end
+  if sold then it.over = nil end -- typed by hand: that's the real number
   it.qty, it.sold, it.net = qty or it.qty, sold or it.sold, net or it.net
   RP.Refresh()
   return true
@@ -323,7 +319,7 @@ function Sales.OnVendor(bag, slot)
   it.sold = (it.sold or 0) + count
   it.net = (it.net or 0) + net
   local sale = {
-    item = name, link = it.link, count = count, gross = net, cut = 0, net = net,
+    row = it.id, item = name, link = it.link, count = count, gross = net, cut = 0, net = net,
     ts = time(), char = RP.UnitFullName("player"), source = "vendor",
   }
   L.sales[#L.sales + 1] = sale

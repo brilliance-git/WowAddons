@@ -248,7 +248,7 @@ end)
 -- OpenFix(title, hint, fields, save): fields = { { label, text, parse, error } }.
 -- save gets one value per field, nil where the text wasn't changed (a sale can
 -- come in while the dialog is open), and returns true to close it.
-local OpenFix
+local OpenFix, CloseStaleFix
 do
   local MAX = 3
   local d = Glass.Window("RaidPotFixDialog", "Edit", 330, 200)
@@ -264,6 +264,7 @@ do
   save:SetPoint("BOTTOMRIGHT", -14, 12)
   local labels, boxes = {}, {}
   local fields, onSave
+  local raid, page -- what was on screen when it opened
 
   local function Save()
     local values = {}
@@ -295,6 +296,7 @@ do
 
   OpenFix = function(title, hintText, newFields, saveFn)
     fields, onSave = newFields, saveFn
+    raid, page = RP.db.current, viewing
     what:SetText(title)
     for i = 1, MAX do
       local field = fields[i]
@@ -317,6 +319,9 @@ do
   end
   -- A dialog left open would otherwise save to a raid that's no longer on screen
   f:HookScript("OnHide", function() d:Hide() end)
+  CloseStaleFix = function()
+    if raid ~= RP.db.current or page ~= viewing then d:Hide() end
+  end
 end
 
 local function Whole(text) return tonumber(text:match("^%-?%d+$")) end
@@ -476,12 +481,12 @@ do
       elseif it.sold >= it.qty then
         r.sold:SetText("|cff33ff33" .. it.sold .. "/" .. it.qty .. "|r")
       else
-        r.sold:SetText(it.sold .. "/" .. it.qty)
+        r.sold:SetText(RP.ItemSold(it) .. "/" .. it.qty)
       end
       r.net:SetText((it.net or 0) > 0 and RP.Money(it.net) or "")
       r.edit:SetScript("OnClick", function()
         OpenFix(it.link or it.name, "Changing Earned changes the pot: the difference is added to the Money tab as a correction.",
-          { CountField("Quantity", it.qty), CountField("Sold", it.sold), MoneyField("Earned", it.net) },
+          { CountField("Quantity", it.qty), CountField("Sold", RP.ItemSold(it)), MoneyField("Earned", math.max(0, it.net or 0)) },
           function(qty, sold, net) return RP.Sales.EditItem(L, it, qty, sold, net) end)
       end)
       r.del:SetScript("OnClick", function() RP.RemoveItem(L, i) end)
@@ -822,7 +827,7 @@ function RP.ExportText(L)
   local t = RP.Totals(L)
   local out = { "RaidPot - " .. L.name, "" , "Items:" }
   for _, it in ipairs(L.items) do
-    local state = it.kept and "kept" or (it.sold .. "/" .. it.qty .. " sold")
+    local state = it.kept and "kept" or (RP.ItemSold(it) .. "/" .. it.qty .. " sold")
     out[#out + 1] = ("  [%s] x%d - %s%s"):format(it.name, it.qty, state,
       (it.net or 0) > 0 and (" - " .. RP.MoneyPlain(it.net)) or "")
   end
@@ -1035,6 +1040,7 @@ local function Update()
     for _, A in ipairs(accounts) do found = found or A.key == viewing end
     if not found then viewing = nil end
   end
+  CloseStaleFix()
   raidPage:SetShown(viewing == nil)
   accountPage:SetShown(viewing ~= nil)
   UpdateSidebar(accounts)

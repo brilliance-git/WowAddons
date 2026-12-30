@@ -93,6 +93,42 @@ RP.IsMe = Util.IsMe
 ---------------------------------------------------------------------------
 -- Database
 ---------------------------------------------------------------------------
+-- Items have an id and each sale names its item's (row), so a correction changes
+-- the right one. Ledgers from before 1.6.0 get them here. Sales of an item that
+-- was removed keep no row: when it was added again, only the newest sales, those
+-- that make up its Earned, are its own.
+local function LinkSales(L)
+  if L.nextRow then return end
+  L.nextRow = 1
+  local rows = {}
+  for _, it in ipairs(L.items) do
+    it.id, L.nextRow = L.nextRow, L.nextRow + 1
+    if it.kept then rows[#rows + 1] = it else table.insert(rows, 1, it) end
+  end
+  for _, sameLink in ipairs({ true, false }) do
+    for _, it in ipairs(rows) do
+      local net, units, found, all, allUnits = 0, 0, nil, {}, 0
+      if not it.linked and ((it.sold or 0) > 0 or (it.net or 0) > 0) then
+        for i = #L.sales, 1, -1 do
+          local s = L.sales[i]
+          if not s.row and s.item == it.name and (s.link == it.link or not sameLink) then
+            all[#all + 1] = s
+            net, units = net + (s.net or 0), units + (s.count or 1)
+            if net == (it.net or 0) and not found then found, allUnits = #all, units end
+          end
+        end
+      end
+      if found or (#all > 0 and not sameLink) then
+        for i = 1, found or #all do all[i].row = it.id end
+        it.linked = true
+        -- Before 1.5.1 Sold stopped at the quantity: the units sold beyond it
+        it.over = math.max(0, (found and allUnits or units) - (it.sold or 0))
+      end
+    end
+  end
+  for _, it in ipairs(rows) do it.linked = nil end
+end
+
 function RP.InitDB()
   RaidPotDB = type(RaidPotDB) == "table" and RaidPotDB or {}
   local db = RaidPotDB
@@ -100,6 +136,7 @@ function RP.InitDB()
   db.nextId = tonumber(db.nextId) or 1
   db.accounts = type(db.accounts) == "table" and db.accounts or {} -- see Accounts below
   RP.db = db
+  for _, L in pairs(db.ledgers) do LinkSales(L) end
   if db.current and not db.ledgers[db.current] then db.current = nil end
 end
 
@@ -235,8 +272,9 @@ function RP.NewLedger(group, ts)
   RP.db.nextId = RP.db.nextId + 1
   local L = {
     id = id, group = group, name = name, created = time(), raidDate = ts, archived = false,
-    items = {},    -- { link, name, itemID, qty, sold, net }; kept = true on some from before 1.5.0: not for sale
-    sales = {},    -- { item, count, gross, cut, net, ts, char, source }; source "vendor", or "fix": a correction, can be negative
+    nextRow = 1,   -- id for the next item
+    items = {},    -- { id, link, name, itemID, qty, sold, net, over }; over: see LinkSales; kept = true on some from before 1.5.0: not for sale
+    sales = {},    -- { row (item id), item, count, gross, cut, net, ts, char, source }; source "vendor", or "fix": a correction, can be negative
     adjust = {},   -- { amount (+income / -expense), note, ts }
     roster = {},   -- { name, paid, keep }
     payouts = {},  -- { to, amount, ts, char, source }; source "fix": paid amount changed by hand, amount is the change
@@ -288,7 +326,8 @@ function RP.AddItem(L, link, qty)
       return it
     end
   end
-  local it = { link = link, name = name, itemID = itemID, qty = qty, sold = 0, net = 0 }
+  local it = { id = L.nextRow, link = link, name = name, itemID = itemID, qty = qty, sold = 0, net = 0 }
+  L.nextRow = L.nextRow + 1
   L.items[#L.items + 1] = it
   RP.Print(("Added %dx %s to %s."):format(qty, link, L.name))
   RP.Refresh()
@@ -300,9 +339,12 @@ function RP.RemoveItem(L, index)
   RP.Refresh()
 end
 
+-- A leftover correction can take Sold below 0 in the data, never on screen
+function RP.ItemSold(it) return math.max(0, it.sold or 0) end
+
 function RP.ItemRemaining(it)
   if it.kept then return 0 end
-  return math.max(0, (it.qty or 0) - (it.sold or 0))
+  return math.max(0, (it.qty or 0) - RP.ItemSold(it))
 end
 
 ---------------------------------------------------------------------------
