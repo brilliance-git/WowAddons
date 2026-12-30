@@ -214,7 +214,7 @@ StaticPopupDialogs["RAIDPOT_NEW"] = {
 }
 
 StaticPopupDialogs["RAIDPOT_DELETE"] = {
-  text = "Delete the ledger '%s'?\nIts items, sales and payout history are lost.",
+  text = "Delete the ledger '%s'?\nIts items, sales and payout history are lost, and it no longer counts in the account totals. Archive it to keep it.",
   button1 = DELETE, button2 = CANCEL,
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
   OnAccept = function(_, data) RP.DeleteLedger(data) end,
@@ -246,7 +246,7 @@ local function ShowTab(key)
   RP.Refresh()
 end
 
-local tabOrder = { { "items", "Items" }, { "roster", "Roster" }, { "money", "Money" }, { "export", "Export" } }
+local tabOrder = { { "items", "Items" }, { "roster", "Roster" }, { "money", "Money" }, { "account", "Account" }, { "export", "Export" } }
 for i, t in ipairs(tabOrder) do
   local b = W.Button(f, t[2], 90)
   b:SetPoint("TOPLEFT", 14 + (i - 1) * 94, -60)
@@ -553,6 +553,148 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Account tab: every raid of one group name plus money in and out, entry by
+-- entry with a total. The first page lists all groups.
+---------------------------------------------------------------------------
+do
+  local c = tabs.account
+  local ALL = "*"
+  local picked, pickedFor -- account key or ALL; nil = the current ledger's group
+  local pages, shown = {}, nil
+
+  local prev = W.Button(c, "<", 24)
+  prev:SetPoint("TOPLEFT", 0, 0)
+  local nxt = W.Button(c, ">", 24)
+  nxt:SetPoint("LEFT", prev, "RIGHT", 2, 0)
+  local name = W.Label(c, "", "GameFontNormal")
+  name:SetPoint("LEFT", nxt, "RIGHT", 8, 0)
+  name:SetWidth(280)
+  name:SetWordWrap(false)
+  local balance = W.Label(c, "", "GameFontNormal")
+  balance:SetPoint("TOPRIGHT", -6, -5)
+  balance:SetJustifyH("RIGHT")
+  local totals = W.Label(c, "", "GameFontHighlightSmall")
+  totals:SetPoint("TOPLEFT", 4, -28)
+  totals:SetWidth(LW)
+  totals:SetWordWrap(false)
+
+  local head = CreateFrame("Frame", nil, c)
+  head:SetPoint("TOPLEFT", 0, -46)
+  head:SetPoint("TOPRIGHT", 0, -46)
+  head:SetHeight(14)
+  Header(head, { { "Date", 0, 70 }, { "What", 80, 240 }, { "Pot", 330, 100 }, { "Raid bank", 435, 105 } })
+
+  local list = W.List(c, LW, 20, function(r)
+    r.when = Col(r, 4, 70)
+    r.what = Col(r, 80, 240)
+    r.pot = Col(r, 330, 100)
+    r.bank = Col(r, 435, 105)
+    r.open = W.Button(r, "Open", 50, 18)
+    r.open:SetPoint("RIGHT", -2, 0)
+    r.del = W.Button(r, "X", 24, 18)
+    r.del:SetPoint("RIGHT", -2, 0)
+  end)
+  list.sf:SetPoint("TOPLEFT", 0, -62)
+  list.sf:SetPoint("BOTTOMRIGHT", -26, 36)
+
+  local amtLabel = W.Label(c, "Amount")
+  amtLabel:SetPoint("BOTTOMLEFT", 6, 10)
+  local amtBox = W.EditBox(c, 80)
+  amtBox:SetPoint("LEFT", amtLabel, "RIGHT", 8, 0)
+  local noteLabel = W.Label(c, "Note")
+  noteLabel:SetPoint("LEFT", amtBox, "RIGHT", 10, 0)
+  local noteBox = W.EditBox(c, 180)
+  noteBox:SetPoint("LEFT", noteLabel, "RIGHT", 8, 0)
+  local inBtn = W.Button(c, "+ Deposit", 80)
+  inBtn:SetPoint("LEFT", noteBox, "RIGHT", 8, 0)
+  local outBtn = W.Button(c, "- Spent", 80)
+  outBtn:SetPoint("LEFT", inBtn, "RIGHT", 4, 0)
+  local function DoEntry(sign)
+    if not shown then return RP.Error("Open a group first.") end
+    local amount = RP.ParseMoney(amtBox:GetText())
+    if not amount then return RP.Error("Amount like 12g50s, or just 12 for 12 gold.") end
+    if not RP.AddAccountEntry(shown.name, sign * amount, strtrim(noteBox:GetText())) then return end
+    amtBox:SetText("")
+    noteBox:SetText("")
+    amtBox:ClearFocus()
+    noteBox:ClearFocus()
+  end
+  inBtn:SetScript("OnClick", function() DoEntry(1) end)
+  outBtn:SetScript("OnClick", function() DoEntry(-1) end)
+
+  local function Pick(key) picked = key RP.Refresh() end
+  local function Step(dir)
+    local at = 1
+    for i, key in ipairs(pages) do if key == (shown and shown.key or ALL) then at = i end end
+    Pick(pages[(at - 1 + dir) % #pages + 1])
+  end
+  prev:SetScript("OnClick", function() Step(-1) end)
+  nxt:SetScript("OnClick", function() Step(1) end)
+
+  local function Signed(amount, plus)
+    if amount < 0 then return "|cffff5555" .. RP.Money(amount) .. "|r" end
+    return "|cff33ff33" .. (plus and "+" or "") .. RP.Money(amount) .. "|r"
+  end
+
+  local function ShowGroups(accounts)
+    list:Fill(#accounts, function(r, i)
+      local A = accounts[i]
+      r.when:SetText("")
+      r.what:SetText(("%s |cff888888(%d raids)|r"):format(A.name, A.raids))
+      r.pot:SetText(RP.Money(A.pot))
+      r.bank:SetText(Signed(A.balance))
+      r.del:Hide()
+      r.open:Show()
+      r.open:SetScript("OnClick", function() Pick(A.key) end)
+    end, "Click 'New week' to start a ledger.")
+  end
+
+  local function ShowAccount(A)
+    list:Fill(#A.rows, function(r, i)
+      local e = A.rows[i]
+      r.when:SetText(date("%m/%d/%y", e.ts))
+      r.open:SetShown(e.ledger ~= nil)
+      r.del:SetShown(e.entry ~= nil)
+      if e.ledger then
+        r.what:SetText(e.ledger.name)
+        r.pot:SetText(RP.Money(e.pot))
+        r.bank:SetText(e.amount > 0 and Signed(e.amount, true) or "|cff888888-|r")
+        r.open:SetScript("OnClick", function()
+          RP.db.current = e.ledger.id
+          ShowTab("money")
+        end)
+      else
+        r.what:SetText((e.amount >= 0 and "Deposit" or "Spent") .. (e.entry.note and (": " .. e.entry.note) or ""))
+        r.pot:SetText("")
+        r.bank:SetText(Signed(e.amount, true))
+        r.del:SetScript("OnClick", function() RP.RemoveAccountEntry(A.key, e.entry) end)
+      end
+    end)
+  end
+
+  c.Update = function(L)
+    if pickedFor ~= (L and L.id) then picked, pickedFor = nil, L and L.id end
+    local accounts = RP.Accounts()
+    local want = picked or (L and strlower(strtrim(RP.GroupOf(L)))) or ALL
+    pages, shown = { ALL }, nil
+    local sum = { raids = 0, pot = 0, paid = 0, owed = 0, balance = 0 }
+    for _, A in ipairs(accounts) do
+      pages[#pages + 1] = A.key
+      if A.key == want then shown = A end
+      for k, v in pairs(sum) do sum[k] = v + A[k] end
+    end
+    local T = shown or sum
+    name:SetText(shown and shown.name or "All groups")
+    balance:SetText("Raid bank: " .. Signed(T.balance))
+    totals:SetText(("%d raids   •   All pots |cffffffff%s|r   •   Mailed %s   •   Still owed |cffffd100%s|r"):format(
+      T.raids, RP.Money(T.pot), RP.Money(T.paid), RP.Money(T.owed)))
+    inBtn:SetEnabled(shown ~= nil)
+    outBtn:SetEnabled(shown ~= nil)
+    if shown then ShowAccount(shown) else ShowGroups(accounts) end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Export tab: plain text to paste into Discord
 ---------------------------------------------------------------------------
 function RP.ExportText(L)
@@ -641,6 +783,11 @@ end
 table.insert(RP.refreshers, Update)
 
 f:SetScript("OnShow", function() ShowTab(activeTab) end)
+
+function RP.OpenAccount()
+  f:Show()
+  ShowTab("account")
+end
 
 function RP.ToggleWindow()
   if f:IsShown() then f:Hide() else f:Show() end

@@ -1,5 +1,10 @@
 # RaidPot changelog
 
+## 1.4.0
+- **Account tab** (`/rpot account`): all raids with the same group name together, entry by entry, with totals for the pots, what was mailed and the raid bank. Archived ledgers count too.
+- Add your own deposits and spending (consumables, repairs...) per group; they change the raid bank balance, not any raid's pot.
+- The first page lists every group with its totals.
+
 ## 1.3.0
 - **Raid bank:** keep some or all of the pot for raid costs. On the Money tab, set a share (`25%`), an amount (`50g`) or the whole pot; or use `/rpot bank`. It comes off the pot first and the rest is split. Set per ledger, off by default.
 - The amount kept shows in the window, the payout panel, the minimap tooltip, the export and the payout mails.

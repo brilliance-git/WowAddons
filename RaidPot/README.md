@@ -2,7 +2,7 @@
 
 A weekly raid loot ledger: list the items the raid is selling, track their Auction House sales, split the pot evenly and mail everyone their share.
 
-Version 1.3.0 · interface 16001 (WoW Forever 1.60.1)
+Version 1.4.0 · interface 16001 (WoW Forever 1.60.1)
 
 ## Install
 
@@ -20,12 +20,23 @@ Run `.\scripts\deploy.ps1 RaidPot` from the repo root (see the [repo README](../
 
 The pot is sales + income − expenses. What's left after the raid bank is split evenly over the roster. The **Export** tab gives a plain-text summary to paste into Discord. Older ledgers stay available: use the arrows in the window or `/rpot use <ledger name>`.
 
+## Account
+
+The **Account** tab puts every raid with the same group name together, so all your `Wildcard` ledgers are one account (upper and lower case don't matter, any other difference makes a separate group). It lists each raid with its pot and what it kept for the raid bank, and totals the pots, the mailed gold and the raid bank. Use the arrows to switch group, or to see all groups at once.
+
+At the bottom, **+ Deposit** and **- Spent** record money that isn't part of a raid's pot, such as consumables you bought. They only change the raid bank balance.
+
+- Archived ledgers still count. Deleted ones don't, so archive old weeks instead of deleting them.
+- If some shares were mailed before you set the raid bank, only what was really left counts.
+- Rename a group's last ledger and its deposits and spending move along to the new name.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/rpot` or `/raidpot` | Open the window |
 | `/rpot new <group name>` | Start this week's ledger |
+| `/rpot account` | Open the Account tab |
 | `/rpot use <ledger name>` | Switch ledger |
 | `/rpot rename <group name>` | Change the ledger's group name |
 | `/rpot date <12/18>` | Change the raid date (also `2026-12-18`, `Dec 18`) |
@@ -45,7 +56,7 @@ Data is saved in `RaidPotDB`.
 | `Core.lua` | Database, ledgers, roster, money, slash commands |
 | `Sales.lua` | Reads "Auction successful" mails and credits sales |
 | `Payout.lua` | One-mail-per-click payouts, confirmed before marking paid |
-| `UI.lua` | Main window: Items, Roster, Money and Export tabs |
+| `UI.lua` | Main window: Items, Roster, Money, Account and Export tabs |
 | `MailUI.lua` | Payout panel next to the mailbox |
 | `MinimapButton.lua` | The button itself, shared with the other addons (edit `shared/MinimapButton.lua`) |
 | `Minimap.lua` | Minimap button |

@@ -81,6 +81,7 @@ function RP.InitDB()
   local db = RaidPotDB
   db.ledgers = type(db.ledgers) == "table" and db.ledgers or {}
   db.nextId = tonumber(db.nextId) or 1
+  db.accounts = type(db.accounts) == "table" and db.accounts or {} -- see Accounts below
   RP.db = db
   if db.current and not db.ledgers[db.current] then db.current = nil end
 end
@@ -184,13 +185,15 @@ end
 -- Change a ledger's group name and/or raid date (nil keeps the current value)
 function RP.EditLedger(L, group, ts)
   if not L then return RP.Error("No ledger selected.") end
-  group = group and strtrim(group) or L.group
+  local oldGroup = RP.GroupOf(L)
+  group = group and strtrim(group) or oldGroup
   if group == "" then return RP.Error("The group name can't be empty.") end
   ts = ts or RP.RaidDate(L)
   local old = L.name
   L.group, L.raidDate = group, ts
   L.name = UniqueName(group, ts, L)
   if L.name ~= old then RP.Print(("Renamed |cffffff00%s|r to |cffffff00%s|r."):format(old, L.name)) end
+  RP.MoveAccount(oldGroup, group)
   RP.Refresh()
   return true
 end
@@ -408,6 +411,109 @@ function RP.Owed(L, m, each)
 end
 
 ---------------------------------------------------------------------------
+-- Accounts: all ledgers of one group name taken together, plus money you put
+-- in or spent outside any ledger. db.accounts[lower-case group] =
+-- { name, entries = { { amount (+deposit / -spent), note, ts } } }
+---------------------------------------------------------------------------
+-- The oldest ledgers have no group, only "<group> - <Mon DD>" as their name
+function RP.GroupOf(L)
+  return L.group or L.name:match("^(.-) %- %a+ %d+") or L.name
+end
+
+local function GroupKey(group) return strlower(strtrim(group)) end
+
+-- What a ledger really kept for the raid bank: shares mailed before the bank
+-- was set or raised came out of it.
+function RP.BankKept(L, t)
+  if t.bank == 0 then return 0 end
+  local over = 0
+  for _, m in ipairs(L.roster) do over = over + math.max(0, (m.paid or 0) - t.each) end
+  return math.max(0, t.bank - over)
+end
+
+-- One group's account. rows are newest first: { ts, ledger, pot, amount } for
+-- a raid, { ts, entry, amount } for money in or out.
+local function NewAccount(key, name)
+  return { key = key, name = name, raids = 0, pot = 0, paid = 0, owed = 0, kept = 0, moved = 0, balance = 0, rows = {} }
+end
+
+-- Every account, by name
+function RP.Accounts()
+  local byKey, out = {}, {}
+  local function Get(key, name)
+    local A = byKey[key]
+    if not A then
+      A = NewAccount(key, name)
+      byKey[key], out[#out + 1] = A, A
+    end
+    return A
+  end
+  for _, L in ipairs(RP.Ledgers(true)) do
+    local group, t = RP.GroupOf(L), RP.Totals(L)
+    local A = Get(GroupKey(group), group)
+    local kept = RP.BankKept(L, t)
+    A.name = group -- spelled as in the newest raid
+    A.raids, A.pot, A.paid, A.owed, A.kept = A.raids + 1, A.pot + t.pot, A.paid + t.paid, A.owed + t.owed, A.kept + kept
+    A.rows[#A.rows + 1] = { ts = RP.RaidDate(L), ledger = L, pot = t.pot, amount = kept }
+  end
+  for key, acc in pairs(RP.db.accounts) do
+    local A = Get(key, acc.name)
+    for _, e in ipairs(acc.entries) do
+      A.moved = A.moved + e.amount
+      A.rows[#A.rows + 1] = { ts = e.ts, entry = e, amount = e.amount }
+    end
+  end
+  for _, A in ipairs(out) do
+    A.balance = A.kept + A.moved
+    for i, row in ipairs(A.rows) do row.order = i end
+    table.sort(A.rows, function(a, b)
+      if a.ts ~= b.ts then return a.ts > b.ts end
+      return a.order > b.order
+    end)
+  end
+  table.sort(out, function(a, b) return a.key < b.key end)
+  return out
+end
+
+function RP.AddAccountEntry(group, amount, note)
+  if not amount or amount == 0 then return RP.Error("Enter an amount, e.g. 12g50s.") end
+  local key = GroupKey(group)
+  local acc = RP.db.accounts[key] or { name = group, entries = {} }
+  RP.db.accounts[key] = acc
+  acc.entries[#acc.entries + 1] = { amount = amount, note = note ~= "" and note or nil, ts = time() }
+  RP.Log.Add("account", group, amount, note)
+  RP.Refresh()
+  return true
+end
+
+function RP.RemoveAccountEntry(key, entry)
+  local acc = RP.db.accounts[key]
+  for i, e in ipairs(acc and acc.entries or {}) do
+    if e == entry then
+      table.remove(acc.entries, i)
+      RP.Log.Add("account", "removed", acc.name, e.amount, e.note)
+      break
+    end
+  end
+  if acc and #acc.entries == 0 then RP.db.accounts[key] = nil end
+  RP.Refresh()
+end
+
+-- After a rename: once no raid uses the old group name, its entries follow
+function RP.MoveAccount(from, to)
+  local old, new = GroupKey(from), GroupKey(to)
+  local acc = RP.db.accounts[old]
+  if old == new or not acc then return end
+  for _, L in pairs(RP.db.ledgers) do
+    if GroupKey(RP.GroupOf(L)) == old then return end
+  end
+  local target = RP.db.accounts[new] or { name = to, entries = {} }
+  for _, e in ipairs(acc.entries) do target.entries[#target.entries + 1] = e end
+  RP.db.accounts[new], RP.db.accounts[old] = target, nil
+  RP.Print(("Moved the account entries of |cffffff00%s|r to |cffffff00%s|r."):format(from, to))
+end
+
+---------------------------------------------------------------------------
 -- Refresh hooks (UI files register here)
 ---------------------------------------------------------------------------
 RP.refreshers = {}
@@ -423,6 +529,7 @@ end
 local HELP = {
   "/rpot - open the window",
   "/rpot new <group name> - start this week's ledger (named '<group> - <date>')",
+  "/rpot account - all raids of a group together, with the raid bank balance",
   "/rpot use <ledger name> - switch ledger",
   "/rpot rename <group name> - change the current ledger's group name",
   "/rpot date <12/18 | 2026-12-18 | Dec 18> - change the current ledger's raid date",
@@ -465,6 +572,8 @@ SlashCmdList.RAIDPOT = RP.Log.Guard("/rpot", function(msg)
     RP.AddItem(RP.Current(), link, qty)
   elseif cmd == "snapshot" then
     RP.Snapshot(RP.Current())
+  elseif cmd == "account" then
+    RP.OpenAccount()
   elseif cmd == "bank" then
     local L = RP.Current()
     if rest == "" and L then
