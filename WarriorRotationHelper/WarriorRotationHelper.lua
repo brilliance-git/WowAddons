@@ -14,8 +14,8 @@
 --   Berserker Rage (when you can't Execute)
 --
 -- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
---   Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike
---   (<85 rage) > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) >
+--   Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend >
+--   Spearing Strike (<85 rage) > Overpower > Slam > Sunder to 5 (if on) >
 --   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings >
 --   Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+)
 --   Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
@@ -607,7 +607,31 @@ local function RendMissing()
     return AuraLeft(a) <= 0
 end
 
+-- A dodged Rend isn't on the target, but the cast event looks the same. The
+-- dodge event doesn't say whose attack it was, and a raid has plenty of them.
+-- What gives yours away is Overpower becoming usable at that moment (Battle
+-- Stance), which the game only does for your own dodges. Then the note is put
+-- back to what it was before the cast. Parries have no such sign and still
+-- count as up.
+local REND_DODGE_WINDOW = 0.15   -- the dodge and the cast arrive together
+local REND_DODGE_WAIT = 0.4      -- time for Overpower to light up
+local rendWatch = { dodgeAt = 0 }   -- castAt, before: the Rend being checked
+
+local function CheckRendDodge()
+    local at = rendWatch.castAt
+    if not at then return end
+    if math.abs(rendWatch.dodgeAt - at) <= REND_DODGE_WINDOW
+        and opUsableSince >= at - REND_DODGE_WINDOW then
+        rendWatch.castAt = nil
+        Remember(rendCasts, rendWatch.before or false)
+        Dbg("Rend was dodged - not counted as up")
+    elseif GetTime() - at > REND_DODGE_WAIT then
+        rendWatch.castAt = nil
+    end
+end
+
 local function NoteRendCast()
+    rendWatch.before, rendWatch.castAt = Recall(rendCasts), GetTime()
     Remember(rendCasts, GetTime())
     Dbg("Rend cast - counted as up for %ds on this target (GUID %s, nameplate %s)", REND_DURATION,
         TargetGUID() and "readable" or "hidden", TargetPlateKey() and "found" or "not found")
@@ -827,8 +851,8 @@ local function HamstringFits()
 end
 
 -- Arms (Battle Stance, no swapping):
---   Battle Shout > Sweeping Strikes (cleave) > Rend > Spearing Strike (<85 rage)
---   > Mortal Strike > Overpower > Slam > Sunder to 5 (if on) > Reckless Swings > Thunder Clap / Demo Shout (if on)
+--   Battle Shout > Sweeping Strikes (cleave) > Mortal Strike > Rend > Spearing Strike
+--   (<85 rage) > Overpower > Slam > Sunder to 5 (if on) > Reckless Swings > Thunder Clap / Demo Shout (if on)
 -- Cleave (cleave, 75+) / Heroic Strike (80+) show on their own small icon.
 -- Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
 local function ArmsNextAction()
@@ -858,7 +882,11 @@ local function ArmsNextAction()
         return S.SweepingStrikes, "cleave"
     end
 
-    -- Rend first, in execute phase too: Bloodthrill only gives Overpower procs
+    -- Mortal Strike whenever it is ready and you can afford it. Short of its 30
+    -- rage the list goes on, so Spearing Strike can build it.
+    if Ready(S.MortalStrike) then return S.MortalStrike end
+
+    -- Rend next, in execute phase too: Bloodthrill only gives Overpower procs
     -- while your Rend is on the target.
     if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
 
@@ -871,7 +899,6 @@ local function ArmsNextAction()
         return S.SpearingStrike, spearBonus and "double damage" or "rage"
     end
 
-    if Ready(S.MortalStrike) then return S.MortalStrike end
     if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "proc" end
 
     if execute then
@@ -1475,6 +1502,7 @@ local function Update()
     if not inCombat and not db.showOOC then frame:Hide(); return end
 
     TrackOverpowerUsable()
+    CheckRendDodge()
     local ok, spell, why, thenSpell, held = pcall(NextAction)
     if not ok then
         Log("ERROR", "rotation: %s", tostring(spell))
@@ -1792,6 +1820,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         QueueSpecCheck()
     elseif event == "PLAYER_TARGET_CHANGED" then
         dodgeAt = 0
+        rendWatch.castAt = nil   -- a dodge seen from here on is another mob's
         NoteTargetChanged()
         NoteTargetType()   -- cache Dragonkin / Giant while it's readable
     elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
@@ -1800,6 +1829,7 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         -- arg1 = action ("DODGE", "WOUND", ...). The attacker isn't given, so a
         -- dodge counts as yours when solo or right after one of your casts.
         if Clean(arg1) ~= "DODGE" then return end
+        rendWatch.dodgeAt = GetTime()
         local grouped = IsInGroup() or IsInRaid()
         if grouped and GetTime() - lastCast > CAST_WINDOW then
             Dbg("dodge ignored (grouped, no recent cast)")
