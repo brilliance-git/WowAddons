@@ -40,10 +40,10 @@ ROUNDS = 6
 TOP_ROWS = 6            # best items per slot that always stay
 MIN_ROWS = 8            # items per slot before a new pick has to beat a guide item
 # Not raid drops in the item data, but out of reach before raids: the quest
-# rewards for Onyxia's head. Crafted copies of raid tier (materials from
-# disenchanting raid loot) are found by name, see pre_raid. 15141 is made from
-# Onyxia's scales.
-NEEDS_RAID = {18403, 18404, 18406, 15141}
+# rewards for Onyxia's head, Quel'Serrar (18348, heated in her breath) and a
+# cloak made from her scales (15141). Crafted copies of raid tier (materials
+# from disenchanting raid loot) are found by name, see pre_raid.
+NEEDS_RAID = {18403, 18404, 18406, 15141, 18348}
 RAID_FACTIONS = {2819}  # The Watchers: all its reputation comes from The Barrow Deeps
 
 

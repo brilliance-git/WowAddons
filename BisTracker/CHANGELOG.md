@@ -4,6 +4,7 @@
 - **Prot now has a raid and a pre-raid order too**, switched with the same **Order** button (or `/bis stage raid|preraid`) as Arms and Fury. Raid is ordered in the best raid set, pre-raid has only gear you can get before raids.
 - **Prot is ordered by balanced gear: threat and survival together.** The set that reached 440 defense no longer goes first in every slot; it cost about 15% of the threat for defense the sims already count. Items still show `+N def` if you want to build for it.
 - Five pieces of Battlegear of Glory are the core of the Prot raid set. The bonus is no longer spread over single pieces; they say `wear 5 of the set`, since they're that good only together.
+- The "upgrade your Valor piece" hint also covers Spaulders, Bracers and Belt of Heroism.
 - Missing Prot items are on the list, such as Amalgamation Splitter and Gloomrunner's Ring. Guide tiers come from Wowhead's December 23 update. Felstriker stays third, as set by hand.
 - The Prot raid sims now use raid consumables (they used the pre-raid ones).
 - The pre-raid lists leave out The Watchers' signet rings on Arms and Fury as well: that reputation only comes from The Barrow Deeps.

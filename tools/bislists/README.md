@@ -8,7 +8,7 @@ ordered by what sims best instead of by one guide's opinion.
 
 `stages.py` builds two lists per spec, such as `Arms` and `Arms pre-raid`, because an item that wins in pre-raid gear can lose in raid gear:
 
-1. **Candidates** per slot: the Wowhead guide's items (`guides.json`, with their tiers), the items in WoWSims' gear sets, the best `--pool` by EP and the best `--dungeon-pool` 5-man boss drops. PvP and battleground gear is left out. The pre-raid list also leaves out raid drops, crafted copies of raid tier (they need disenchanted raid loot) the Onyxia head rewards, and The Watchers' rings (that reputation only comes from a raid).
+1. **Candidates** per slot: the Wowhead guide's items (`guides.json`, with their tiers), the items in WoWSims' gear sets, the best `--pool` by EP and the best `--dungeon-pool` 5-man boss drops. PvP and battleground gear is left out. The pre-raid list also leaves out raid drops, crafted copies of raid tier (they need disenchanted raid loot) the Onyxia head rewards, Quel'Serrar, and The Watchers' rings (that reputation only comes from a raid).
 2. **Best set**: start from WoWSims' own set for that stage and replace anything left out above. Then swap in whatever sims better, including several pieces of one item set together, until nothing does.
 3. **Order**: every item is simmed in that best set; the label is what you lose against it. Rings and trinkets count with the better partner from the set. When the best set wears three or more pieces of an item set, its pieces say so (`wear 5 of the set`).
 4. Items with no source in the WoWSims data stay if the guide or a WoWSims set has them. Other strong ones are listed at the end of the report.

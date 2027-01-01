@@ -639,9 +639,9 @@ Several pieces together, against the best set.
 | 1 | Ironwood Blade (279259) | +0.0 | 85 |  | Good |
 | 2 | Greenhammer (279261) | +0.0 | 84 |  | — |
 | 3 | Felstriker (12590) | -18.3 | 64 |  | Good |
-| 4 | Quel'Serrar (18348) | -4.5 | 87 |  | Option |
-| 5 | Ironfoe (11684) | -4.5 | 61 |  | BiS |
-| 6 | Persuader (22384) | -6.1 | 70 |  | Good |
+| 4 | Ironfoe (11684) | -4.5 | 61 |  | BiS |
+| 5 | Persuader (22384) | -6.1 | 70 |  | Good |
+| 6 | Mass of McGowan (13006) | -13.0 | 74 |  | — |
 | 7 | Willey's Back Scratcher (22404) | -14.2 | 74 |  | — |
 | 8 | Thrash Blade (17705) | -19.0 | 49 |  | Option |
 | 9 | Scaleguard Scimitar (280022) | -19.2 | 80 |  | Option |

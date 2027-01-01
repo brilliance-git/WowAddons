@@ -278,7 +278,10 @@ function Core.SetList(li, name, ids, slots, tiers, target)
     for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
     l = live or (db.specLists and db.specLists[target.name]) or l
   end
-  if name and name ~= "" then l.name = name end
+  if name and name ~= "" and name ~= l.name then
+    l.name = name
+    Core.OwnList(l)
+  end
   l.items = ids
   l.slots = slots or {}
   l.tiers = tiers or {}
@@ -448,6 +451,15 @@ local function seedByName(name, li)
   return nil
 end
 
+-- List l was imported under another name: if it's list 1, and not one of the
+-- built-in ones, it's a list of your own, which the order switch leaves alone.
+function Core.OwnList(l)
+  local db = BisTrackerDB
+  if l ~= db.lists[1] or not db.spec1 or seedByName(l.name, 1) then return end
+  db.specLists[db.spec1] = nil   -- the built-in list loads fresh if you go back to it
+  db.spec1 = nil
+end
+
 -- Where the saved variables keep which built-in list each list is now.
 local SEED_KEY = { "spec1", "spec" }
 
@@ -487,15 +499,19 @@ local function stagedName(li, spec)
   return want
 end
 
+-- The name list li is kept under in db.specLists. A renamed list goes under
+-- its built-in name, so it can't land on one of the other list's.
+local function keptAs(li)
+  local l, was = BisTrackerDB.lists[li], BisTrackerDB[SEED_KEY[li]]
+  return l and (seedByName(l.name, li) and l.name or was) or nil
+end
+
 -- Put the built-in list `want` in place li. Edits you made to the current
 -- one are kept for when you switch back.
 local function useList(li, want)
   local db = BisTrackerDB
-  local cur = db.lists[li]
-  if cur and cur.name and cur.name ~= "" then
-    db.specLists[cur.name] = cur
-    if db[SEED_KEY[li]] and not seedByName(cur.name, li) then db.specLists[db[SEED_KEY[li]]] = cur end   -- renamed
-  end
+  local key = keptAs(li)
+  if key then db.specLists[key] = db.lists[li] end
   if not db.specLists[want] then db.specLists[want] = parsed(seedByName(want, li)) end
   db.lists[li] = db.specLists[want]
   db[SEED_KEY[li]] = want
@@ -630,7 +646,8 @@ local function syncSpecs()
   if seedByName(db.lists[1].name, 1) then db.spec1 = db.lists[1].name end
   if db.spec1 then db.specLists[db.spec1] = db.lists[1] end
   local cur = db.lists[2]
-  if cur and cur.name and cur.name ~= "" and #cur.items > 0 then db.specLists[cur.name] = cur end
+  local key = keptAs(2)
+  if key and #cur.items > 0 then db.specLists[key] = cur end
   local firstTime = db.spec == nil
   for _, s in ipairs(choices) do
     if not db.specLists[s.name] then db.specLists[s.name] = parsed(s) end
