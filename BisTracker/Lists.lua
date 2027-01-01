@@ -204,7 +204,7 @@ Lists.VALOR = {
 Lists.HEROISM = {
   [226869] = true, [226860] = true, [226867] = true, [226862] = true, [226872] = true,
   [226865] = true, [226870] = true, [226861] = true, [226866] = true, [226868] = true,
-  [226859] = true, [226871] = true, [226857] = true,
+  [226859] = true, [226871] = true, [226857] = true, [226858] = true, [226863] = true, [226864] = true,
 }
 
 -- A Heroism piece you don't own but can reach by upgrading a Valor piece you

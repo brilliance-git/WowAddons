@@ -21,18 +21,18 @@ import (
 )
 
 type protRun struct {
-	Key   string             `json:"key"`
-	Items json.RawMessage    `json:"items"`
-	Bonus map[string]float64 `json:"bonus"`
+	Key         string             `json:"key"`
+	Items       json.RawMessage    `json:"items"`
+	Consumables string             `json:"consumables"`
+	Bonus       map[string]float64 `json:"bonus"`
 }
 
 type protInput struct {
-	Race        string    `json:"race"`
-	Talents     string    `json:"talents"`
-	Consumables string    `json:"consumables"`
-	Iterations  int32     `json:"iterations"`
-	Seed        int64     `json:"seed"`
-	Runs        []protRun `json:"runs"`
+	Race       string    `json:"race"`
+	Talents    string    `json:"talents"`
+	Iterations int32     `json:"iterations"`
+	Seed       int64     `json:"seed"`
+	Runs       []protRun `json:"runs"`
 }
 
 type protResult struct {
@@ -56,10 +56,6 @@ func TestBisSwap(t *testing.T) {
 	if err := json.Unmarshal(data, &req); err != nil {
 		t.Fatal(err)
 	}
-	consumes := DefaultConsumables
-	if req.Consumables == "bis" {
-		consumes = BiSConsumables
-	}
 
 	results := make(map[string]protResult, len(req.Runs))
 	var mu sync.Mutex
@@ -70,6 +66,10 @@ func TestBisSwap(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for run := range jobs {
+				consumes := DefaultConsumables
+				if run.Consumables == "bis" {
+					consumes = BiSConsumables
+				}
 				base := presetEpRequest("prebis_balanced", req.Talents, consumes, nil, req.Iterations)
 				player := base.Player
 				player.Race = proto.Race(proto.Race_value[req.Race])

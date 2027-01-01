@@ -1,4 +1,4 @@
-"""Raid and pre-raid lists for the dps specs (Arms, Fury), used by build.py.
+"""Raid and pre-raid lists for every spec, used by build.py.
 
 One order can't fit both stages of gearing: an item that wins in pre-raid
 gear can lose in raid gear (hit past the cap, a broken set). So each stage
@@ -15,6 +15,12 @@ Rings and trinkets are simmed in pairs: an item's number is the best pair it
 makes with one of the set's two. Set bonuses need no credit of their own:
 pieces are simmed next to whatever the finished set wears, and step 2 tries
 several pieces of a set at once.
+
+Arms and Fury are measured in DPS. Prot is measured in "EP", WoWSims' own
+Protection measure: 0.6 x threat in Strength-for-threat terms plus 1.15 x TMI
+(damage spikes) in Stamina-for-TMI terms. What a point of Strength and Stamina
+is worth is simmed once per stage, on WoWSims' set. Defense has no target of
+its own: the sim already counts what each point does.
 """
 import json
 import os
@@ -28,15 +34,17 @@ STAGES = OrderedDict([
     ("prebis", {"base": "prebis", "suffix": " pre-raid", "title": "pre-raid"}),
 ])
 RAID = 2                # WoWSims drop difficulty
-MIN_GAIN = 1.5          # DPS a swap must win by to enter the best set (sim noise is about 1)
+MIN_GAIN = {"dps": 1.5, "tank": 3.0}    # what a swap must win by to enter the best set (sim noise is about half)
+WORN_TOGETHER = 3       # from this many pieces of one item set in the best set, the list says so
 ROUNDS = 6
 TOP_ROWS = 6            # best items per slot that always stay
 MIN_ROWS = 8            # items per slot before a new pick has to beat a guide item
 # Not raid drops in the item data, but out of reach before raids: the quest
-# rewards for Onyxia's head. Crafted copies of raid tier (materials from
-# disenchanting raid loot) are found by name, see pre_raid. 15141 is made from
-# Onyxia's scales.
-NEEDS_RAID = {18403, 18404, 18406, 15141}
+# rewards for Onyxia's head, Quel'Serrar (18348, heated in her breath) and a
+# cloak made from her scales (15141). Crafted copies of raid tier (materials
+# from disenchanting raid loot) are found by name, see pre_raid.
+NEEDS_RAID = {18403, 18404, 18406, 15141, 18348}
+RAID_FACTIONS = {2819}  # The Watchers: all its reputation comes from The Barrow Deeps
 
 
 def load_guide(spec_key, items, exclude, known):
@@ -49,7 +57,8 @@ def load_guide(spec_key, items, exclude, known):
     for sec, rows in json.load(open(os.path.join(B.HERE, "guides.json")))[spec_key].items():
         got = out.setdefault(sec, [])
         for name, tier in rows:
-            ids = sorted((i for i in names.get(name, []) if i["id"] not in exclude and B.fits(i, sec)),
+            ids = sorted((i for i in names.get(name, []) if i["id"] not in exclude and B.fits(i, sec)
+                          and B.WARRIOR in i.get("classAllowlist", [B.WARRIOR])),
                          key=lambda i: (i["id"] not in known, i["id"]))
             if not ids:
                 raise SystemExit("guides.json: no %s item named %s" % (sec, name))
@@ -69,12 +78,15 @@ def pre_raid(item, tier, in_base, raid_names):
         return False
     if not src:
         return in_base or "Pre-BiS" in (tier or "")
-    return any(s.get("drop", {}).get("difficulty") != RAID for s in src)
+    return any(s.get("drop", {}).get("difficulty") != RAID
+               and s.get("rep", {}).get("repFactionId") not in RAID_FACTIONS for s in src)
 
 
 class Stage:
     def __init__(self, args, spec_key, stage, items, gear_sets, weights, exclude, max_phase, guide):
         self.args, self.spec, self.stage, self.items = args, B.SPECS[spec_key], stage, items
+        self.tank = self.spec["kind"] == "tank"
+        self.unit, self.min_gain = "EP" if self.tank else "DPS", MIN_GAIN[self.spec["kind"]]
         self.conf = STAGES[stage]
         self.raid_names = {it["name"] for it in items.values() if from_raid(it)}
         self.exclude, self.max_phase, self.weights = exclude, max_phase, weights
@@ -163,14 +175,36 @@ class Stage:
             return [{}]
         return [{slot + 1: i}, {slot: i}]
 
-    def sim(self, gears, iterations, seed=0):
-        """[gear set] -> [dps or None]; None when the sim can't run it."""
-        runs = [{"key": str(n), "items": g} for n, g in enumerate(gears)]
+    def raw(self, gears, iterations, seed=0, bonus=None):
+        """[gear set] -> [the sim's result]. bonus: extra stats per gear set."""
+        extra = {"consumables": self.conf["base"]} if self.tank else {}
+        runs = [dict(extra, key=str(n), items=g) for n, g in enumerate(gears)]
+        for run, b in zip(runs, bonus or []):
+            run["bonus"] = b
         res = B.run_sims(self.args.wowsims, self.spec, runs, "Race" + self.args.race, iterations, self.args.seed + seed)
-        return [None if res[str(n)].get("error") else res[str(n)]["dps"] for n in range(len(gears))]
+        return [res[str(n)] for n in range(len(gears))]
+
+    def weigh(self):
+        """Tanks: threat per Strength and TMI per Stamina, on WoWSims' set."""
+        full, st, sta = self.raw([self.origin] * 3, 10000, 0, [{}, {"StatStrength": 50}, {"StatStamina": 50}])
+        for x in (full, st, sta):
+            if x.get("error"):
+                raise SystemExit("WoWSims' %s set failed: %s" % (self.conf["base"], x["error"]))
+        self.per = (st["threat"] - full["threat"]) / 50, (sta["tmi"] - full["tmi"]) / 50
+
+    def value(self, x):
+        if x.get("error"):
+            return None
+        if self.tank:
+            return 0.6 * x["threat"] / self.per[0] + 1.15 * x["tmi"] / self.per[1]
+        return x["dps"]
+
+    def sim(self, gears, iterations, seed=0):
+        """[gear set] -> [DPS or EP, None when the sim can't run it]."""
+        return [self.value(x) for x in self.raw(gears, iterations, seed)]
 
     def score(self, pairs, iterations, seed=0):
-        """{(sec, id): (gain over the best set, swaps)}; the base set's DPS."""
+        """{(sec, id): (gain over the best set, swaps)}; the base set's own number."""
         gears, keys = [self.base] * 4, [None] * 4      # the base four times: it's in every comparison
         for sec, i in pairs:
             for v in self.variants(sec, i):
@@ -243,7 +277,7 @@ class Stage:
             scores.update(fresh)
             best = {}
             for (sec, i), (g, v) in fresh.items():
-                if v and g > MIN_GAIN and g > best.get(sec, (0,))[0]:
+                if v and g > self.min_gain and g > best.get(sec, (0,))[0]:
                     best[sec] = (g, v)
             # Swaps don't add up (hit past the cap), so try the best one, the
             # best two, ... and the item sets, and keep whatever wins.
@@ -260,15 +294,17 @@ class Stage:
             self.set_report = sorted(((d - base, name, v) for (name, v), d in zip(tries[len(moves):], dps[4 + len(moves):])
                                       if d is not None), key=lambda x: -x[0])
             d, (why, v) = max(((d, t) for d, t in zip(dps[4:], tries) if d is not None), key=lambda x: x[0])
-            if d - base <= MIN_GAIN:
+            if d - base <= self.min_gain:
                 return
             self.adopt(v, why)
-            B.log("  round %d: %+.1f DPS, %s" % (r, d - base, ", ".join(self.items[i]["name"] for i in v.values())))
+            B.log("  round %d: %+.1f %s, %s" % (r, d - base, self.unit, ", ".join(self.items[i]["name"] for i in v.values())))
         B.log("  still improving after %d rounds" % ROUNDS)
 
     def run(self):
         B.log("%s %s" % (self.spec["list"], self.conf["title"]))
         self.set_report = []
+        if self.tank:
+            self.weigh()
         self.clear_disallowed()
         every = [(sec, i) for sec, ids in self.cands.items() for i in ids]
         self.improve(self.score(every, 800)[0])
@@ -281,9 +317,10 @@ class Stage:
             fresh, self.dps = self.score(top, self.args.iterations * 2, 101)
             scores.update(fresh)
             # An item that looked weak in an earlier set can win in the final one.
-            if attempt == 2 or max(g for g, _ in scores.values()) <= 2 * MIN_GAIN:
+            if attempt == 2 or max(g for g, _ in scores.values()) <= 2 * self.min_gain:
                 break
             self.improve(dict(scores))
+        self.final, = self.raw([self.base], self.args.iterations * 2, 101)
         # The best set's own two rings (trinkets) tie at 0: split them by how
         # each does alone.
         alone = {}
@@ -298,7 +335,7 @@ class Stage:
             rows = [(scores[(sec, i)][0], i) for i in ids if (sec, i) in scores]
             rows.sort(key=lambda x: (x[1] not in self.worn, -x[0], -alone.get(x[1], 0)))
             # A little ahead of the best set is sim noise: level with it.
-            self.missed += [(sec, i, g) for g, i in rows if g > 2 * MIN_GAIN]
+            self.missed += [(sec, i, g) for g, i in rows if g > 2 * self.min_gain]
             self.rows[sec] = [(min(g, 0.0), i) for g, i in rows]
             self.rows[sec].sort(key=lambda x: (x[1] not in self.worn, -x[0], -alone.get(x[1], 0)))
         return self
@@ -310,19 +347,32 @@ class Stage:
         text, rep, new = [], [], {}
         title = "%s%s" % (self.spec["list"], self.conf["suffix"])
         rep.append("\n# %s\n" % title)
-        rep.append("Best set: %.1f DPS, from WoWSims' `%s`.\n" % (self.dps, self.spec["gear_sets"][self.conf["base"]]))
+        if self.tank:
+            best = "%.0f threat per second, TMI %.2f, %d defense on gear" % (
+                self.final["threat"], self.final["tmi"], sum(B.item_def(self.items.get(i)) for i in self.worn))
+        else:
+            best = "%.1f DPS" % self.final["dps"]
+        rep.append("Best set: %s, from WoWSims' `%s`.\n" % (best, self.spec["gear_sets"][self.conf["base"]]))
+        if self.tank:
+            rep.append("EP = 0.6 × threat / %.2f (threat per Strength) + 1.15 × TMI / %.4f (TMI per Stamina); a lower TMI "
+                       "means smaller damage spikes.\n" % self.per)
+        together = {}
+        for i in self.worn:
+            name = self.items[i].get("setName") if i else None
+            if name:
+                together[name] = together.get(name, 0) + 1
         if self.history:
             rep.append("Changed against WoWSims' set:\n")
             rep += ["- %s instead of %s (%s)" % (n, o, why) for o, n, why in self.history]
             rep.append("")
         if self.missed:
             rep.append("**Check these:** they beat the best set but weren't swapped in.\n")
-            rep += ["- %s: %s %+.1f DPS" % (sec, self.items[i]["name"], g) for sec, i, g in self.missed]
+            rep += ["- %s: %s %+.1f %s" % (sec, self.items[i]["name"], g, self.unit) for sec, i, g in self.missed]
             rep.append("")
             B.log("  WARNING: %d items beat the best set, see the report" % len(self.missed))
         if self.set_report:
             rep.append("\n## %s: item sets\n\nSeveral pieces together, against the best set.\n" % title)
-            rep.append("| Set | Pieces | Δ DPS |\n|---|---|---|")
+            rep.append("| Set | Pieces | Δ %s |\n|---|---|---|" % self.unit)
             seen = set()
             for d, name, v in self.set_report:
                 if name not in seen:
@@ -341,25 +391,38 @@ class Stage:
             # New picks must beat a guide item, unless the slot would be short.
             keep += [x for n, x in enumerate(more) if x[0] > worst or n + len(keep) < MIN_ROWS][:room]
             keep.sort(key=rows.index)
+            pins = self.spec.get("pins", {}).get(sec, {})
+            for i, rank in sorted(pins.items(), key=lambda kv: kv[1]):
+                hit = next((x for x in rows if x[1] == i), None)
+                if hit:
+                    keep = [x for x in keep if x[1] != i]
+                    keep.insert(rank - 1, hit)
             text.append("# " + self.spec.get("headers", {}).get(sec, sec))
-            rep.append("\n## %s: %s\n\n| # | Item | Δ DPS | EP | Guide |\n|---|---|---|---|---|" % (title, sec))
+            rep.append("\n## %s: %s\n\n| # | Item | Δ %s | Stat weight EP | Def | Guide |\n|---|---|---|---|---|---|" % (title, sec, self.unit))
             for n, (g, i) in enumerate(keep, 1):
                 it = self.items[i]
                 tier = self.guide.get(i, (None, None))[1]
                 note = "new pick" if tier is None else tier if tier.startswith("added") else "guide " + tier
-                text.append("%s%d  %s ; %s%s · %s" % (
-                    B.SECTION_DEFS[sec][3], i, it["name"], "sim best" if g > -0.05 else "sim -%.1f DPS" % -g,
+                n_set = together.get(it.get("setName"), 0)
+                df = B.item_def(it)
+                text.append("%s%d  %s ; %s%s%s%s%s · %s" % (
+                    B.SECTION_DEFS[sec][3], i, it["name"],
+                    "ranked %s by hand · " % {1: "1st", 2: "2nd", 3: "3rd"}.get(pins[i], "%dth" % pins[i]) if i in pins else "",
+                    "sim best" if g > -0.05 else "sim -%.1f %s" % (-g, self.unit),
+                    " · wear %d of the set" % n_set if n_set >= WORN_TOGETHER else "",
+                    " · +%d def" % df if self.tank and df else "",
                     " · dungeon pick" if i in farm else "", note))
-                rep.append("| %d | %s (%d) | %+.1f | %.0f | %s |" % (n, it["name"], i, g, B.item_ep(it, self.weights),
-                                                                       tier or "—"))
+                rep.append("| %d | %s (%d) | %+.1f | %.0f | %s | %s |" % (n, it["name"], i, g, B.item_ep(it, self.weights),
+                                                                            df or "", tier or "—"))
                 if i not in sources:
                     s = B.source_entry(it, db)
                     if s:
                         new[i] = s
             for g, i in rows:
                 if (g, i) not in keep:
-                    rep.append("| cut | %s (%d) | %+.1f | %.0f | — |" % (self.items[i]["name"], i, g,
-                                                                           B.item_ep(self.items[i], self.weights)))
+                    rep.append("| cut | %s (%d) | %+.1f | %.0f | %s | — |" % (self.items[i]["name"], i, g,
+                                                                           B.item_ep(self.items[i], self.weights),
+                                                                                B.item_def(self.items[i]) or ""))
         if self.unlisted:
             rep.append("\n## %s: skipped, no source listed\n\nStrong on paper, but WoWSims lists no way to get them.\n" % title)
             rep += ["- %s: %s (%d)" % (sec, self.items[i]["name"], i) for sec, i in self.unlisted]
@@ -402,8 +465,9 @@ def main(args):
     report = ["# %s lists from WoWSims sims\n" % spec["list"],
               "WoWSims forever @ %s · phase %d · %s · %d iterations · seed %d\n"
               % (rev, max_phase, args.race, args.iterations * 2, args.seed),
-              "Each list is ordered by the DPS lost against its stage's best set (see `stages.py`). Rings and trinkets "
-              "count with the better partner from that set. Numbers within about 2 DPS are level.\n"]
+              "Each list is ordered by the %s lost against its stage's best set (see `stages.py`). Rings and trinkets "
+              "count with the better partner from that set. Numbers within about %s are level.\n"
+              % (("EP", "3 EP") if spec["kind"] == "tank" else ("DPS", "2 DPS"))]
     new, bodies = {}, {}
     for stage in STAGES:
         st = Stage(args, args.spec, stage, items, gear_sets, weights[spec["ep"][STAGES[stage]["base"]]],
