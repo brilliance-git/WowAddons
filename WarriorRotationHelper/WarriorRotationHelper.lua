@@ -610,8 +610,9 @@ end
 -- A dodged Rend isn't on the target, but the cast event looks the same. The
 -- dodge event doesn't say whose attack it was, and a raid has plenty of them.
 -- What gives yours away is Overpower becoming usable at that moment (Battle
--- Stance), which the game only does for your own dodges. Then the note is put
--- back to what it was before the cast. Parries have no such sign and still
+-- Stance): the game does that for your own dodges and for Bloodthrill procs, and
+-- a proc in the same instant as someone else's dodge is rare. Then the note is
+-- put back to what it was before the cast. Parries have no such sign and still
 -- count as up.
 local REND_DODGE_WINDOW = 0.15   -- the dodge and the cast arrive together
 local REND_DODGE_WAIT = 0.4      -- time for Overpower to light up
@@ -620,13 +621,13 @@ local rendWatch = { dodgeAt = 0 }   -- castAt, before: the Rend being checked
 local function CheckRendDodge()
     local at = rendWatch.castAt
     if not at then return end
-    if math.abs(rendWatch.dodgeAt - at) <= REND_DODGE_WINDOW
+    if GetTime() - at > REND_DODGE_WAIT then
+        rendWatch.castAt = nil
+    elseif math.abs(rendWatch.dodgeAt - at) <= REND_DODGE_WINDOW
         and opUsableSince >= at - REND_DODGE_WINDOW then
         rendWatch.castAt = nil
         Remember(rendCasts, rendWatch.before or false)
         Dbg("Rend was dodged - not counted as up")
-    elseif GetTime() - at > REND_DODGE_WAIT then
-        rendWatch.castAt = nil
     end
 end
 
@@ -761,6 +762,7 @@ end
 local function ClearCombatTracking()
     wipe(creatureTypes)
     wipe(rendCasts)
+    rendWatch.castAt = nil
     wipe(sunderCasts)
     for _, t in pairs(debuffCasts) do wipe(t) end
     ssCharges, ssExpires = 0, 0
