@@ -268,7 +268,15 @@ end
 -- Replace a list's items (and name, slot overrides, tier labels). target: the
 -- list itself, when list li may have been switched since.
 function Core.SetList(li, name, ids, slots, tiers, target)
-  local l = target or BisTrackerDB.lists[li]
+  local db = BisTrackerDB
+  local l = db.lists[li]
+  if target and target ~= l then
+    -- Switched away: still saved under its name. Replaced meanwhile (restore,
+    -- reset): the list that took its name.
+    local live
+    for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
+    l = live or (li == 2 and db.specLists and db.specLists[target.name]) or l
+  end
   if name and name ~= "" then l.name = name end
   l.items = ids
   l.slots = slots or {}
