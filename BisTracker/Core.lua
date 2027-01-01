@@ -278,10 +278,8 @@ function Core.SetList(li, name, ids, slots, tiers, target)
     for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
     l = live or (db.specLists and db.specLists[target.name]) or l
   end
-  if name and name ~= "" and name ~= l.name then
-    l.name = name
-    Core.OwnList(l)
-  end
+  if name and name ~= "" then l.name = name end
+  Core.OwnList(l)
   l.items = ids
   l.slots = slots or {}
   l.tiers = tiers or {}
@@ -451,12 +449,21 @@ local function seedByName(name, li)
   return nil
 end
 
--- List l was imported under another name: if it's list 1, and not one of the
--- built-in ones, it's a list of your own, which the order switch leaves alone.
+-- List l was saved from the import window. If it's a list 1 with a name of
+-- its own, it's now your own list, which the order switch leaves alone.
 function Core.OwnList(l)
   local db = BisTrackerDB
-  if l ~= db.lists[1] or not db.spec1 or seedByName(l.name, 1) then return end
-  db.specLists[db.spec1] = nil   -- the built-in list loads fresh if you go back to it
+  if seedByName(l.name, 1) then return end
+  local key = l == db.lists[1] and db.spec1 or nil
+  for k, x in pairs(db.specLists) do
+    if x == l and seedByName(k, 1) then key = k end   -- also when you switched the order meanwhile
+  end
+  if not key then return end
+  if l ~= db.lists[1] then
+    if db.spec1 then db.specLists[db.spec1] = db.lists[1] end
+    db.lists[1] = l
+  end
+  db.specLists[key] = nil   -- the built-in list loads fresh if you go back to it
   db.spec1 = nil
 end
 
@@ -500,10 +507,15 @@ local function stagedName(li, spec)
 end
 
 -- The name list li is kept under in db.specLists. A renamed list goes under
--- its built-in name, so it can't land on one of the other list's.
+-- its built-in name, so it can't land on one of the other list's. One that
+-- never was built-in goes under its own.
 local function keptAs(li)
   local l, was = BisTrackerDB.lists[li], BisTrackerDB[SEED_KEY[li]]
-  return l and (seedByName(l.name, li) and l.name or was) or nil
+  if not l then return nil end
+  if seedByName(l.name, li) then return l.name end
+  if was then return was end
+  if l.name and l.name ~= "" and not seedByName(l.name, 3 - li) then return l.name end
+  return nil
 end
 
 -- Put the built-in list `want` in place li. Edits you made to the current
@@ -617,6 +629,11 @@ function Core.RestoreList(name)
   local key
   for k in pairs(backups) do if k:lower() == (name or ""):lower() then key = k end end
   if not key then print("no replaced list to restore for " .. tostring(name) .. "."); return false end
+  if seedByName(key, 1) and not db.spec1 and db.lists[1].name ~= key then
+    print("your first list is your own now (" .. Lists.Colored(1) .. "). To replace it with the old " .. key
+      .. " list, type |cffffd100/bis name 1 " .. key .. "|r, then restore again.")
+    return false
+  end
   local old = backups[key]
   backups[key] = nil
   -- Keep the version so it isn't replaced again on the next login.
@@ -624,9 +641,12 @@ function Core.RestoreList(name)
   for li = 1, Lists.COUNT do
     for _, s in ipairs(seedChoices(ns.Seed[class], li) or {}) do if s.name == key then old.seedVersion = s.version end end
   end
-  if db.lists[1] and db.lists[1].name == key then db.lists[1] = old end
-  if db.specLists[key] then db.specLists[key] = old end
-  if db.lists[2] and db.lists[2].name == key then db.lists[2] = old end
+  for li = 1, Lists.COUNT do
+    if seedByName(key, li) then
+      db.specLists[key] = old
+      if db[SEED_KEY[li]] == key or db.lists[li].name == key then db.lists[li], db[SEED_KEY[li]] = old, key end
+    end
+  end
   Lists.data = db.lists
   Lists.Invalidate(); Sources.Invalidate()
   Core.Refresh()
