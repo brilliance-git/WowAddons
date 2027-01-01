@@ -853,6 +853,8 @@ end
 
 -- Would a 1.5s global cooldown started at the next chance end before a main spell is ready?
 local function FillerFits()
+    -- Hits dragged out a Slam cast: no telling when you can press something.
+    if CastingSlam() and GetTime() - slamStart >= GCD then return false end
     local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
     for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
         if Known(name) and not (name == S.Slam and CastingSlam()) and ReadyIn(name) < free then return false end
