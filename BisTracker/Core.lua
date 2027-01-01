@@ -267,7 +267,8 @@ function Core.Refresh()
 end
 
 -- Replace a list's items (and name, slot overrides, tier labels). target: the
--- list itself, when list li may have been switched since.
+-- list itself, when list li may have been switched since. Returns false, with
+-- nothing changed, when the name is another built-in list's.
 function Core.SetList(li, name, ids, slots, tiers, target)
   local db = BisTrackerDB
   local l = db.lists[li]
@@ -278,7 +279,13 @@ function Core.SetList(li, name, ids, slots, tiers, target)
     for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
     l = live or (db.specLists and db.specLists[target.name]) or l
   end
-  if name and name ~= "" then l.name = name end
+  if name and name ~= "" and name ~= l.name then
+    if Core.NameTaken(l, li, name) then
+      print("|cffff8040not saved:|r " .. name .. " is the name of another built-in list. Pick another name and save again.")
+      return false
+    end
+    l.name = name
+  end
   Core.OwnList(l)
   l.items = ids
   l.slots = slots or {}
@@ -286,6 +293,7 @@ function Core.SetList(li, name, ids, slots, tiers, target)
   Lists.Invalidate()
   Sources.Invalidate()
   Core.Refresh()
+  return true
 end
 
 function Core.AddItem(li, id)
@@ -469,6 +477,19 @@ end
 
 -- Where the saved variables keep which built-in list each list is now.
 local SEED_KEY = { "spec1", "spec" }
+
+-- Whether `name` belongs to a built-in list other than l (in place li): the two
+-- would be taken for each other. Your own list 1 may take a name of list 1's.
+function Core.NameTaken(l, li, name)
+  local db = BisTrackerDB
+  if seedByName(name, 3 - li) then return true end
+  if not seedByName(name, li) then return false end
+  local key = l == db.lists[li] and db[SEED_KEY[li]] or nil
+  for k, x in pairs(db.specLists or {}) do
+    if not key and x == l and seedByName(k, li) then key = k end
+  end
+  return key ~= nil and key ~= name
+end
 
 -- List li's spec ("Arms", also for "Arms pre-raid"; li defaults to 2) and
 -- stage of gearing ("raid" or "prebis"); the stage is nil for a list with
@@ -1051,9 +1072,14 @@ SlashCmdList.BISTRACKER = function(msg)
   elseif cmd == "name" then
     local li, name = rest:match("^([12])%s+(.+)$")
     if not li then print("usage: /bis name 1 Pre-raid"); return end
-    BisTrackerDB.lists[tonumber(li)].name = name
+    li = tonumber(li)
+    if Core.NameTaken(BisTrackerDB.lists[li], li, name) then
+      print(name .. " is the name of another built-in list. Pick another name, or switch lists with |cffffd100/bis spec|r and |cffffd100/bis stage|r.")
+      return
+    end
+    BisTrackerDB.lists[li].name = name
     Core.Refresh()
-    print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+    print("list " .. li .. " is now " .. Lists.Colored(li))
   elseif cmd == "restore" then
     Core.RestoreList(rest)
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then

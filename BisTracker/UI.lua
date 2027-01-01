@@ -542,7 +542,7 @@ local function buildImport()
       return
     end
     f.confirmEmpty = nil
-    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers, f.list)
+    if not ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers, f.list) then return end
     ns.Log.Add("import", "list", f.li, "saved", #ids, "items, unmatched", #missed, missed)
     ns.Core.print(Lists.Colored(f.li, f.list.name) .. ": saved " .. #ids .. " items.")
     if #missed > 0 then
