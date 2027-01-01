@@ -1,5 +1,8 @@
 # BiS Tracker changelog
 
+## 1.26.1
+- Fixed: `/bis restore` could lose the list it brought back if you had renamed your current list to the same name.
+
 ## 1.26.0
 - **Prot now has a raid and a pre-raid order too**, switched with the same **Order** button (or `/bis stage raid|preraid`) as Arms and Fury. Raid is ordered in the best raid set, pre-raid has only gear you can get before raids.
 - **Prot is ordered by balanced gear: threat and survival together.** The set that reached 440 defense no longer goes first in every slot; it cost about 15% of the threat for defense the sims already count. Items still show `+N def` if you want to build for it.

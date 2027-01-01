@@ -647,6 +647,10 @@ function Core.RestoreList(name)
   end
   for li = 1, Lists.COUNT do
     if seedByName(key, li) then
+      -- A list renamed to this one's name goes back to its own, or the two
+      -- would be taken for each other.
+      local cur, was = db.lists[li], db[SEED_KEY[li]]
+      if was and was ~= key and cur.name == key then cur.name, db.specLists[was] = was, cur end
       db.specLists[key] = old
       if db[SEED_KEY[li]] == key or db.lists[li].name == key then db.lists[li], db[SEED_KEY[li]] = old, key end
     end
