@@ -25,10 +25,11 @@ local DEFAULTS = {
   tab = "compare",      -- main window tab: "compare" or "dungeons"
   view = 1,             -- Compare sub-tab: 1 = list 1 (Prot), 2 = list 2 (Arms or Fury)
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
-  specLists = {},       -- list 2's choices by name ("Fury", "Arms"), see Core.SetSpec
+  specLists = {},       -- list 2's choices by name ("Fury", "Arms pre-raid"), see Core.SetSpec
   owned = {},           -- [itemID] = "worn" | "bags" | "bank": gear you have, see Core.ScanOwned
   ilvl = {},            -- [itemID] = item level, remembered once the game knows it
   spec = nil,           -- which of them is list 2 now
+  stage = "raid",       -- Arms and Fury: "raid" or "prebis" (gear from before raids), see Core.SetStage
 }
 
 -- List 2 colour per spec: Fury orange, Arms red.
@@ -428,27 +429,56 @@ local function parsed(s)
   return l
 end
 
+-- The built-in list with this name among list 2's choices, or nil.
+local function seedByName(name)
+  local _, class = UnitClass("player")
+  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], 2) or {}) do
+    if s.name == name then return s end
+  end
+  return nil
+end
+
+-- List 2's spec ("Arms", also for "Arms pre-raid") and stage of gearing
+-- ("raid" or "prebis"); the stage is nil for a list with only one order.
+function Core.Spec()
+  local name = BisTrackerDB.lists[2].name
+  local s = seedByName(name)
+  return s and s.spec or name, s and s.stage
+end
+
 local function applySpecColor()
-  Lists.COLORS[2] = SPEC_COLOR[BisTrackerDB.lists[2].name] or "ff9933"
+  Lists.COLORS[2] = SPEC_COLOR[(Core.Spec())] or "ff9933"
 end
 
 -- Which specs list 2 can switch between ({ "Fury", "Arms" }), or {}.
 function Core.Specs()
   local _, class = UnitClass("player")
   local out = {}
-  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], 2) or {}) do out[#out + 1] = s.name end
+  local seen = {}
+  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], 2) or {}) do
+    local spec = s.spec or s.name
+    if not seen[spec] then seen[spec] = true; out[#out + 1] = spec end
+  end
   return out
 end
 
--- Make list 2 the named spec's list (Fury or Arms). Edits you made to the
--- current one are kept for when you switch back.
+-- Make list 2 the named spec's list (Fury or Arms) for the picked stage of
+-- gearing (db.stage). Edits you made to the current one are kept for when
+-- you switch back.
 function Core.SetSpec(name, quiet)
   local db = BisTrackerDB
-  local want
+  local want, spec
   for _, n in ipairs(Core.Specs()) do if n:lower() == (name or ""):lower() then want = n end end
   if not want then
     print("pick one of: " .. table.concat(Core.Specs(), ", "))
     return false
+  end
+  spec = want
+  do
+    local _, class = UnitClass("player")
+    for _, s in ipairs(seedChoices(ns.Seed[class], 2)) do
+      if (s.spec or s.name) == spec and s.stage == db.stage then want = s.name end
+    end
   end
   local cur = db.lists[2]
   if cur and cur.name and cur.name ~= "" then db.specLists[cur.name] = cur end
@@ -467,10 +497,25 @@ function Core.SetSpec(name, quiet)
   ns.Log.Add("lists", "list 2 is now", want, #db.lists[2].items, "items")
   if not quiet then
     Core.Refresh()
-    print("second list is now " .. Lists.Colored(2) .. ". |cffffd100/bis spec " .. (want == "Arms" and "fury" or "arms")
+    print("second list is now " .. Lists.Colored(2) .. ". |cffffd100/bis spec " .. (spec == "Arms" and "fury" or "arms")
       .. "|r switches back.")
   end
   return true
+end
+
+-- Which order Arms and Fury use: "raid", or "prebis" (only gear you can get
+-- before raids, ordered in pre-raid gear). Prot has one order.
+function Core.SetStage(stage, quiet)
+  BisTrackerDB.stage = stage == "prebis" and "prebis" or "raid"
+  local spec, has = Core.Spec()
+  if has and has ~= BisTrackerDB.stage then
+    Core.SetSpec(spec, true)
+    Core.Refresh()
+  end
+  if not quiet then
+    print("Arms and Fury now use the " .. (BisTrackerDB.stage == "prebis" and "pre-raid" or "raid")
+      .. " order. |cffffd100/bis stage " .. (BisTrackerDB.stage == "prebis" and "raid" or "preraid") .. "|r switches back.")
+  end
 end
 
 -- A seed list with a `version` (rebuilt by tools/bislists) replaces a saved
@@ -485,9 +530,12 @@ local function refreshSeeded()
     return s.version and l and l.name == s.name and #(l.items or {}) > 0 and (l.seedVersion or 0) < s.version
   end
   -- The first replaced list is the one worth keeping (your own, from before
-  -- any rebuild); a later rebuild replacing a rebuilt list keeps that backup.
+  -- any rebuild); a later rebuild replacing a rebuilt list keeps that backup
+  -- and puts the replaced one, with any edits you made to it, in previousLists
+  -- (/bis restore <list> last).
+  db.previousLists = db.previousLists or {}
   local function backup(name, l)
-    if not (l.seedVersion and db.backupLists[name]) then db.backupLists[name] = l end
+    if l.seedVersion and db.backupLists[name] then db.previousLists[name] = l else db.backupLists[name] = l end
   end
   local updated = {}
   local s1 = seed[1]
@@ -520,6 +568,8 @@ end
 function Core.RestoreList(name)
   local db = BisTrackerDB
   local backups = db.backupLists or {}
+  local base = (" " .. (name or "")):match("^(.-)%s+[Ll][Aa][Ss][Tt]$")
+  if base then name, backups = base:match("^%s*(.-)$"), db.previousLists or {} end
   name = (name and name ~= "") and name or (db.lists[2] and db.lists[2].name)
   local key
   for k in pairs(backups) do if k:lower() == (name or ""):lower() then key = k end end
@@ -638,7 +688,7 @@ function Core.LoadSeed(quiet)
     db.lists[2], db.spec = db.specLists[want], want
   end
   Lists.data = db.lists
-  if db.lists[2] then Lists.COLORS[2] = SPEC_COLOR[db.lists[2].name] or "ff9933" end
+  if db.lists[2] then applySpecColor() end
   Lists.Invalidate()
   Sources.Invalidate()
   if not quiet then Core.Refresh() end
@@ -874,6 +924,7 @@ local HELP = {
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
+  "/bis stage raid|preraid - Arms and Fury: the order for raid gear, or for gear you can get before raids",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
   "/bis raidfocus - in raids, show only the boss you're fighting (on) or every boss (off)",
@@ -882,7 +933,7 @@ local HELP = {
   "/bis opacity 20-100 - how see-through the glass windows are;  /bis classic or /bis glass - window style (after /reload)",
   "/bis hidden - show or hide items ranked below gear you have (BiS and Compare tabs)",
   "/bis owned - what the addon counts as yours, per slot, and how many list items that hides",
-  "/bis restore [list] - put back your own list after a rebuilt built-in list replaced it (e.g. /bis restore Prot)",
+  "/bis restore [list] - put back your own list after a rebuilt built-in list replaced it (e.g. /bis restore Prot); add last for the copy the newest rebuild replaced",
   "/bis wing [name|auto] - which wing you're in (Stratholme Living/Undead, Lower/Upper Blackrock Spire, ...); auto-detected",
   "/bis where - dungeons with the most items you still need",
   "/bis alerts - turn drop alerts on/off",
@@ -929,6 +980,10 @@ SlashCmdList.BISTRACKER = function(msg)
     Core.RestoreList(rest)
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
     Core.SetSpec(cmd == "spec" and rest or cmd)
+  elseif cmd == "stage" or cmd == "preraid" then
+    local want = (cmd == "preraid" and cmd or rest):lower():gsub("[%s%-]", "")
+    if want ~= "raid" and want ~= "preraid" then print("usage: /bis stage raid  or  /bis stage preraid"); return end
+    Core.SetStage(want == "preraid" and "prebis" or "raid")
   elseif cmd == "raids" or cmd == "dungeons" or cmd == "both" then
     ns.UI.SetDungeonMode(cmd == "both" and "all" or cmd)
   elseif cmd == "raidfocus" then

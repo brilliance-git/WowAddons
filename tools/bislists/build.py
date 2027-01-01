@@ -7,7 +7,7 @@ gear sets for the spec, and the best items in the WoWSims item database by EP),
 sims every candidate swapped into WoWSims base gear sets, and orders the
 section by the sim result:
 
-  dps specs   average DPS gain over the base sets
+  dps specs   DPS, with separate raid and pre-raid lists (see stages.py)
   tank specs  WoWSims' own Protection measure: 0.6 x the threat gain in
               Strength-for-threat terms plus 1.15 x the TMI gain in
               Stamina-for-TMI terms ("EP", the units of its EP weights)
@@ -27,6 +27,7 @@ toolchain and Go downloads it), protoc and protoc-gen-go
 (go install google.golang.org/protobuf/cmd/protoc-gen-go@latest).
 """
 import argparse
+import hashlib
 import itertools
 import json
 import os
@@ -120,6 +121,9 @@ SPECS = {
 # Battleground reputations: Arathi Basin, Alterac Valley, Warsong Gulch, and
 # Darkspear Islands (Darkspear Raiders 2798, Theramore Expeditionary Force 2799).
 BG_FACTIONS = {509, 510, 729, 730, 889, 890, 2798, 2799}
+# Their quartermasters, whose goods WoWSims lists only as "sold by": Warsong
+# Gulch, Arathi Basin, Alterac Valley, Darkspear Islands.
+BG_VENDORS = {14753, 14754, 15126, 15127, 13216, 13217, 13218, 13219, 263570}
 WARRIOR = 1
 
 
@@ -203,6 +207,8 @@ def obtainable(item, exclude):
         if "pvp" in s:
             return False
         if "rep" in s and s["rep"].get("repFactionId") in BG_FACTIONS:
+            return False
+        if "soldBy" in s and s["soldBy"].get("npcId") in BG_VENDORS:
             return False
     return True
 
@@ -326,6 +332,22 @@ def parse_sources(text):
 # ---------------------------------------------------------------- sims
 
 def run_sims(path, spec, runs, race, iterations, seed):
+    """run_sims_now, with results kept in .cache/ per WoWSims commit, so a
+    second run on unchanged data (say with --apply) doesn't sim again."""
+    rev = subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout
+    dirty = subprocess.run(["git", "-C", path, "diff", "HEAD"], capture_output=True, text=True, check=True).stdout
+    key = hashlib.sha256(json.dumps([rev, dirty, open(os.path.join(HERE, spec["harness"])).read(), spec["input"],
+                                     runs, race, iterations, seed]).encode()).hexdigest()
+    cached = os.path.join(HERE, ".cache", key + ".json")
+    if os.path.exists(cached):
+        return json.load(open(cached))
+    res = run_sims_now(path, spec, runs, race, iterations, seed)
+    os.makedirs(os.path.dirname(cached), exist_ok=True)
+    json.dump(res, open(cached, "w"))
+    return res
+
+
+def run_sims_now(path, spec, runs, race, iterations, seed):
     harness = os.path.join(path, spec["harness_dir"], "zz_bisswap_test.go")
     shutil.copy(os.path.join(HERE, spec["harness"]), harness)
     tmp = tempfile.mkdtemp(prefix="bisswap")
@@ -395,8 +417,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--spec", default="arms", choices=sorted(SPECS))
     ap.add_argument("--base", default="prebis,bis",
-                    help="WoWSims gear sets each item is swapped into, comma-separated (arms: prebis, p1, bis; "
-                         "prot: prebis, bis, prebis_off, bis_off); items are ranked by their average gain")
+                    help="WoWSims gear sets each item is swapped into, comma-separated (prot only: prebis, "
+                         "bis, prebis_off, bis_off); items are ranked by their average gain")
     ap.add_argument("--race", default="Tauren", help="Tauren, Orc, Human, Dwarf, Troll, Undead, Gnome, NightElf")
     ap.add_argument("--iterations", type=int, default=3000)
     ap.add_argument("--seed", type=int, default=101)
@@ -416,6 +438,9 @@ def main():
     args = ap.parse_args()
 
     spec = SPECS[args.spec]
+    if spec["kind"] == "dps":
+        import stages    # raid and pre-raid lists
+        return stages.main(args)
     tank = spec["kind"] == "tank"
     dcfg = dict(spec.get("defense") or {})
     if args.defense is not None:
