@@ -4,7 +4,18 @@
 [WoWSims Forever](https://github.com/wowsims/forever) sims, so each slot is
 ordered by what sims best instead of by one guide's opinion.
 
-## What it does
+## Arms and Fury: raid and pre-raid lists
+
+`stages.py` builds two lists per spec, `Arms` and `Arms pre-raid` (Fury the same), because an item that wins in pre-raid gear can lose in raid gear:
+
+1. **Candidates** per slot: the Wowhead guide's items (`guides.json`, with their tiers), the items in WoWSims' gear sets, the best `--pool` by EP and the best `--dungeon-pool` 5-man boss drops. PvP and battleground gear is left out. The pre-raid list also leaves out raid drops, crafted copies of raid tier (they need disenchanted raid loot) and the Onyxia head rewards.
+2. **Best set**: start from WoWSims' own set for that stage and replace anything left out above. Then swap in whatever sims better, including several pieces of one item set together, until nothing does.
+3. **Order**: every item is simmed in that best set; the label is the DPS lost against it. Rings and trinkets count with the better partner from the set.
+4. Items with no source in the WoWSims data stay if the guide or a WoWSims set has them. Other strong ones are listed at the end of the report.
+
+Every guide item in reach stays on the list. Update `guides.json` by hand when the guides change. Sim results are kept in `.cache/`, so a second run on the same WoWSims commit (say with `--apply`) is quick.
+
+## Prot: what it does
 
 For every slot section of the spec's list (Head, Neck, ... the weapon sections: Two-handed for Arms, One-handed and Off hand for Fury, One-handed and Shields for Prot, then Ranged). An item goes in one section only; a gear set's weapons go to the section of the slot they sit in:
 
@@ -23,7 +34,7 @@ For every slot section of the spec's list (Head, Neck, ... the weapon sections: 
    Rings and trinkets are simmed one at a time with the other ring or trinket
    slot empty, so two items that are both in the base set still get compared.
 3. **Order**: each slot is sorted by the average gain over the base sets:
-   DPS for Arms. For Prot it is WoWSims' own Protection measure, in EP:
+   for Prot that is WoWSims' own Protection measure, in EP:
    0.6 × the threat gain in Strength-for-threat terms + 1.15 × the TMI gain
    in Stamina-for-TMI terms (each base set is also simmed with +50 Strength
    and +50 Stamina to get those rates), the same blend WoWSims' Protection EP
@@ -87,7 +98,7 @@ python3 tools/bislists/build.py --spec prot --apply
 ```
 
 Options: `--race Human` (default Tauren; racial weapon skills move weapon
-rankings), `--base prebis,bis` (Arms and Fury: any of `prebis`, `p1`, `bis`; Prot:
+rankings), `--base prebis,bis` (Prot only:
 `prebis`, `bis` (Balanced sets), `prebis_off`, `bis_off` (Offensive sets)), `--iterations
 3000`, `--pool 8`, `--max 12`, `--def-pool 5`, `--defense 440`, `--talent-defense 20`, `--wowsims PATH` (an existing checkout),
 `--no-update` (don't `git pull` it).
@@ -98,8 +109,8 @@ run clones WoWSims into `tools/bislists/.wowsims` (ignored by git), generates
 its protobuf code, and Go downloads the toolchain WoWSims asks for. The sims
 run in a Go test file (`bisswap_test.go.txt` for Arms, `bisswap_prot_test.go.txt`
 for Prot) copied into the WoWSims checkout
-for the run and removed after. About 350 sims at 2000 iterations take 4
-minutes on 4 cores; Prot's ~520 sims at 4000 iterations take about 11.
+for the run and removed after. Arms and Fury take about 10 to 15 minutes each
+on 4 cores; Prot's ~520 sims at 4000 iterations take about 11.
 
 Prot sims mirror WoWSims' Protection EP setup (`presetEpRequest` in
 `sim/warrior/protection/ep_test.go`): its raid target, healing model, buffs,

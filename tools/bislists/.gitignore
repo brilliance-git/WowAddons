@@ -1,2 +1,3 @@
 .wowsims/
 __pycache__/
+.cache/

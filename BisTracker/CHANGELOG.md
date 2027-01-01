@@ -1,5 +1,14 @@
 # BiS Tracker changelog
 
+## 1.25.0
+- **Arms and Fury now have two orders: raid and pre-raid.** The **Order** button next to the spec tabs switches them (also in Options, or `/bis stage raid|preraid`). Raid has every item, simmed in the best raid set. Pre-raid has only gear you can get before raids, simmed in the best pre-raid set. Tooltips, glows, alerts, Dungeon targets and the dungeon panel follow the one you pick. Prot is unchanged.
+- **The order is fixed.** The old one averaged pre-raid and raid sims, which put items like Titanic Leggings first although they aren't best in raid gear. Each list is now ordered in one set of gear, on current WoWSims data (January 1).
+- Arms raid tops now match the guides' raid lists, PvP gear aside: Pauldrons of Shattered Summits, Destructive Bindings, Mortal King Legguards and Direclaw Greaves are first. Fury's off hand gets Quel'Shalla, the Perfect Darkness.
+- Tier pieces no longer get a share of a six-piece bonus you may not be wearing. Rings and trinkets are simmed as pairs.
+- Guide tiers on Arms and Fury come from Wowhead's December 29 update.
+- Forest Stalker's Bracers are off the lists: the Warsong Gulch quartermasters sell them.
+- Your saved Arms and Fury lists are replaced once on login. `/bis restore Arms last` (or `Fury last`) brings back the copy this update replaced, with any edits you made; `/bis restore Arms` still brings back your list from before the first rebuild.
+
 ## 1.24.5
 - The glass look comes from `GlassLook.lua`, shared with the other addons. Windows look the same as before.
 - Fix: `/bis opacity` also changes the Options window while it's open.

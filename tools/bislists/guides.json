@@ -1,0 +1,773 @@
+{
+ "source": "Wowhead WoW: Forever BiS guides, updated 2026-12-29, patch 1.60.1",
+ "arms": {
+  "Head": [
+   [
+    "Thaloruun, Crown of the Wild King",
+    "BiS"
+   ],
+   [
+    "Lionheart Helm",
+    "Pre-BiS"
+   ],
+   [
+    "Helm of Glory",
+    "Great"
+   ],
+   [
+    "Greathelm of the Colossus",
+    "Good"
+   ],
+   [
+    "Fury Visor",
+    "Budget Pre-BiS"
+   ]
+  ],
+  "Shoulders": [
+   [
+    "Pauldrons of Shattered Summits",
+    "BiS"
+   ],
+   [
+    "Thundercrest Pauldrons",
+    "Great"
+   ],
+   [
+    "Shoulders of Glory",
+    "Great (2-set)"
+   ],
+   [
+    "Spaulders of Lost Paths",
+    "Fine (Great Elementals)"
+   ],
+   [
+    "Spaulders of the King's Hunt",
+    "Fine (Great Beasts)"
+   ],
+   [
+    "Dark Warder's Pauldrons",
+    "Pre-BiS"
+   ]
+  ],
+  "Back": [
+   [
+    "Eskhandar's Pelt",
+    "BiS"
+   ],
+   [
+    "Drape of the Black Thorn",
+    "Amazing"
+   ],
+   [
+    "Cloak of the Unerring",
+    "Great"
+   ],
+   [
+    "Omenfur Pelt",
+    "Good"
+   ],
+   [
+    "Howler's Furs",
+    "Pre-BiS"
+   ]
+  ],
+  "Chest": [
+   [
+    "Warplate of Burden",
+    "BiS"
+   ],
+   [
+    "Vest of the Lightless Sky",
+    "Amazing"
+   ],
+   [
+    "Timbermaw Tunic",
+    "Amazing (Pre-BiS)"
+   ],
+   [
+    "Savage Gladiator Chain",
+    "Good (Budget Pre-BiS)"
+   ],
+   [
+    "Dynastic Breastplate",
+    "Good"
+   ],
+   [
+    "Scarletfang Vest",
+    "Good"
+   ],
+   [
+    "Breastplate of Glory",
+    "Decent"
+   ]
+  ],
+  "Wrists": [
+   [
+    "Destructive Bindings",
+    "BiS"
+   ],
+   [
+    "Nightwarden Bindings",
+    "Amazing"
+   ],
+   [
+    "Bearclaw Bracers",
+    "Amazing"
+   ],
+   [
+    "Bracers of Royal Authority",
+    "Great"
+   ],
+   [
+    "Vambraces of the Sadist",
+    "Pre-BiS"
+   ]
+  ],
+  "Hands": [
+   [
+    "Great-Horn Gauntlets",
+    "BiS"
+   ],
+   [
+    "Grips of Fading Life",
+    "BiS"
+   ],
+   [
+    "Gauntlets of Glory",
+    "Amazing"
+   ],
+   [
+    "Gloves of Stolen Divinity",
+    "Good"
+   ],
+   [
+    "Devilsaur Gauntlets",
+    "Pre-BiS"
+   ]
+  ],
+  "Waist": [
+   [
+    "Moonsplitter Cord",
+    "BiS"
+   ],
+   [
+    "Frost Giant Belt",
+    "Amazing"
+   ],
+   [
+    "Shattering Star Girdle",
+    "Great"
+   ],
+   [
+    "Lover's Guile",
+    "Great"
+   ],
+   [
+    "Winterhide Cinch",
+    "Good"
+   ],
+   [
+    "Valiant's Waistguard",
+    "Pre-BiS"
+   ]
+  ],
+  "Legs": [
+   [
+    "Mortal King Legguards",
+    "BiS"
+   ],
+   [
+    "Undertow Legplates",
+    "Good"
+   ],
+   [
+    "Legplates of Glory",
+    "Good"
+   ],
+   [
+    "Devilsaur Leggings",
+    "Pre-BiS"
+   ]
+  ],
+  "Feet": [
+   [
+    "Direclaw Greaves",
+    "BiS"
+   ],
+   [
+    "Greaves of Glory",
+    "BiS"
+   ],
+   [
+    "Pulsewalker Boots",
+    "Great (BiS Elemental)"
+   ],
+   [
+    "Stillwater Striders",
+    "Great (BiS Water)"
+   ],
+   [
+    "Earthshaker Sabatons",
+    "Good"
+   ],
+   [
+    "Rootbreaker Boots",
+    "Fine (Great Elemental)"
+   ],
+   [
+    "Battleboots of Heroism",
+    "Pre-BiS"
+   ]
+  ],
+  "Neck": [
+   [
+    "Locket of Forbidden Love",
+    "BiS"
+   ],
+   [
+    "Eskhandar's Collar",
+    "Great (BiS 2-set Humanoid)"
+   ],
+   [
+    "Riptide Pendant",
+    "Great"
+   ],
+   [
+    "Seed of Unreason",
+    "Great"
+   ],
+   [
+    "Gorget of Remorse",
+    "Great"
+   ],
+   [
+    "Onyxia Tooth Pendant",
+    "Good"
+   ],
+   [
+    "Hunter's Trophy",
+    "Good (Great Humanoid)"
+   ],
+   [
+    "Skywarden Pendant",
+    "Good"
+   ],
+   [
+    "Mark of Fordring",
+    "Pre-BiS"
+   ]
+  ],
+  "Rings": [
+   [
+    "Band of Fallen Ambition",
+    "BiS"
+   ],
+   [
+    "Ring of Last Light",
+    "BiS"
+   ],
+   [
+    "Loop of Lingering Echoes",
+    "Great (Amazing Haunted)"
+   ],
+   [
+    "Warden's Signet of Ferocity",
+    "Great"
+   ],
+   [
+    "The Uncertain Circle",
+    "Good"
+   ],
+   [
+    "Gloomrunner's Ring",
+    "Hit option"
+   ],
+   [
+    "Cutthroat's Signet",
+    "Pre-BiS"
+   ]
+  ],
+  "Trinkets": [
+   [
+    "Hand of Justice",
+    "BiS"
+   ],
+   [
+    "Heart of Wyrmthalak",
+    "BiS"
+   ],
+   [
+    "Darkmoon Card: Maelstrom",
+    "Amazing (BiS Aquatic)"
+   ],
+   [
+    "Blackhand's Breadth",
+    "Amazing (BiS Orcs & Ogres)"
+   ],
+   [
+    "Wild God's Favor",
+    "Situational (BiS Beast)"
+   ],
+   [
+    "Seal of the Dawn",
+    "Situational (BiS Undead)"
+   ],
+   [
+    "Cannonball Runner",
+    "Situational AoE (Undead)"
+   ]
+  ],
+  "Two-handed": [
+   [
+    "Temerabor, Greatsword of Reckoning",
+    "Amazing (BiS Humanoid)"
+   ],
+   [
+    "Wyr'raendor, the Rotcleaver",
+    "Amazing (BiS Undead & Plant)"
+   ],
+   [
+    "Destiny",
+    "Amazing (Pre-BiS)"
+   ],
+   [
+    "Drazhuul, Harvester of Empires",
+    "Great (Amazing Demon)"
+   ],
+   [
+    "Hexcalibur",
+    "Decent"
+   ],
+   [
+    "Abysswalker Greathammer",
+    "Decent (Great Demon, Amazing Undead)"
+   ],
+   [
+    "Blackmaw Chopper",
+    "Fine"
+   ],
+   [
+    "Barbarous Blade",
+    "Budget Pre-BiS"
+   ],
+   [
+    "Runeblade of Baron Rivendare",
+    "added (not in the guide)"
+   ]
+  ],
+  "Ranged": [
+   [
+    "Crystalstring Hornbow",
+    "BiS"
+   ],
+   [
+    "Wraithfang Knives",
+    "Amazing (BiS Undead)"
+   ],
+   [
+    "Dragonslayer's Javelin",
+    "Great (Amazing Dragonkin)"
+   ],
+   [
+    "Satyr's Bow",
+    "Pre-BiS (Hit Option)"
+   ]
+  ]
+ },
+ "fury": {
+  "Head": [
+   [
+    "Thaloruun, Crown of the Wild King",
+    "BiS"
+   ],
+   [
+    "Lionheart Helm",
+    "BiS"
+   ],
+   [
+    "Helm of Glory",
+    "Great"
+   ],
+   [
+    "Greathelm of the Colossus",
+    "Great"
+   ],
+   [
+    "Eye of Rend",
+    "Good"
+   ],
+   [
+    "Fury Visor",
+    "Good"
+   ],
+   [
+    "Ragefury Eyepatch",
+    "Good"
+   ]
+  ],
+  "Shoulders": [
+   [
+    "Pauldrons of Shattered Summits",
+    "BiS"
+   ],
+   [
+    "Shoulders of Glory",
+    "BiS"
+   ],
+   [
+    "Dark Warder's Pauldrons",
+    "Great"
+   ],
+   [
+    "Truestrike Shoulders",
+    "Great"
+   ],
+   [
+    "Death's Clutch",
+    "Good"
+   ],
+   [
+    "Razorsteel Shoulders",
+    "Option"
+   ]
+  ],
+  "Back": [
+   [
+    "Eskhandar's Pelt",
+    "BiS"
+   ],
+   [
+    "Cloak of the Unerring",
+    "BiS"
+   ],
+   [
+    "Drape of the Black Thorn",
+    "Great"
+   ],
+   [
+    "Howler's Furs",
+    "Great"
+   ],
+   [
+    "Cape of the Black Baron",
+    "Great"
+   ],
+   [
+    "Blackveil Cape",
+    "Good"
+   ],
+   [
+    "Shroud of Domination",
+    "Option"
+   ]
+  ],
+  "Chest": [
+   [
+    "Warplate of Burden",
+    "BiS"
+   ],
+   [
+    "Vest of the Lightless Sky",
+    "Great"
+   ],
+   [
+    "Timbermaw Tunic",
+    "Great"
+   ],
+   [
+    "Dawn Armor",
+    "Great"
+   ],
+   [
+    "Savage Gladiator Chain",
+    "Good"
+   ],
+   [
+    "Tombstone Breastplate",
+    "Option"
+   ]
+  ],
+  "Wrists": [
+   [
+    "Nightwarden Bindings",
+    "BiS"
+   ],
+   [
+    "Bearclaw Bracers",
+    "BiS"
+   ],
+   [
+    "Bracers of Royal Authority",
+    "BiS"
+   ],
+   [
+    "Battleborn Armbraces",
+    "Great"
+   ],
+   [
+    "Vambraces of the Sadist",
+    "Good"
+   ],
+   [
+    "Bracers of the Eclipse",
+    "Option"
+   ]
+  ],
+  "Hands": [
+   [
+    "Great-Horn Gauntlets",
+    "BiS"
+   ],
+   [
+    "Gauntlets of Glory",
+    "Great"
+   ],
+   [
+    "Grips of Fading Life",
+    "Great"
+   ],
+   [
+    "Devilsaur Gauntlets",
+    "Good"
+   ],
+   [
+    "Gauntlets of Heroism",
+    "Good"
+   ],
+   [
+    "Timbermaw Brawlers",
+    "Option"
+   ]
+  ],
+  "Waist": [
+   [
+    "Moonsplitter Cord",
+    "BiS"
+   ],
+   [
+    "Frost Giant Belt",
+    "Great"
+   ],
+   [
+    "Lover's Guile",
+    "Great"
+   ],
+   [
+    "Valiant's Waistguard",
+    "Great"
+   ],
+   [
+    "Omokk's Girth Restrainer",
+    "Good"
+   ]
+  ],
+  "Legs": [
+   [
+    "Mortal King Legguards",
+    "BiS"
+   ],
+   [
+    "Devilsaur Leggings",
+    "Great"
+   ],
+   [
+    "Legplates of Glory",
+    "Good"
+   ],
+   [
+    "Handcrafted Mastersmith Leggings",
+    "Good"
+   ],
+   [
+    "Legplates of Heroism",
+    "Option"
+   ]
+  ],
+  "Feet": [
+   [
+    "Direclaw Greaves",
+    "BiS"
+   ],
+   [
+    "Greaves of Glory",
+    "BiS"
+   ],
+   [
+    "Stillwater Striders",
+    "Great"
+   ],
+   [
+    "Furbolg Berserker's Boots",
+    "Great"
+   ],
+   [
+    "Battleboots of Heroism",
+    "Great"
+   ],
+   [
+    "Battlechaser's Greaves",
+    "Good"
+   ],
+   [
+    "Windreaver Greaves",
+    "Good"
+   ]
+  ],
+  "Neck": [
+   [
+    "Locket of Forbidden Love",
+    "BiS"
+   ],
+   [
+    "Eskhandar's Collar",
+    "BiS"
+   ],
+   [
+    "Onyxia Tooth Pendant",
+    "Great"
+   ],
+   [
+    "Mark of Fordring",
+    "Great"
+   ],
+   [
+    "Amulet of the Darkmoon",
+    "Great"
+   ],
+   [
+    "Beads of Ogre Might",
+    "Good"
+   ],
+   [
+    "Emberfury Talisman",
+    "Option"
+   ]
+  ],
+  "Rings": [
+   [
+    "Band of Fallen Ambition",
+    "BiS"
+   ],
+   [
+    "Ring of Last Light",
+    "BiS"
+   ],
+   [
+    "Loop of Lingering Echoes",
+    "Great"
+   ],
+   [
+    "Cutthroat's Signet",
+    "Good"
+   ],
+   [
+    "Magni's Will",
+    "Good"
+   ],
+   [
+    "Painweaver Band",
+    "Good"
+   ]
+  ],
+  "Trinkets": [
+   [
+    "Darkmoon Card: Maelstrom",
+    "BiS"
+   ],
+   [
+    "Blackhand's Breadth",
+    "BiS"
+   ],
+   [
+    "Heart of Wyrmthalak",
+    "BiS"
+   ],
+   [
+    "Seal of the Dawn",
+    "Good"
+   ],
+   [
+    "Adaptive Combat Assistant",
+    "Option"
+   ],
+   [
+    "Hand of Justice",
+    "Option"
+   ],
+   [
+    "Highborne Research Tablet",
+    "Option"
+   ]
+  ],
+  "One-handed": [
+   [
+    "Deathbringer",
+    "BiS"
+   ],
+   [
+    "Yjn'raathma, Sword of the Still Wind",
+    "BiS"
+   ],
+   [
+    "Persuader",
+    "BiS"
+   ],
+   [
+    "Ironfoe",
+    "BiS"
+   ],
+   [
+    "Dal'Rend's Sacred Charge",
+    "Great"
+   ],
+   [
+    "Sword of Zeal",
+    "Good"
+   ],
+   [
+    "Skullforge Reaver",
+    "Good"
+   ]
+  ],
+  "Off hand": [
+   [
+    "Quel'Shalla, the Perfect Darkness",
+    "BiS"
+   ],
+   [
+    "Eskhandar's Left Claw",
+    "BiS"
+   ],
+   [
+    "Flurry Axe",
+    "Great"
+   ],
+   [
+    "Dal'Rend's Tribal Guardian",
+    "Good"
+   ],
+   [
+    "Mirah's Song",
+    "Good"
+   ]
+  ],
+  "Ranged": [
+   [
+    "Crystalstring Hornbow",
+    "BiS"
+   ],
+   [
+    "Blackcrow",
+    "Great"
+   ],
+   [
+    "Satyr's Bow",
+    "Great"
+   ],
+   [
+    "Deep Jungle Rifle",
+    "Great"
+   ]
+  ]
+ }
+}

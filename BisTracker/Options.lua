@@ -98,9 +98,15 @@ local function build()
   if #specs > 1 then
     local cs = {}
     for _, n in ipairs(specs) do cs[#cs + 1] = { n, n } end
-    local row = choice(panel, y, cs, function() return ns.Lists.Name(2) end, function(v) ns.Core.SetSpec(v) end, 60)
+    local row = choice(panel, y, cs, function() return (ns.Core.Spec()) end, function(v) ns.Core.SetSpec(v) end, 60)
     row[1].b:ClearAllPoints()
     row[1].b:SetPoint("TOPLEFT", panel, "TOPLEFT", 100, y)
+    y = y - 26
+    label(panel, "Ordered for:", y - 3)
+    local st = choice(panel, y, { { "raid", "Raid" }, { "prebis", "Pre-raid" } },
+      function() return db().stage end, function(v) ns.Core.SetStage(v) end, 60)
+    st[1].b:ClearAllPoints()
+    st[1].b:SetPoint("TOPLEFT", panel, "TOPLEFT", 100, y)
     y = y - 26
   else
     y = y - 18

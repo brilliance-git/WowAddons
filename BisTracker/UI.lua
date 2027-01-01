@@ -437,8 +437,17 @@ function UI.Refresh()
     if name then
       b.specName, b.li = name, (k == 1) and 1 or 2
       b:SetText(name)
-      Glass.Select(b, (k == 1 and view == 1) or (k > 1 and view == 2 and name == Lists.Name(2)))
+      Glass.Select(b, (k == 1 and view == 1) or (k > 1 and view == 2 and name == (ns.Core.Spec())))
     end
+  end
+  -- Arms and Fury have a raid and a pre-raid order.
+  local _, stage = ns.Core.Spec()
+  local staged = tab ~= "dungeons" and view == 2 and stage ~= nil
+  frame.stage:SetShown(staged)
+  frame.stage:SetText(stage == "prebis" and "Order: Pre-raid" or "Order: Raid")
+  for li = 1, Lists.COUNT do
+    colHead[li]:ClearAllPoints()
+    colHead[li]:SetPoint("LEFT", staged and frame.stage or frame.specTabs[3], "RIGHT", 10, 0)
   end
   -- Dungeons: next to the panel button. BiS / Compare: above the slot names
   -- (the top row is full there; the Dungeons tab's mode button sits here).
@@ -527,15 +536,15 @@ local function buildImport()
   save:SetScript("OnClick", function()
     local ids, missed, slots, tiers = Lists.Parse(f.box:GetText(), Sources.ResolveName)
     -- An empty box would wipe the list: ask for a second click first.
-    if #ids == 0 and #Lists.data[f.li].items > 0 and not f.confirmEmpty then
+    if #ids == 0 and #f.list.items > 0 and not f.confirmEmpty then
       f.confirmEmpty = true
-      ns.Core.print("|cffff8040that would empty " .. Lists.Colored(f.li) .. "|cffff8040.|r Click Save again to do it, or Cancel.")
+      ns.Core.print("|cffff8040that would empty " .. Lists.Colored(f.li, f.list.name) .. "|cffff8040.|r Click Save again to do it, or Cancel.")
       return
     end
     f.confirmEmpty = nil
-    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers)
+    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers, f.list)
     ns.Log.Add("import", "list", f.li, "saved", #ids, "items, unmatched", #missed, missed)
-    ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
+    ns.Core.print(Lists.Colored(f.li, f.list.name) .. ": saved " .. #ids .. " items.")
     if #missed > 0 then
       ns.Core.print("|cffff8040couldn't match " .. #missed .. " line(s)|r (use the item ID or a link for these):")
       for i = 1, math.min(8, #missed) do DEFAULT_CHAT_FRAME:AddMessage("   " .. missed[i]) end
@@ -570,6 +579,7 @@ end
 function UI.Import(li)
   importFrame = importFrame or buildImport()
   importFrame.li = li
+  importFrame.list = Lists.data[li]   -- Save goes here even if you switch spec or order meanwhile
   importFrame.title:SetText("Import " .. Lists.Name(li))
   importFrame.name:SetText(Lists.Name(li))
   importFrame.box:SetText(Lists.Format(Lists.data[li], function(id)
@@ -627,12 +637,28 @@ function UI.Build()
     local b = smallButton(frame, "", 80, 20)
     b:SetPoint("TOPLEFT", 14 + SLOT_W + (k - 1) * 84, -56)
     b:SetScript("OnClick", function(self)
-      if self.li == 2 and self.specName ~= Lists.Name(2) then ns.Core.SetSpec(self.specName, true) end
+      if self.li == 2 and self.specName ~= (ns.Core.Spec()) then ns.Core.SetSpec(self.specName, true) end
       BisTrackerDB.view = self.li
       UI.Refresh()
     end)
     frame.specTabs[k] = b
   end
+
+  frame.stage = smallButton(frame, "", 110, 20)
+  frame.stage:SetPoint("LEFT", frame.specTabs[3], "RIGHT", 10, 0)
+  frame.stage:SetScript("OnClick", function()
+    local _, stage = ns.Core.Spec()
+    ns.Core.SetStage(stage == "prebis" and "raid" or "prebis", true)
+    UI.Refresh()
+  end)
+  frame.stage:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Raid or pre-raid order", 1, 1, 1)
+    GameTooltip:AddLine("Raid: every item, ordered in raid gear. Pre-raid: only gear you can get before raids, "
+      .. "ordered in pre-raid gear. Tooltips, glows and the dungeon panel follow it.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  frame.stage:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   local panel = smallButton(frame, "Dungeon panel", 110, 22)
   frame.panelBtn = panel
