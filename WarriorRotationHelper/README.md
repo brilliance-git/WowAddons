@@ -40,11 +40,12 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike (under 85 rage) > Mortal Strike > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+ rage)
+Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend > Spearing Strike (under 85 rage) > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+ rage)
 
-Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Rend > Spearing Strike > Mortal Strike > Overpower > Execute > Reckless Swings. No Slam.
+Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend > Spearing Strike > Overpower > Execute > Reckless Swings. No Slam.
 
-- **Rend** comes first, in execute phase too: with Bloodthrill, your main-hand hits only give Overpower procs while your Rend is on the target.
+- **Mortal Strike** comes first whenever it's ready and you have the 30 rage. Without the rage, the list goes on to Rend and Spearing Strike.
+- **Rend** comes next, in execute phase too: with Bloodthrill, your main-hand hits only give Overpower procs while your Rend is on the target. A Rend that was dodged is suggested again; a parried one counts as up, because the game doesn't say whose attack was parried.
 - **Spearing Strike** is used on cooldown because it generates 15 rage, as long as you're under 85 (with rage hidden in combat, assumed under). It's skipped while Sweeping Strikes has charges, except on Giants and Dragonkin, where it deals double damage. The creature type is remembered per mob from when it was last readable; an unknown type counts as a normal mob.
 - **Cleave mode** switches on when you cast Sweeping Strikes and off when it's used up. The small icon then shows Cleave at 75+ rage instead of Heroic Strike, with a "CLEAVE" badge and a teal border on the main icon (orange still wins while Overpower is up). `/wrh cleave` keeps it always on, which also suggests Sweeping Strikes itself. Your buffs are hidden in combat, so charges are counted: 5 for 30s, one per melee cast or auto-attack. Misses or swings with no second enemy nearby may not use a real charge, so it can switch off a little early.
 - **Per-target tracking:** Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are remembered per mob (debuffs are hidden in combat), so swapping to an add and back keeps the boss's timers. If the game also hides the mob's ID (instances), it is recognised by its nameplate; without a readable nameplate, timers only last until you switch target. Everything is cleared when combat ends. Another warrior's casts during combat aren't seen.

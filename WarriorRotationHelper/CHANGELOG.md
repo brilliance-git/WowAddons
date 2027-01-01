@@ -1,5 +1,9 @@
 # Warrior Rotation Helper changelog
 
+## 1.13.0
+- Arms: Mortal Strike now comes before Rend and Spearing Strike, in execute phase too. In raid logs those two were the most common reason it was pressed late. Under 30 rage, when you can't afford it, Rend and Spearing Strike still come first.
+- Fixed: a dodged Rend counted as up for 21s, so it wasn't suggested again. It now is, when Overpower lights up at the same moment in Battle Stance, which shows the dodge was yours. A parried Rend still counts as up, because the game doesn't say whose attack was parried.
+
 ## 1.12.0
 - Arms now weaves Hamstring too: at 45+ rage, when nothing else on the list can be pressed. Not while Sweeping Strikes has charges, and not under 20% health.
 - Both specs: Hamstring waits when a main spell (Arms: Mortal Strike, Slam; Fury: Bloodthirst, Whirlwind) comes off cooldown before Hamstring's global cooldown would end, so it no longer delays them. The game hides cooldown times in combat, so they are counted from your own casts.
