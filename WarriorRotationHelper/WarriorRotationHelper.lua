@@ -14,11 +14,13 @@
 --   Berserker Rage (when you can't Execute)
 --
 -- Arms (picked when you know Mortal Strike and not Bloodthirst; Battle Stance):
---   Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend >
---   Spearing Strike (<85 rage) > Overpower > Slam > Sunder to 5 (if on) >
---   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings >
---   Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+)
---   Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
+--   Battle Shout > Sweeping Strikes (cleave mode) > Overpower > Slam >
+--   Mortal Strike > Rend > Spearing Strike (<85 rage) > Sunder to 5 (if on) >
+--   Cleave (cleave mode, 75+) / Heroic Strike (80+) > Reckless Swings (<30) >
+--   Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (30+)
+--   Execute (<20%): Overpower > Slam (30+) > Mortal Strike > Execute >
+--   Spearing Strike > Reckless Swings (<30)
+--   Bloodrage when nothing can be pressed and you have under 30 rage.
 --   Out of combat with a target: Reckless Swings (pre-pull, with /wrh ooc).
 --
 -- Death Wish and potions are left to you. The helper only reacts to an active
@@ -93,6 +95,7 @@ local S = {
     DemoShout      = "Demoralizing Shout",
     SweepingStrikes= "Sweeping Strikes",
     Cleave         = "Cleave",
+    Bloodrage      = "Bloodrage",
 }
 
 local db
@@ -805,6 +808,16 @@ end
 local castAt = {}      -- spell name -> GetTime() of your last cast
 local gcdStart = 0     -- when your last cast started the global cooldown
 local slamStart = 0    -- when you started casting Slam
+local slamCast = false -- a Slam cast is running (its cooldown only starts when it ends)
+local function CastingSlam() return slamCast and GetTime() - slamStart < 4 end   -- hits can push the cast back
+-- Improved Slam replaces Slam with a faster one that leaves the swing timer
+-- alone. Only then is it worth going before Mortal Strike.
+local function ImprovedSlam()
+    local id = SpellRef(S.Slam)
+    if type(id) ~= "number" then return false end
+    for _, rank in ipairs(RANKS[S.Slam]) do if id == rank then return false end end
+    return true
+end
 local ON_GCD = { [S.BattleShout] = true, [S.DemoShout] = true, [S.BerserkerRage] = true,
                  [S.DeathWish] = true, [S.Recklessness] = true }
 for name in pairs(ATTACKS) do ON_GCD[name] = true end
@@ -838,25 +851,36 @@ local function HamstringRage()
     return specMode == "arms" and db.armsHamstringRage or db.hamstringRage
 end
 
+-- Would a 1.5s global cooldown started at the next chance end before a main spell is ready?
+local function FillerFits()
+    -- Hits dragged out a Slam cast: no telling when you can press something.
+    if CastingSlam() and GetTime() - slamStart >= GCD then return false end
+    local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
+    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
+        if Known(name) and not (name == S.Slam and CastingSlam()) and ReadyIn(name) < free then return false end
+    end
+    return true
+end
+
 -- Everything but the rage threshold: is this global cooldown free for Hamstring?
 -- Returns true and the reason to show.
 local function HamstringFits()
     if db.hamstring == "off" or not UnitAffectingCombat("player") or IsExecutePhase() then return false end
     if SweepingCharges() > 0 or not Ready(S.Hamstring) then return false end   -- it would waste a charge
-    local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
-    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
-        if Known(name) and ReadyIn(name) < free then return false end
-    end
+    if not FillerFits() then return false end
     local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
     if db.hamstring ~= "always" and not wf then return false end
     return true, wf and "Windfury procs" or "filler"
 end
 
 -- Arms (Battle Stance, no swapping):
---   Battle Shout > Sweeping Strikes (cleave) > Mortal Strike > Rend > Spearing Strike
---   (<85 rage) > Overpower > Slam > Sunder to 5 (if on) > Reckless Swings > Thunder Clap / Demo Shout (if on)
+--   Battle Shout > Sweeping Strikes (cleave) > Overpower > Slam > Mortal Strike > Rend >
+--   Spearing Strike (<85 rage) > Sunder to 5 (if on) > Reckless Swings (<30 rage) >
+--   Thunder Clap / Demo Shout (if on) > Hamstring weave (30+) > Bloodrage (<30 rage)
 -- Cleave (cleave, 75+) / Heroic Strike (80+) show on their own small icon.
--- Execute (<20%): the same down to Overpower, then Execute > Reckless Swings
+-- Execute (<20%): Overpower > Slam (30+ rage) > Mortal Strike > Execute >
+--   Spearing Strike > Reckless Swings (<30) > Bloodrage (<30)
+-- This is the wowsims Arms order (late December 2026) without its stance swaps.
 local function ArmsNextAction()
     local pct     = TargetHealthPct()
     local execute = IsExecutePhase()
@@ -884,32 +908,46 @@ local function ArmsNextAction()
         return S.SweepingStrikes, "cleave"
     end
 
-    -- Mortal Strike whenever it is ready and you can afford it. Short of its 30
-    -- rage the list goes on, so Spearing Strike can build it.
-    if Ready(S.MortalStrike) then return S.MortalStrike end
+    local spearBonus = SpearBonusTarget()
 
-    -- Rend next, in execute phase too: Bloodthrill only gives Overpower procs
-    -- while your Rend is on the target.
-    if db.rendWeave and RendMissing() and Ready(S.Rend) then return S.Rend, "maintain" end
+    -- True only when the game says you can't afford Mortal Strike.
+    local low = RageAtLeast(30) == false
+
+    -- Overpower is cheap, crits most of the time and is gone after 5s.
+    if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "proc" end
+
+    -- Slam's global cooldown is only 1s with Improved Slam. Under 20% it is
+    -- only worth it with 30+ rage: below that the rage goes to Execute.
+    -- Without the talent it holds up your swing, so Mortal Strike goes first.
+    local slam = not (execute and low) and not CastingSlam() and Ready(S.Slam)
+    if slam and ImprovedSlam() then return S.Slam end
+
+    -- Mortal Strike. Short of its 30 rage the list goes on, so Spearing Strike
+    -- can build it.
+    if Ready(S.MortalStrike) then return S.MortalStrike end
+    if slam then return S.Slam end
+
+    if execute then
+        if Ready(S.Execute) then return S.Execute end
+    -- Rend: Bloodthrill only gives Overpower procs while it is on the target.
+    -- Not worth a global cooldown under 20%.
+    elseif db.rendWeave and RendMissing() and Ready(S.Rend) then
+        return S.Rend, "maintain"
+    end
 
     -- Spearing Strike on cooldown while there is room for the 15 rage it
     -- generates (with rage hidden, assumed so). It doesn't spend a Sweeping
     -- Strikes charge, except on Giants / Dragonkin (double damage). Reading the
     -- type every update also keeps this mob's cached type fresh.
-    local spearBonus = SpearBonusTarget()
     if (spearBonus or SweepingCharges() == 0) and RageAtLeast(85) ~= true and Ready(S.SpearingStrike) then
         return S.SpearingStrike, spearBonus and "double damage" or "rage"
     end
 
-    if OverpowerWindowLeft() > 0 and Ready(S.Overpower) then return S.Overpower, "proc" end
-
     if execute then
-        if Ready(S.Execute) then return S.Execute end
-        if Ready(S.RecklessSwings) then return S.RecklessSwings end
+        if low and Ready(S.RecklessSwings) then return S.RecklessSwings, "rage" end
+        if low and Ready(S.Bloodrage) then return S.Bloodrage, "rage" end
         return nil
     end
-
-    if Ready(S.Slam) then return S.Slam end
 
     -- Sunder Armor to 5 (off by default, /wrh sunder)
     if db.sunder and Known(S.Sunder) then
@@ -927,7 +965,15 @@ local function ArmsNextAction()
         end
     end
 
-    if Ready(S.RecklessSwings) then return S.RecklessSwings end
+    -- For rage. With enough of it Hamstring is the better filler, so then only
+    -- when Hamstring is off or would waste a Sweeping Strikes charge, and never
+    -- in front of Mortal Strike or Slam.
+    local noHam = db.hamstring == "off" or SweepingCharges() > 0
+        or (db.hamstring == "wf" and not FindAura("player", S.WindfuryTotem, "HELPFUL"))
+    if (low or (noHam and FillerFits()))
+        and Ready(S.RecklessSwings) then
+        return S.RecklessSwings, low and "rage" or "filler"
+    end
 
     -- Maintain Thunder Clap & Demoralizing Shout (/wrh debuffs)
     if db.armsDebuffs then
@@ -943,6 +989,9 @@ local function ArmsNextAction()
     if HamstringFits() and RageAtLeast(HamstringRage()) then
         return S.Hamstring, "filler"
     end
+
+    -- Nothing to press for lack of rage: Bloodrage (no global cooldown).
+    if low and Ready(S.Bloodrage) then return S.Bloodrage, "rage" end
     return nil
 end
 
@@ -1089,14 +1138,14 @@ end
 local function NextWaiting()
     local candidates
     if specMode == "arms" then
-        candidates = IsExecutePhase() and { S.Execute, S.MortalStrike } or { S.MortalStrike, S.Slam }
+        candidates = IsExecutePhase() and { S.Execute, S.MortalStrike } or { S.Slam, S.MortalStrike }
     else
         candidates = IsExecutePhase() and { S.Execute, S.Whirlwind, S.Bloodthirst }
             or { S.Bloodthirst, S.Whirlwind }
     end
     local best, bestWait
     for _, name in ipairs(candidates) do
-        if Known(name) then
+        if Known(name) and not (name == S.Slam and CastingSlam()) then
             local wait = CooldownLeft(name)
             if not best or wait < bestWait then best, bestWait = name, wait end
         end
@@ -1336,7 +1385,7 @@ function hs.Update()
     hs.frame:Show()
 end
 
--- Hamstring over the greyed "waiting" icon. No spell costs 45 rage, so the
+-- Hamstring over the greyed "waiting" icon. The threshold can be any number, so the
 -- game can't be asked whether you have that much; like the Heroic Strike icon,
 -- the game sets the opacity: Hamstring from the threshold on, else see-through.
 local ham = CreateFrame("Frame", "WarriorRotationHelperHamstring", frame)
@@ -1729,6 +1778,7 @@ SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("UNIT_COMBAT", "target")
 SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
 SafeRegister("UNIT_SPELLCAST_START", "player")   -- Slam's global cooldown starts with its cast
+SafeRegister("UNIT_SPELLCAST_STOP", "player")
 -- Talent/spec/spellbook changes all trigger a spec re-check.
 local SPEC_EVENTS = { PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
                       SPELLS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
@@ -1781,7 +1831,12 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         db.opDelay = db.opDelay or 3                -- hold Overpower this long once usable in Battle Stance
         db.hamstring = db.hamstring or "always"     -- "always", "wf" (Windfury only) or "off"
         db.hamstringRage = db.hamstringRage or 30   -- keep this much for Bloodthirst/Whirlwind
-        db.armsHamstringRage = db.armsHamstringRage or 45   -- Wowhead's Arms guide: Hamstring above 45
+        -- Arms Hamstring from 30 rage (1.14); moves the old default of 45 once.
+        if not db.armsHamDefault30 then
+            if db.armsHamstringRage == 45 then db.armsHamstringRage = nil end
+            db.armsHamDefault30 = true
+        end
+        db.armsHamstringRage = db.armsHamstringRage or 30
         db.scale = db.scale or 1
         db.minimap = db.minimap or { angle = 200, hide = false }
         db.specGroups = db.specGroups or {}
@@ -1843,12 +1898,15 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         NoteAutoAttack()
     elseif event == "UNIT_SPELLCAST_START" then
         local spellID = Clean(arg2)
-        if spellID and SpellNameOf(spellID) == S.Slam then slamStart = GetTime(); gcdStart = slamStart end
+        if spellID and SpellNameOf(spellID) == S.Slam then slamStart = GetTime(); gcdStart = slamStart; slamCast = true end
+    elseif event == "UNIT_SPELLCAST_STOP" then
+        slamCast = false   -- finished or interrupted
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
         local name = spellID and SpellNameOf(spellID)
         if name then NoteCastTime(name) end
+        if name == S.Slam then slamCast = false end
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then
             lastCast = GetTime()

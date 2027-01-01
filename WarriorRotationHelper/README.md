@@ -22,7 +22,7 @@ Battle Shout > Recklessness > Sunder to 5 > Overpower (Execute first if over 25 
 
 **Hamstring weave:** when nothing better can be pressed, it fills the free global cooldown with Hamstring for more Windfury, Sword Specialization and Flurry chances.
 
-- It needs 30+ rage as Fury and 45+ as Arms. `/wrh hamstring 40` changes that for the spec you're in.
+- It needs 30+ rage. `/wrh hamstring 40` changes that for the spec you're in.
 - It waits if a main spell (Fury: Bloodthirst, Whirlwind; Arms: Mortal Strike, Slam) comes off cooldown before Hamstring's global cooldown would end. Those times are counted from your own casts, because the game hides them in combat.
 - Never under 20% health (Execute wants the rage) or while Sweeping Strikes has charges.
 - `/wrh hamstring wf` limits it to when Windfury Totem is up; `/wrh hamstring off` turns it off.
@@ -40,12 +40,15 @@ This client makes some values "secret" during combat (cooldowns, sometimes auras
 
 When you know Mortal Strike (and not Bloodthirst) the icon follows the Arms list instead, staying in Battle Stance (no swapping):
 
-Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend > Spearing Strike (under 85 rage) > Overpower (whenever available) > Slam > Sunder to 5 (off by default) > Reckless Swings > Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (45+ rage)
+Battle Shout > Sweeping Strikes (cleave mode) > Overpower (whenever available) > Slam > Mortal Strike > Rend > Spearing Strike (under 85 rage) > Sunder to 5 (off by default) > Reckless Swings (under 30 rage) > Thunder Clap / Demoralizing Shout (off by default) > Hamstring weave (30+ rage) > Bloodrage (under 30 rage)
 
-Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Mortal Strike > Rend > Spearing Strike > Overpower > Execute > Reckless Swings. No Slam.
+Execute (under 20%): Battle Shout > Sweeping Strikes (cleave mode) > Overpower > Slam (30+ rage) > Mortal Strike > Execute > Spearing Strike > Reckless Swings > Bloodrage (both under 30 rage). No Rend.
 
-- **Mortal Strike** comes first whenever it's ready and you have the 30 rage. Without the rage, the list goes on to Rend and Spearing Strike.
-- **Rend** comes next, in execute phase too: with Bloodthrill, your main-hand hits only give Overpower procs while your Rend is on the target. A Rend that was dodged is suggested again; a parried one counts as up, because the game doesn't say whose attack was parried.
+This is the order of the [wowsims](https://github.com/wowsims/forever) Arms rotation, without its stance swaps.
+
+- **Slam** and **Mortal Strike** are close: Slam goes first because its global cooldown is only 1 second with Improved Slam. Without the rage for either, the list goes on to Rend and Spearing Strike.
+- **Reckless Swings** and **Bloodrage** only show when you can't afford Mortal Strike. Bloodrage has no global cooldown, and shows when nothing else can be pressed.
+- **Rend** is kept up above 20% health: with Bloodthrill, your main-hand hits only give Overpower procs while your Rend is on the target. A Rend that was dodged is suggested again; a parried one counts as up, because the game doesn't say whose attack was parried.
 - **Spearing Strike** is used on cooldown because it generates 15 rage, as long as you're under 85 (with rage hidden in combat, assumed under). It's skipped while Sweeping Strikes has charges, except on Giants and Dragonkin, where it deals double damage. The creature type is remembered per mob from when it was last readable; an unknown type counts as a normal mob.
 - **Cleave mode** switches on when you cast Sweeping Strikes and off when it's used up. The small icon then shows Cleave at 75+ rage instead of Heroic Strike, with a "CLEAVE" badge and a teal border on the main icon (orange still wins while Overpower is up). `/wrh cleave` keeps it always on, which also suggests Sweeping Strikes itself. Your buffs are hidden in combat, so charges are counted: 5 for 30s, one per melee cast or auto-attack. Misses or swings with no second enemy nearby may not use a real charge, so it can switch off a little early.
 - **Per-target tracking:** Rend, Sunder Armor, Thunder Clap and Demoralizing Shout are remembered per mob (debuffs are hidden in combat), so swapping to an add and back keeps the boss's timers. If the game also hides the mob's ID (instances), it is recognised by its nameplate; without a readable nameplate, timers only last until you switch target. Everything is cleared when combat ends. Another warrior's casts during combat aren't seen.
@@ -78,7 +81,7 @@ The window is 5 seconds, and ends early when you cast Overpower or change target
 - `/wrh sunder`: Sunder Armor suggestions on/off (off by default)
 - `/wrh rend`: Rend weave on/off
 - `/wrh opdelay <n>`: in Battle Stance, hold Overpower n seconds once usable (default 3, 0 = off)
-- `/wrh hamstring always|wf|off|<rage>`: Hamstring weave mode for both specs, or the minimum rage for the current spec (default always; Fury 30, Arms 45)
+- `/wrh hamstring always|wf|off|<rage>`: Hamstring weave mode for both specs, or the minimum rage for the current spec (default always, 30)
 - `/wrh hs <n>`: Heroic Strike rage threshold for the current spec (Fury 60, Arms 80); `/wrh hs on|off` shows or hides its icon
 - `/wrh cleave`: Arms cleave mode always on, or only while Sweeping Strikes is up (default)
 - `/wrh debuffs`: Arms: Thunder Clap / Demoralizing Shout upkeep on/off (off by default)
