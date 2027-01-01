@@ -267,7 +267,8 @@ function Core.Refresh()
 end
 
 -- Replace a list's items (and name, slot overrides, tier labels). target: the
--- list itself, when list li may have been switched since.
+-- list itself, when list li may have been switched since. Returns false, with
+-- nothing changed, when the name is another built-in list's.
 function Core.SetList(li, name, ids, slots, tiers, target)
   local db = BisTrackerDB
   local l = db.lists[li]
@@ -280,10 +281,10 @@ function Core.SetList(li, name, ids, slots, tiers, target)
   end
   if name and name ~= "" and name ~= l.name then
     if Core.NameTaken(l, li, name) then
-      print("kept the name " .. tostring(l.name) .. ": " .. name .. " is the name of another built-in list.")
-    else
-      l.name = name
+      print("|cffff8040not saved:|r " .. name .. " is the name of another built-in list. Pick another name and save again.")
+      return false
     end
+    l.name = name
   end
   Core.OwnList(l)
   l.items = ids
@@ -292,6 +293,7 @@ function Core.SetList(li, name, ids, slots, tiers, target)
   Lists.Invalidate()
   Sources.Invalidate()
   Core.Refresh()
+  return true
 end
 
 function Core.AddItem(li, id)
