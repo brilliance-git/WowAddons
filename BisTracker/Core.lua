@@ -629,10 +629,14 @@ function Core.RestoreList(name)
   local key
   for k in pairs(backups) do if k:lower() == (name or ""):lower() then key = k end end
   if not key then print("no replaced list to restore for " .. tostring(name) .. "."); return false end
-  if seedByName(key, 1) and not db.spec1 and db.lists[1].name ~= key then
-    print("your first list is your own now (" .. Lists.Colored(1) .. "). To replace it with the old " .. key
-      .. " list, type |cffffd100/bis name 1 " .. key .. "|r, then restore again.")
-    return false
+  -- Don't put it over a list you named yourself.
+  for li = 1, Lists.COUNT do
+    local was = db[SEED_KEY[li]]
+    if seedByName(key, li) and not seedByName(db.lists[li].name, li) and (not was or was == key) then
+      print("list " .. li .. " is your own now (" .. Lists.Colored(li) .. "). To replace it with the old " .. key
+        .. " list, type |cffffd100/bis name " .. li .. " " .. key .. "|r, then restore again.")
+      return false
+    end
   end
   local old = backups[key]
   backups[key] = nil
@@ -648,9 +652,11 @@ function Core.RestoreList(name)
     end
   end
   Lists.data = db.lists
+  applyStage()   -- the restored list can be for the other order
   Lists.Invalidate(); Sources.Invalidate()
   Core.Refresh()
-  print("restored your old " .. key .. " list.")
+  local shown = db.lists[1] == old or db.lists[2] == old
+  print("restored your old " .. key .. " list." .. (shown and "" or " You'll see it when you pick that spec and order."))
   return true
 end
 
