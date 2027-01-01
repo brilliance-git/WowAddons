@@ -284,6 +284,7 @@ function Core.SetList(li, name, ids, slots, tiers, target)
       print("|cffff8040not saved:|r " .. name .. " is the name of another built-in list. Pick another name and save again.")
       return false
     end
+    Core.KeepCopy(l, li, name)
     l.name = name
   end
   Core.OwnList(l)
@@ -488,7 +489,23 @@ function Core.NameTaken(l, li, name)
   for k, x in pairs(db.specLists or {}) do
     if not key and x == l and seedByName(k, li) then key = k end
   end
-  return key ~= nil and key ~= name
+  if key then return key ~= name end
+  -- No free place to keep the copy saved under that name (see KeepCopy).
+  local x = (db.specLists or {})[name]
+  return x ~= nil and x ~= l and (db.backupLists or {})[name] ~= nil and (db.previousLists or {})[name] ~= nil
+end
+
+-- List l (in place li) is about to be named `name`. A different list saved
+-- under that name is kept for /bis restore, in whichever place is free.
+function Core.KeepCopy(l, li, name)
+  local db = BisTrackerDB
+  local x = (db.specLists or {})[name]
+  if not x or x == l or not seedByName(name, li) then return end
+  db.backupLists, db.previousLists = db.backupLists or {}, db.previousLists or {}
+  local last = db.backupLists[name] ~= nil
+  db[last and "previousLists" or "backupLists"][name] = x
+  db.specLists[name] = nil
+  print("your saved " .. name .. " list is kept: |cffffd100/bis restore " .. name .. (last and " last" or "") .. "|r brings it back.")
 end
 
 -- List li's spec ("Arms", also for "Arms pre-raid"; li defaults to 2) and
@@ -1074,9 +1091,10 @@ SlashCmdList.BISTRACKER = function(msg)
     if not li then print("usage: /bis name 1 Pre-raid"); return end
     li = tonumber(li)
     if Core.NameTaken(BisTrackerDB.lists[li], li, name) then
-      print(name .. " is the name of another built-in list. Pick another name, or switch lists with |cffffd100/bis spec|r and |cffffd100/bis stage|r.")
+      print(name .. " is already taken by another built-in list. Pick another name, or switch lists with |cffffd100/bis spec|r and |cffffd100/bis stage|r.")
       return
     end
+    Core.KeepCopy(BisTrackerDB.lists[li], li, name)
     BisTrackerDB.lists[li].name = name
     Core.Refresh()
     print("list " .. li .. " is now " .. Lists.Colored(li))
