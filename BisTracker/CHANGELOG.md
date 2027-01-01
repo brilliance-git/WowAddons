@@ -1,7 +1,7 @@
 # BiS Tracker changelog
 
 ## 1.26.1
-- Fixed: `/bis restore` could lose the list it brought back if you had renamed your current list to the same name.
+- Fixed: a list could be given the name of another built-in list (Arms named Fury, say), and saved copies of the two could then replace each other. `/bis name` and the import window no longer allow it.
 
 ## 1.26.0
 - **Prot now has a raid and a pre-raid order too**, switched with the same **Order** button (or `/bis stage raid|preraid`) as Arms and Fury. Raid is ordered in the best raid set, pre-raid has only gear you can get before raids.

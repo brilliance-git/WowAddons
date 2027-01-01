@@ -278,7 +278,13 @@ function Core.SetList(li, name, ids, slots, tiers, target)
     for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
     l = live or (db.specLists and db.specLists[target.name]) or l
   end
-  if name and name ~= "" then l.name = name end
+  if name and name ~= "" and name ~= l.name then
+    if Core.NameTaken(l, li, name) then
+      print("kept the name " .. tostring(l.name) .. ": " .. name .. " is the name of another built-in list.")
+    else
+      l.name = name
+    end
+  end
   Core.OwnList(l)
   l.items = ids
   l.slots = slots or {}
@@ -470,6 +476,19 @@ end
 -- Where the saved variables keep which built-in list each list is now.
 local SEED_KEY = { "spec1", "spec" }
 
+-- Whether `name` belongs to a built-in list other than l (in place li): the two
+-- would be taken for each other. Your own list 1 may take a name of list 1's.
+function Core.NameTaken(l, li, name)
+  local db = BisTrackerDB
+  if seedByName(name, 3 - li) then return true end
+  if not seedByName(name, li) then return false end
+  local key = l == db.lists[li] and db[SEED_KEY[li]] or nil
+  for k, x in pairs(db.specLists or {}) do
+    if not key and x == l and seedByName(k, li) then key = k end
+  end
+  return key ~= nil and key ~= name
+end
+
 -- List li's spec ("Arms", also for "Arms pre-raid"; li defaults to 2) and
 -- stage of gearing ("raid" or "prebis"); the stage is nil for a list with
 -- only one order.
@@ -647,10 +666,6 @@ function Core.RestoreList(name)
   end
   for li = 1, Lists.COUNT do
     if seedByName(key, li) then
-      -- A list renamed to this one's name goes back to its own, or the two
-      -- would be taken for each other.
-      local cur, was = db.lists[li], db[SEED_KEY[li]]
-      if was and was ~= key and cur.name == key then cur.name, db.specLists[was] = was, cur end
       db.specLists[key] = old
       if db[SEED_KEY[li]] == key or db.lists[li].name == key then db.lists[li], db[SEED_KEY[li]] = old, key end
     end
@@ -1055,9 +1070,14 @@ SlashCmdList.BISTRACKER = function(msg)
   elseif cmd == "name" then
     local li, name = rest:match("^([12])%s+(.+)$")
     if not li then print("usage: /bis name 1 Pre-raid"); return end
-    BisTrackerDB.lists[tonumber(li)].name = name
+    li = tonumber(li)
+    if Core.NameTaken(BisTrackerDB.lists[li], li, name) then
+      print(name .. " is the name of another built-in list. Pick another name, or switch lists with |cffffd100/bis spec|r and |cffffd100/bis stage|r.")
+      return
+    end
+    BisTrackerDB.lists[li].name = name
     Core.Refresh()
-    print("list " .. li .. " is now " .. Lists.Colored(tonumber(li)))
+    print("list " .. li .. " is now " .. Lists.Colored(li))
   elseif cmd == "restore" then
     Core.RestoreList(rest)
   elseif cmd == "spec" or cmd == "arms" or cmd == "fury" then
