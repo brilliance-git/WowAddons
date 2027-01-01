@@ -25,11 +25,12 @@ local DEFAULTS = {
   tab = "compare",      -- main window tab: "compare" or "dungeons"
   view = 1,             -- Compare sub-tab: 1 = list 1 (Prot), 2 = list 2 (Arms or Fury)
   collapsed = {},       -- Dungeons tab: [dungeon name] = true when folded
-  specLists = {},       -- list 2's choices by name ("Fury", "Arms pre-raid"), see Core.SetSpec
+  specLists = {},       -- the built-in lists by name ("Fury", "Arms pre-raid"), with your edits, see Core.SetSpec
   owned = {},           -- [itemID] = "worn" | "bags" | "bank": gear you have, see Core.ScanOwned
   ilvl = {},            -- [itemID] = item level, remembered once the game knows it
   spec = nil,           -- which of them is list 2 now
-  stage = "raid",       -- Arms and Fury: "raid" or "prebis" (gear from before raids), see Core.SetStage
+  spec1 = nil,          -- and list 1 ("Prot" or "Prot pre-raid"); nil when it's a list of your own
+  stage = "raid",       -- "raid" or "prebis" (gear from before raids), see Core.SetStage
 }
 
 -- List 2 colour per spec: Fury orange, Arms red.
@@ -275,7 +276,7 @@ function Core.SetList(li, name, ids, slots, tiers, target)
     -- reset): the list that took its name.
     local live
     for _, x in pairs(db.specLists or {}) do if x == target then live = x end end
-    l = live or (li == 2 and db.specLists and db.specLists[target.name]) or l
+    l = live or (db.specLists and db.specLists[target.name]) or l
   end
   if name and name ~= "" then l.name = name end
   l.items = ids
@@ -438,20 +439,25 @@ local function parsed(s)
   return l
 end
 
--- The built-in list with this name among list 2's choices, or nil.
-local function seedByName(name)
+-- The built-in list with this name among list li's choices, or nil.
+local function seedByName(name, li)
   local _, class = UnitClass("player")
-  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], 2) or {}) do
+  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], li) or {}) do
     if s.name == name then return s end
   end
   return nil
 end
 
--- List 2's spec ("Arms", also for "Arms pre-raid") and stage of gearing
--- ("raid" or "prebis"); the stage is nil for a list with only one order.
-function Core.Spec()
-  local name = BisTrackerDB.lists[2].name
-  local s = seedByName(name) or seedByName(BisTrackerDB.spec)   -- you can rename a list
+-- Where the saved variables keep which built-in list each list is now.
+local SEED_KEY = { "spec1", "spec" }
+
+-- List li's spec ("Arms", also for "Arms pre-raid"; li defaults to 2) and
+-- stage of gearing ("raid" or "prebis"); the stage is nil for a list with
+-- only one order.
+function Core.Spec(li)
+  li = li or 2
+  local name = BisTrackerDB.lists[li].name
+  local s = seedByName(name, li) or seedByName(BisTrackerDB[SEED_KEY[li]], li)   -- you can rename a list
   return s and s.spec or name, s and s.stage
 end
 
@@ -471,39 +477,44 @@ function Core.Specs()
   return out
 end
 
--- Make list 2 the named spec's list (Fury or Arms) for the picked stage of
--- gearing (db.stage). Edits you made to the current one are kept for when
--- you switch back.
-function Core.SetSpec(name, quiet)
+-- The name of a spec's built-in list for the picked stage of gearing (db.stage).
+local function stagedName(li, spec)
+  local _, class = UnitClass("player")
+  local want = spec
+  for _, s in ipairs(seedChoices(ns.Seed and ns.Seed[class], li) or {}) do
+    if (s.spec or s.name) == spec and s.stage == BisTrackerDB.stage then want = s.name end
+  end
+  return want
+end
+
+-- Put the built-in list `want` in place li. Edits you made to the current
+-- one are kept for when you switch back.
+local function useList(li, want)
   local db = BisTrackerDB
-  local want, spec
-  for _, n in ipairs(Core.Specs()) do if n:lower() == (name or ""):lower() then want = n end end
-  if not want then
-    print("pick one of: " .. table.concat(Core.Specs(), ", "))
-    return false
+  local cur = db.lists[li]
+  if cur and cur.name and cur.name ~= "" then
+    db.specLists[cur.name] = cur
+    if db[SEED_KEY[li]] and not seedByName(cur.name, li) then db.specLists[db[SEED_KEY[li]]] = cur end   -- renamed
   end
-  spec = want
-  do
-    local _, class = UnitClass("player")
-    for _, s in ipairs(seedChoices(ns.Seed[class], 2)) do
-      if (s.spec or s.name) == spec and s.stage == db.stage then want = s.name end
-    end
-  end
-  local cur = db.lists[2]
-  if cur and cur.name and cur.name ~= "" then db.specLists[cur.name] = cur end
-  if not db.specLists[want] then
-    local _, class = UnitClass("player")
-    for _, s in ipairs(seedChoices(ns.Seed[class], 2)) do
-      if s.name == want then db.specLists[want] = parsed(s) end
-    end
-  end
-  db.lists[2] = db.specLists[want]
-  db.spec = want
+  if not db.specLists[want] then db.specLists[want] = parsed(seedByName(want, li)) end
+  db.lists[li] = db.specLists[want]
+  db[SEED_KEY[li]] = want
   Lists.data = db.lists
   applySpecColor()
   Lists.Invalidate()
   Sources.Invalidate()
-  ns.Log.Add("lists", "list 2 is now", want, #db.lists[2].items, "items")
+  ns.Log.Add("lists", "list", li, "is now", want, #db.lists[li].items, "items")
+end
+
+-- Make list 2 the named spec's list (Fury or Arms) for the picked stage.
+function Core.SetSpec(name, quiet)
+  local spec
+  for _, n in ipairs(Core.Specs()) do if n:lower() == (name or ""):lower() then spec = n end end
+  if not spec then
+    print("pick one of: " .. table.concat(Core.Specs(), ", "))
+    return false
+  end
+  useList(2, stagedName(2, spec))
   if not quiet then
     Core.Refresh()
     print("second list is now " .. Lists.Colored(2) .. ". |cffffd100/bis spec " .. (spec == "Arms" and "fury" or "arms")
@@ -512,17 +523,23 @@ function Core.SetSpec(name, quiet)
   return true
 end
 
--- Which order Arms and Fury use: "raid", or "prebis" (only gear you can get
--- before raids, ordered in pre-raid gear). Prot has one order.
+-- Put every list that has a raid and a pre-raid order on the picked one.
+local function applyStage()
+  local changed = false
+  for li = 1, Lists.COUNT do
+    local spec, has = Core.Spec(li)
+    if has and has ~= BisTrackerDB.stage then useList(li, stagedName(li, spec)); changed = true end
+  end
+  return changed
+end
+
+-- Which order the built-in lists use: "raid", or "prebis" (only gear you can
+-- get before raids, ordered in pre-raid gear).
 function Core.SetStage(stage, quiet)
   BisTrackerDB.stage = stage == "prebis" and "prebis" or "raid"
-  local spec, has = Core.Spec()
-  if has and has ~= BisTrackerDB.stage then
-    Core.SetSpec(spec, true)
-    Core.Refresh()
-  end
+  if applyStage() then Core.Refresh() end
   if not quiet then
-    print("Arms and Fury now use the " .. (BisTrackerDB.stage == "prebis" and "pre-raid" or "raid")
+    print("the lists now use the " .. (BisTrackerDB.stage == "prebis" and "pre-raid" or "raid")
       .. " order. |cffffd100/bis stage " .. (BisTrackerDB.stage == "prebis" and "raid" or "preraid") .. "|r switches back.")
   end
 end
@@ -552,21 +569,17 @@ local function refreshSeeded()
     return ""
   end
   local updated, restore = {}, {}   -- restore[name] = what /bis restore needs after the name
-  local s1 = seed[1]
-  if s1 and stale(db.lists[1], s1) then
-    restore[s1.name] = backup(s1.name, db.lists[1])
-    db.lists[1] = parsed(s1)
-    updated[#updated + 1] = s1
-  end
-  for _, s in ipairs(seedChoices(seed, 2) or {}) do
-    local saved = db.specLists[s.name]
-    if db.lists[2] and db.lists[2].name == s.name then saved = db.lists[2] end
-    if stale(saved, s) then
-      restore[s.name] = backup(s.name, saved)
-      local l = parsed(s)
-      db.specLists[s.name] = l
-      if db.lists[2] == saved then db.lists[2] = l end
-      updated[#updated + 1] = s
+  for li = 1, Lists.COUNT do
+    for _, s in ipairs(seedChoices(seed, li) or {}) do
+      local saved = db.specLists[s.name]
+      if db.lists[li] and db.lists[li].name == s.name then saved = db.lists[li] end
+      if stale(saved, s) then
+        restore[s.name] = backup(s.name, saved)
+        local l = parsed(s)
+        db.specLists[s.name] = l
+        if db.lists[li] == saved then db.lists[li] = l end
+        updated[#updated + 1] = s
+      end
     end
   end
   for _, s in ipairs(updated) do
@@ -592,8 +605,9 @@ function Core.RestoreList(name)
   backups[key] = nil
   -- Keep the version so it isn't replaced again on the next login.
   local _, class = UnitClass("player")
-  for _, s in ipairs(seedChoices(ns.Seed[class], 2) or {}) do if s.name == key then old.seedVersion = s.version end end
-  if ns.Seed[class][1] and ns.Seed[class][1].name == key then old.seedVersion = ns.Seed[class][1].version end
+  for li = 1, Lists.COUNT do
+    for _, s in ipairs(seedChoices(ns.Seed[class], li) or {}) do if s.name == key then old.seedVersion = s.version end end
+  end
   if db.lists[1] and db.lists[1].name == key then db.lists[1] = old end
   if db.specLists[key] then db.specLists[key] = old end
   if db.lists[2] and db.lists[2].name == key then db.lists[2] = old end
@@ -612,6 +626,9 @@ local function syncSpecs()
   local _, class = UnitClass("player")
   local choices = seedChoices(ns.Seed and ns.Seed[class], 2)
   if not choices then return end
+  -- List 1, unless it's a list of your own.
+  if seedByName(db.lists[1].name, 1) then db.spec1 = db.lists[1].name end
+  if db.spec1 then db.specLists[db.spec1] = db.lists[1] end
   local cur = db.lists[2]
   if cur and cur.name and cur.name ~= "" and #cur.items > 0 then db.specLists[cur.name] = cur end
   local firstTime = db.spec == nil
@@ -633,6 +650,7 @@ local function syncSpecs()
     Lists.data = db.lists
   end
   applySpecColor()
+  applyStage()   -- 1.26: Prot got a pre-raid order too
 end
 
 -- Seed.PATCHES: items added to a guide list later, put into saved lists
@@ -692,14 +710,17 @@ function Core.LoadSeed(quiet)
     local s = seed[li]
     if s then db.lists[li] = parsed(s) end
   end
-  -- Every spec choice for list 2 goes back to the guide list too.
-  local choices = seedChoices(seed, 2)
-  if choices then
-    db.specLists = {}
-    for _, s in ipairs(choices) do db.specLists[s.name] = parsed(s) end
-    local want = db.spec or "Arms"
-    if not db.specLists[want] then want = choices[1].name end
-    db.lists[2], db.spec = db.specLists[want], want
+  -- Every built-in choice goes back to the guide list too.
+  if seed.choices then db.specLists = {} end
+  for li = 1, Lists.COUNT do
+    local choices = seedChoices(seed, li)
+    if choices then
+      for _, s in ipairs(choices) do db.specLists[s.name] = parsed(s) end
+      local was = seedByName(db[SEED_KEY[li]], li)
+      local want = stagedName(li, was and was.spec or li == 2 and "Arms" or choices[1].spec)
+      if not db.specLists[want] then want = choices[1].name end
+      db.lists[li], db[SEED_KEY[li]] = db.specLists[want], want
+    end
   end
   Lists.data = db.lists
   if db.lists[2] then applySpecColor() end
@@ -799,7 +820,7 @@ local function onEvent(_, event, ...)
       local n = 0
       for _, l in ipairs(db.lists) do n = n + withoutExcluded(l) end
       for name, l in pairs(db.specLists or {}) do
-        if l ~= db.lists[2] then n = n + withoutExcluded(l) end
+        if l ~= db.lists[1] and l ~= db.lists[2] then n = n + withoutExcluded(l) end
       end
       db.pvpRemoved = true
       db.excludeVersion = ns.Seed.EXCLUDE_VERSION or 1
@@ -938,7 +959,7 @@ local HELP = {
   "/bis name 1 Pre-raid - rename a list",
   "/bis dungeon - show/hide the dungeon panel (also opens it outside dungeons)",
   "/bis spec arms|fury - which list is your second list (Prot is always the first)",
-  "/bis stage raid|preraid - Arms and Fury: the order for raid gear, or for gear you can get before raids",
+  "/bis stage raid|preraid - the order for raid gear, or for gear you can get before raids",
   "/bis dungeons | raids | both - which the Dungeons tab and /bis where show",
   "/bis raid <name> - flip whether a dungeon counts as a raid, if it's guessed wrong",
   "/bis raidfocus - in raids, show only the boss you're fighting (on) or every boss (off)",
@@ -1068,7 +1089,9 @@ SlashCmdList.BISTRACKER = function(msg)
     local li = tonumber(rest)
     if not li then
       for i = 1, Lists.COUNT do if Lists.Name(i):lower() == rest:lower() then li = i end end
-      if not li and rest ~= "" and ((Core.Spec()) or ""):lower() == rest:lower() then li = 2 end
+      for i = 1, Lists.COUNT do
+        if not li and rest ~= "" and ((Core.Spec(i)) or ""):lower() == rest:lower() then li = i end
+      end
     end
     if not (li and BisTrackerDB.lists[li]) then
       print("usage: /bis import " .. Lists.Name(1):lower() .. "  or  /bis import " .. Lists.Name(2):lower())

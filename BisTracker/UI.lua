@@ -427,7 +427,7 @@ function UI.Refresh()
   for li = 1, Lists.COUNT do colHead[li]:SetShown(tab ~= "dungeons") end
   -- Spec sub-tabs: list 1 (Prot), then every spec list 2 can be (Arms, Fury).
   -- Picking Arms or Fury makes it list 2, the one tooltips and glows use.
-  local names = { Lists.Name(1) }
+  local names = { (ns.Core.Spec(1)) }
   local specs = ns.Core.Specs()
   if #specs > 0 then for _, n in ipairs(specs) do names[#names + 1] = n end else names[2] = Lists.Name(2) end
   local view = BisTrackerDB.view == 2 and 2 or 1
@@ -440,9 +440,9 @@ function UI.Refresh()
       Glass.Select(b, (k == 1 and view == 1) or (k > 1 and view == 2 and name == (ns.Core.Spec())))
     end
   end
-  -- Arms and Fury have a raid and a pre-raid order.
-  local _, stage = ns.Core.Spec()
-  local staged = tab ~= "dungeons" and view == 2 and stage ~= nil
+  -- The built-in lists have a raid and a pre-raid order.
+  local _, stage = ns.Core.Spec(view)
+  local staged = tab ~= "dungeons" and stage ~= nil
   frame.stage:SetShown(staged)
   frame.stage:SetText(stage == "prebis" and "Order: Pre-raid" or "Order: Raid")
   for li = 1, Lists.COUNT do
@@ -647,7 +647,7 @@ function UI.Build()
   frame.stage = smallButton(frame, "", 110, 20)
   frame.stage:SetPoint("LEFT", frame.specTabs[3], "RIGHT", 10, 0)
   frame.stage:SetScript("OnClick", function()
-    local _, stage = ns.Core.Spec()
+    local _, stage = ns.Core.Spec(BisTrackerDB.view == 2 and 2 or 1)
     ns.Core.SetStage(stage == "prebis" and "raid" or "prebis", true)
     UI.Refresh()
   end)

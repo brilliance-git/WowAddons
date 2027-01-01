@@ -1,5 +1,5 @@
 {
- "source": "Wowhead WoW: Forever BiS guides, updated 2026-12-29, patch 1.60.1",
+ "source": "Wowhead WoW: Forever BiS guides, patch 1.60.1 (Arms and Fury updated 2026-12-29, Prot 2026-12-23)",
  "arms": {
   "Head": [
    [
@@ -767,6 +767,674 @@
    [
     "Deep Jungle Rifle",
     "Great"
+   ]
+  ]
+ },
+ "prot": {
+  "Head": [
+   [
+    "Greathelm of Glory",
+    "BiS"
+   ],
+   [
+    "Thaloruun, Crown of the Wild King",
+    "BiS Offensive"
+   ],
+   [
+    "Helm of the Unbreakable",
+    "Great"
+   ],
+   [
+    "Helm of Glory",
+    "Great"
+   ],
+   [
+    "Crown of Heroism",
+    "Good"
+   ],
+   [
+    "Helm of the Executioner",
+    "Good"
+   ],
+   [
+    "Faceguard of Heroism",
+    "Good"
+   ],
+   [
+    "Enchanted Thorium Helm",
+    "Option"
+   ],
+   [
+    "Defias Enforcer's Mask",
+    "Option"
+   ]
+  ],
+  "Shoulders": [
+   [
+    "Pauldrons of Glory",
+    "BiS"
+   ],
+   [
+    "Thundercrest Pauldrons",
+    "BiS Non-Set"
+   ],
+   [
+    "Pauldrons of Shattered Summits",
+    "Offensive BiS Non-Set"
+   ],
+   [
+    "Pauldrons of Heroism",
+    "Good"
+   ],
+   [
+    "Spaulders of Containment",
+    "Good"
+   ],
+   [
+    "Ebonsteel Spaulders",
+    "Option"
+   ],
+   [
+    "Razorsteel Shoulders",
+    "Option"
+   ],
+   [
+    "Sentinel's Pauldrons",
+    "Option"
+   ]
+  ],
+  "Back": [
+   [
+    "Cloak of the Unerring",
+    "BiS"
+   ],
+   [
+    "Cloak of the Verdant Conclave",
+    "BiS Alternative"
+   ],
+   [
+    "Regent's Veil",
+    "Great Defensive"
+   ],
+   [
+    "Eskhandar's Pelt",
+    "Great"
+   ],
+   [
+    "Omenfur Pelt",
+    "Great"
+   ],
+   [
+    "Stalwart Cloak",
+    "Good"
+   ],
+   [
+    "Howler's Furs",
+    "Good"
+   ],
+   [
+    "Shifting Cloak",
+    "Option"
+   ],
+   [
+    "Stoneskin Gargoyle Cape",
+    "Option"
+   ],
+   [
+    "Cloak of the Tidemistress",
+    "Option"
+   ]
+  ],
+  "Chest": [
+   [
+    "Breastplate of Glory",
+    "BiS"
+   ],
+   [
+    "Warden's Resolve",
+    "Great"
+   ],
+   [
+    "Dynastic Breastplate",
+    "Great"
+   ],
+   [
+    "Breastplate of the Chromatic Flight",
+    "Great"
+   ],
+   [
+    "Breastplate of Heroism",
+    "Great"
+   ],
+   [
+    "Savage Gladiator Chain",
+    "Good"
+   ],
+   [
+    "Chestguard of Heroism",
+    "Good"
+   ],
+   [
+    "Burnished Pridescales",
+    "Option"
+   ],
+   [
+    "Ornate Adamantium Breastplate",
+    "Option"
+   ]
+  ],
+  "Wrists": [
+   [
+    "Bracers of Royal Authority",
+    "BiS"
+   ],
+   [
+    "Bearclaw Bracers",
+    "BiS"
+   ],
+   [
+    "Berserker Bracers",
+    "Great"
+   ],
+   [
+    "Dream Prison Shackles",
+    "Great"
+   ],
+   [
+    "Wristguards of Heroism",
+    "Great"
+   ],
+   [
+    "Battleborn Armbraces",
+    "Good"
+   ],
+   [
+    "Gargantuan Wristguards",
+    "Option"
+   ],
+   [
+    "Vambraces of the Sadist",
+    "Option"
+   ],
+   [
+    "Spike Crested Bracers",
+    "Option"
+   ]
+  ],
+  "Hands": [
+   [
+    "Gauntlets of Glory",
+    "BiS"
+   ],
+   [
+    "Talons of the Iron Raven",
+    "BiS Non-Set"
+   ],
+   [
+    "Handguards of Glory",
+    "Great"
+   ],
+   [
+    "Great-Horn Gauntlets",
+    "Great"
+   ],
+   [
+    "Chillhowl's Dominion",
+    "Great"
+   ],
+   [
+    "Handguards of Heroism",
+    "Good"
+   ],
+   [
+    "Gauntlets of Heroism",
+    "Good"
+   ],
+   [
+    "Reiver Claws",
+    "Good"
+   ],
+   [
+    "Edgemaster's Handguards",
+    "Option"
+   ],
+   [
+    "Octofinger Gauntlets",
+    "Option"
+   ],
+   [
+    "Stronghold Gauntlets",
+    "Option"
+   ]
+  ],
+  "Waist": [
+   [
+    "Shattering Star Girdle",
+    "BiS"
+   ],
+   [
+    "Winterhide Cinch",
+    "Great"
+   ],
+   [
+    "Frost Giant Belt",
+    "Great"
+   ],
+   [
+    "Valiant's Waistguard",
+    "Great"
+   ],
+   [
+    "Girdle of Extracted Answers",
+    "Good"
+   ],
+   [
+    "Brigam Girdle",
+    "Good"
+   ],
+   [
+    "Belt of Fallen Kingdoms",
+    "Option"
+   ],
+   [
+    "Waistguard of Heroism",
+    "Option"
+   ],
+   [
+    "Handcrafted Mastersmith Girdle",
+    "Option"
+   ]
+  ],
+  "Legs": [
+   [
+    "Mortal King Legguards",
+    "BiS"
+   ],
+   [
+    "Legplates of Glory",
+    "Great"
+   ],
+   [
+    "Legguards of Glory",
+    "Great"
+   ],
+   [
+    "Talusguard Legplates",
+    "Great"
+   ],
+   [
+    "Handcrafted Mastersmith Leggings",
+    "Great"
+   ],
+   [
+    "Azerothium Legplates",
+    "Good"
+   ],
+   [
+    "Legguards of Heroism",
+    "Option"
+   ],
+   [
+    "Legplates of Reinforced Crystal",
+    "Option"
+   ],
+   [
+    "Legplates of Vigilance",
+    "Option"
+   ]
+  ],
+  "Feet": [
+   [
+    "Earthshaker Sabatons",
+    "BiS"
+   ],
+   [
+    "Sabatons of Glory",
+    "Great"
+   ],
+   [
+    "Greaves of Glory",
+    "Great"
+   ],
+   [
+    "Rootbreaker Boots",
+    "Great"
+   ],
+   [
+    "Monolith Sabatons",
+    "Good"
+   ],
+   [
+    "Furbolg Berserker's Boots",
+    "Good"
+   ],
+   [
+    "Sabatons of Heroism",
+    "Good"
+   ],
+   [
+    "Ribsteel Footguards",
+    "Good"
+   ],
+   [
+    "Sapphiron's Scale Boots",
+    "Good"
+   ],
+   [
+    "Grimy Metal Boots",
+    "Option"
+   ]
+  ],
+  "Neck": [
+   [
+    "Gorget of Remorse",
+    "BiS"
+   ],
+   [
+    "Locket of Forbidden Love",
+    "BiS"
+   ],
+   [
+    "Great Bear's Mark",
+    "Great"
+   ],
+   [
+    "Onyxia Tooth Pendant",
+    "Great"
+   ],
+   [
+    "Amulet of the Darkmoon",
+    "Great"
+   ],
+   [
+    "Beads of Ogre Might",
+    "Good"
+   ],
+   [
+    "Mark of Fordring",
+    "Good"
+   ],
+   [
+    "Horn of Ve'han",
+    "Option"
+   ],
+   [
+    "Will of the Martyr",
+    "Option"
+   ],
+   [
+    "Medallion of Grand Marshal Morris",
+    "Option"
+   ]
+  ],
+  "Rings": [
+   [
+    "Band of Fallen Ambition",
+    "BiS"
+   ],
+   [
+    "Gloomrunner's Ring",
+    "BiS"
+   ],
+   [
+    "Warden's Signet of Vigilance",
+    "BiS"
+   ],
+   [
+    "Ring of Violet Diamonds",
+    "BiS"
+   ],
+   [
+    "Warden's Signet of Ferocity",
+    "Great"
+   ],
+   [
+    "Basaltus' Seal",
+    "Great"
+   ],
+   [
+    "Ring of Root and Star",
+    "Great"
+   ],
+   [
+    "Cutthroat's Signet",
+    "Good"
+   ],
+   [
+    "Blackstone Ring",
+    "Good"
+   ],
+   [
+    "Magni's Will",
+    "Good"
+   ],
+   [
+    "Painweaver Band",
+    "Option"
+   ],
+   [
+    "Myrmidon's Signet",
+    "Option"
+   ],
+   [
+    "Band of Flesh",
+    "Option"
+   ],
+   [
+    "Venomvessel Ring",
+    "Option"
+   ]
+  ],
+  "Trinkets": [
+   [
+    "Adaptive Combat Assistant",
+    "BiS"
+   ],
+   [
+    "Royal Seal of Eldre'Thalas",
+    "BiS"
+   ],
+   [
+    "Right Tusk of Umbrinoth",
+    "BiS"
+   ],
+   [
+    "Seed of Eternity",
+    "Great"
+   ],
+   [
+    "Heart of Wyrmthalak",
+    "Great"
+   ],
+   [
+    "Darkmoon Card: Maelstrom",
+    "Great"
+   ],
+   [
+    "Darkmoon Card: Heroism",
+    "Great (Solo play)"
+   ],
+   [
+    "Defender's Grip Stabilizer",
+    "Good"
+   ],
+   [
+    "Behemoth Bones",
+    "Good"
+   ],
+   [
+    "Hand of Justice",
+    "Good"
+   ],
+   [
+    "Blackhand's Breadth",
+    "Good"
+   ],
+   [
+    "The Lion Horn of Stormwind",
+    "Good"
+   ],
+   [
+    "Force of Will",
+    "Option"
+   ]
+  ],
+  "One-handed": [
+   [
+    "Ironfoe",
+    "BiS"
+   ],
+   [
+    "Deathbringer",
+    "BiS"
+   ],
+   [
+    "Amalgamation Splitter",
+    "BiS"
+   ],
+   [
+    "Quel'Shalla, the Perfect Darkness",
+    "Great"
+   ],
+   [
+    "Yjn'raathma, Sword of the Still Wind",
+    "Great"
+   ],
+   [
+    "Stormwraith's Talon",
+    "Great"
+   ],
+   [
+    "Vis'kag the Bloodletter",
+    "Great"
+   ],
+   [
+    "Dreadmire Hatchet",
+    "Good"
+   ],
+   [
+    "Rumination",
+    "Good"
+   ],
+   [
+    "Iceblade Hacker",
+    "Good"
+   ],
+   [
+    "Persuader",
+    "Good"
+   ],
+   [
+    "Felstriker",
+    "Good"
+   ],
+   [
+    "Ironwood Blade",
+    "Good"
+   ],
+   [
+    "Quel'Serrar",
+    "Option"
+   ],
+   [
+    "Mirah's Song",
+    "Option"
+   ],
+   [
+    "Scaleguard Scimitar",
+    "Option"
+   ],
+   [
+    "Dal'Rend's Sacred Charge",
+    "Option"
+   ],
+   [
+    "Thrash Blade",
+    "Option"
+   ]
+  ],
+  "Shields": [
+   [
+    "Bulwark of Lost Seasons",
+    "BiS"
+   ],
+   [
+    "Crystalline Rampart",
+    "Great"
+   ],
+   [
+    "Evergreen Shield",
+    "Great"
+   ],
+   [
+    "Barrow Bastion",
+    "Great"
+   ],
+   [
+    "Blackskull Shield",
+    "Offensive Great"
+   ],
+   [
+    "Intricately Runed Shield",
+    "Good"
+   ],
+   [
+    "Avalanchion's Stony Hide",
+    "Good"
+   ],
+   [
+    "Bloodfur Bulwark",
+    "Option"
+   ],
+   [
+    "Barrier Shield",
+    "Option"
+   ],
+   [
+    "Draconian Deflector",
+    "Option"
+   ]
+  ],
+  "Ranged": [
+   [
+    "Crystalstring Hornbow",
+    "BiS"
+   ],
+   [
+    "Wraithfang Knives",
+    "BiS"
+   ],
+   [
+    "Dragonslayer's Javelin",
+    "Great"
+   ],
+   [
+    "Satyr's Bow",
+    "Great"
+   ],
+   [
+    "Starlight Throwing Knives",
+    "Good"
+   ],
+   [
+    "Deep Jungle Rifle",
+    "Good"
+   ],
+   [
+    "Blackcrow",
+    "Good"
+   ],
+   [
+    "Truesight Rifle",
+    "Option"
+   ],
+   [
+    "Gorewood Bow",
+    "Option"
+   ],
+   [
+    "Precisely Calibrated Boomstick",
+    "Option"
    ]
   ]
  }
