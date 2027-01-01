@@ -722,79 +722,80 @@ Off Hand: 12939  Dal'Rend's Tribal Guardian ; sim -21.4 DPS · guide Good
 # Head
 12640  Lionheart Helm ; sim best · guide Pre-BiS
 13404  Mask of the Unforgiven ; sim -21.4 DPS · dungeon pick · new pick
-284086  Scarlet Executioner's Guise ; sim -23.7 DPS · new pick
-250599  Stalwart Helm ; sim -24.2 DPS · new pick
-20521  Fury Visor ; sim -25.8 DPS · guide Budget Pre-BiS
-12587  Eye of Rend ; sim -28.9 DPS · new pick
-22411  Helm of the Executioner ; sim -29.4 DPS · new pick
-279253  Outlaw's Collar ; sim -34.8 DPS · new pick
+250599  Stalwart Helm ; sim -24.3 DPS · new pick
+284086  Scarlet Executioner's Guise ; sim -24.3 DPS · new pick
+20521  Fury Visor ; sim -25.9 DPS · guide Budget Pre-BiS
+12587  Eye of Rend ; sim -29.5 DPS · new pick
+22411  Helm of the Executioner ; sim -30.0 DPS · new pick
+279253  Outlaw's Collar ; sim -34.9 DPS · new pick
 # Shoulders
 22241  Dark Warder's Pauldrons ; sim best · dungeon pick · guide Pre-BiS
 14503  Death's Clutch ; sim -3.0 DPS · new pick
-16729  Lightforge Spaulders ; sim -6.4 DPS · new pick
+16729  Lightforge Spaulders ; sim -6.5 DPS · new pick
 275737  Hermit's Pauldron ; sim -7.2 DPS · new pick
 277117  Savage Gladiator Shoulders ; sim -7.4 DPS · new pick
 20517  Razorsteel Shoulders ; sim -8.0 DPS · new pick
 12927  Truestrike Shoulders ; sim -8.0 DPS · new pick
-13374  Soulstealer Mantle ; sim -14.3 DPS · new pick
+13374  Soulstealer Mantle ; sim -14.4 DPS · new pick
 # Back
 272414  Howler's Furs ; sim best · guide Pre-BiS
 3475  Cloak of Flames ; sim -8.2 DPS · new pick
 272411  Arcanoweave Cloak ; sim -8.2 DPS · new pick
 272415  Stalwart Cloak ; sim -8.2 DPS · new pick
 13340  Cape of the Black Baron ; sim -9.3 DPS · dungeon pick · new pick
-11626  Blackveil Cape ; sim -11.5 DPS · new pick
-22337  Shroud of Domination ; sim -12.4 DPS · new pick
+11626  Blackveil Cape ; sim -12.1 DPS · new pick
+22337  Shroud of Domination ; sim -13.0 DPS · new pick
 18734  Pale Moon Cloak ; sim -13.1 DPS · new pick
 # Chest
 252484  Timbermaw Tunic ; sim best · guide Amazing (Pre-BiS)
 11726  Savage Gladiator Chain ; sim -8.1 DPS · guide Good (Budget Pre-BiS)
-252483  Dawn Armor ; sim -10.3 DPS · new pick
+252483  Dawn Armor ; sim -10.9 DPS · new pick
 12757  Breastplate of Bloodthirst ; sim -12.7 DPS · new pick
 13944  Tombstone Breastplate ; sim -12.8 DPS · dungeon pick · new pick
 18530  Ogre Forged Hauberk ; sim -14.8 DPS · new pick
 226862  Breastplate of Heroism ; sim -18.7 DPS · new pick
-16721  Shadowcraft Tunic ; sim -25.0 DPS · new pick
+16721  Shadowcraft Tunic ; sim -25.6 DPS · new pick
 # Wrists
 13400  Vambraces of the Sadist ; sim best · dungeon pick · guide Pre-BiS
 12936  Battleborn Armbraces ; sim -4.0 DPS · new pick
 16735  Bracers of Valor ; sim -7.6 DPS · new pick
-280010  Gargantuan Wristguards ; sim -7.7 DPS · new pick
-280061  Spike Crested Bracers ; sim -7.8 DPS · new pick
+280010  Gargantuan Wristguards ; sim -7.8 DPS · new pick
+280061  Spike Crested Bracers ; sim -7.9 DPS · new pick
 13211  Slashclaw Bracers ; sim -9.3 DPS · new pick
-12966  Blackmist Armguards ; sim -9.9 DPS · new pick
+12966  Blackmist Armguards ; sim -10.0 DPS · new pick
 274599  Oathbound Bracers ; sim -10.0 DPS · new pick
 # Hands
-15063  Devilsaur Gauntlets ; sim best · guide Pre-BiS
-19049  Timbermaw Brawlers ; sim best · new pick
 226861  Gauntlets of Heroism ; sim best · new pick
-13162  Reiver Claws ; sim -1.2 DPS · dungeon pick · new pick
-14615  Bloodmail Gauntlets ; sim -1.2 DPS · new pick
-13957  Gargoyle Slashers ; sim -1.7 DPS · new pick
-18722  Death Grips ; sim -3.6 DPS · new pick
-21278  Stormshroud Gloves ; sim -7.5 DPS · new pick
+19049  Timbermaw Brawlers ; sim best · new pick
+15063  Devilsaur Gauntlets ; sim -3.5 DPS · guide Pre-BiS
+13162  Reiver Claws ; sim -4.7 DPS · dungeon pick · new pick
+14615  Bloodmail Gauntlets ; sim -4.7 DPS · new pick
+13957  Gargoyle Slashers ; sim -5.2 DPS · new pick
+18722  Death Grips ; sim -7.1 DPS · new pick
+21278  Stormshroud Gloves ; sim -11.0 DPS · new pick
 # Waist
 272403  Valiant's Waistguard ; sim best · guide Pre-BiS
-19044  Might of the Timbermaw ; sim -0.2 DPS · new pick
+19044  Might of the Timbermaw ; sim -0.8 DPS · new pick
 13959  Omokk's Girth Restrainer ; sim -2.6 DPS · new pick
-18393  Warpwood Binding ; sim -4.4 DPS · dungeon pick · new pick
+18393  Warpwood Binding ; sim -5.0 DPS · dungeon pick · new pick
 13252  Cloudrunner Girdle ; sim -5.4 DPS · new pick
-252473  Prowler's Leather Waistguard ; sim -6.2 DPS · new pick
-22232  Marksman's Girdle ; sim -9.2 DPS · new pick
+252473  Prowler's Leather Waistguard ; sim -6.3 DPS · new pick
+22232  Marksman's Girdle ; sim -9.8 DPS · new pick
 13077  Girdle of Uther ; sim -11.0 DPS · new pick
 # Legs
 22385  Titanic Leggings ; sim best · new pick
-15062  Devilsaur Leggings ; sim -5.8 DPS · guide Pre-BiS
-12963  Blademaster Leggings ; sim -27.3 DPS · dungeon pick · new pick
+12963  Blademaster Leggings ; sim -27.4 DPS · dungeon pick · new pick
 18736  Plaguehound Leggings ; sim -28.0 DPS · new pick
-14554  Cloudkeeper Legplates ; sim -30.6 DPS · new pick
-15065  Warbear Woolies ; sim -31.2 DPS · new pick
-276746  Defias Enforcer's Legguards ; sim -33.5 DPS · new pick
-279265  Azerothium Legplates ; sim -34.1 DPS · new pick
+14554  Cloudkeeper Legplates ; sim -30.7 DPS · new pick
+15065  Warbear Woolies ; sim -31.3 DPS · new pick
+276746  Defias Enforcer's Legguards ; sim -33.6 DPS · new pick
+279265  Azerothium Legplates ; sim -34.2 DPS · new pick
+226859  Legplates of Heroism ; sim -35.6 DPS · new pick
+15062  Devilsaur Leggings ; sim -35.8 DPS · guide Pre-BiS
 # Feet
 226857  Battleboots of Heroism ; sim best · guide Pre-BiS
-13967  Windreaver Greaves ; sim -1.9 DPS · dungeon pick · new pick
-14616  Bloodmail Boots ; sim -2.4 DPS · new pick
+13967  Windreaver Greaves ; sim -1.8 DPS · dungeon pick · new pick
+14616  Bloodmail Boots ; sim -2.3 DPS · new pick
 226871  Sabatons of Heroism ; sim -9.2 DPS · new pick
 287033  Furbolg Berserker's Boots ; sim -9.7 DPS · new pick
 16711  Shadowcraft Boots ; sim -11.1 DPS · new pick
@@ -807,7 +808,7 @@ Off Hand: 12939  Dal'Rend's Tribal Guardian ; sim -21.4 DPS · guide Good
 18317  Tempest Talisman ; sim -7.6 DPS · new pick
 22150  Beads of Ogre Might ; sim -9.4 DPS · new pick
 22340  Pendant of Celerity ; sim -10.7 DPS · new pick
-276740  Sentimental Locket ; sim -11.7 DPS · new pick
+276740  Sentimental Locket ; sim -12.3 DPS · new pick
 22403  Nacreous Shell Necklace ; sim -16.3 DPS · new pick
 # Rings
 275981  Warden's Signet of Ferocity ; sim best · guide Great
@@ -825,20 +826,20 @@ Off Hand: 12939  Dal'Rend's Tribal Guardian ; sim -21.4 DPS · guide Good
 11815  Hand of Justice ; sim best · dungeon pick · guide BiS
 280065  Behemoth Bones ; sim -6.5 DPS · new pick
 18537  Counterattack Lodestone ; sim -7.6 DPS · new pick
-280060  Lucky Shovelnose Tuft ; sim -9.3 DPS · new pick
+280060  Lucky Shovelnose Tuft ; sim -9.4 DPS · new pick
 272437  Adaptive Combat Assistant ; sim -9.7 DPS · new pick
 18370  Vigilance Charm ; sim -9.9 DPS · new pick
-13213  Smolderweb's Eye ; sim -15.9 DPS · new pick
+13213  Smolderweb's Eye ; sim -16.0 DPS · new pick
 13382  Cannonball Runner ; sim -16.0 DPS · guide Situational AoE (Undead)
-13209  Seal of the Dawn ; sim -17.7 DPS · guide Situational (BiS Undead)
+13209  Seal of the Dawn ; sim -17.8 DPS · guide Situational (BiS Undead)
 # Two-handed
 Two Hand: 647  Destiny ; sim best · guide Amazing (Pre-BiS)
-Two Hand: 12592  Blackblade of Shahram ; sim -28.5 DPS · new pick
+Two Hand: 12592  Blackblade of Shahram ; sim -28.4 DPS · new pick
 Two Hand: 13505  Runeblade of Baron Rivendare ; sim -47.3 DPS · added (not in the guide)
-Two Hand: 12784  Arcanite Reaper ; sim -63.2 DPS · new pick
-Two Hand: 279260  Forest Defender's Axe ; sim -72.8 DPS · new pick
-Two Hand: 13163  Relentless Scythe ; sim -80.8 DPS · dungeon pick · new pick
-Two Hand: 18520  Barbarous Blade ; sim -83.5 DPS · guide Budget Pre-BiS
+Two Hand: 12784  Arcanite Reaper ; sim -63.3 DPS · new pick
+Two Hand: 279260  Forest Defender's Axe ; sim -72.9 DPS · new pick
+Two Hand: 13163  Relentless Scythe ; sim -80.9 DPS · dungeon pick · new pick
+Two Hand: 18520  Barbarous Blade ; sim -83.6 DPS · guide Budget Pre-BiS
 Two Hand: 22314  Huntsman's Harpoon ; sim -91.0 DPS · new pick
 # Ranged
 2100  Precisely Calibrated Boomstick ; sim best · new pick
@@ -846,7 +847,7 @@ Two Hand: 22314  Huntsman's Harpoon ; sim -91.0 DPS · new pick
 287070  Skypierce Javelin ; sim -1.2 DPS · new pick
 12653  Riphook ; sim -1.7 DPS · new pick
 13139  Guttbuster ; sim -1.8 DPS · new pick
-13173  Flightblade Throwing Axe ; sim -2.2 DPS · new pick
+13173  Flightblade Throwing Axe ; sim -2.3 DPS · new pick
 280020  Deep Jungle Rifle ; sim -3.5 DPS · new pick
 16996  Gorewood Bow ; sim -5.6 DPS · new pick
 12651  Blackcrow ; sim -5.7 DPS · new pick

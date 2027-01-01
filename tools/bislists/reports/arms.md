@@ -333,13 +333,14 @@ Strong on paper, but WoWSims lists no way to get them.
 
 # Arms pre-raid
 
-Best set: 1026.2 DPS, from WoWSims' `prebis_arms`.
+Best set: 1029.7 DPS, from WoWSims' `prebis_arms`.
 
 Changed against WoWSims' set:
 
 - Warden's Signet of Ferocity instead of Don Julio's Band (left off the lists)
 - Precisely Calibrated Boomstick instead of Bloodseeker (left off the lists)
 - Titanic Leggings instead of Devilsaur Leggings (better in this gear)
+- Gauntlets of Heroism instead of Devilsaur Gauntlets (better in this gear)
 
 
 ## Arms pre-raid: item sets
@@ -348,12 +349,12 @@ Several pieces together, against the best set.
 
 | Set | Pieces | Δ DPS |
 |---|---|---|
-| Bloodmail Regalia | Bloodmail Boots, Bloodmail Gauntlets | -0.6 |
-| Devilsaur Armor | Devilsaur Gauntlets, Devilsaur Leggings | -5.8 |
-| Battlegear of Heroism | Battleboots of Heroism, Breastplate of Heroism, Gauntlets of Heroism | -15.2 |
-| The Gladiator | Savage Gladiator Shoulders, Savage Gladiator Chain | -16.2 |
-| Shadowcraft Armor | Shadowcraft Boots, Shadowcraft Tunic | -28.1 |
-| Battlegear of Valor | Bracers of Valor, Legplates of Valor | -46.3 |
+| Battlegear of Heroism | Gauntlets of Heroism, Battleboots of Heroism | +0.0 |
+| Bloodmail Regalia | Bloodmail Boots, Bloodmail Gauntlets | -4.1 |
+| Devilsaur Armor | Devilsaur Gauntlets, Devilsaur Leggings | -9.3 |
+| The Gladiator | Savage Gladiator Shoulders, Savage Gladiator Chain | -16.3 |
+| Shadowcraft Armor | Shadowcraft Boots, Shadowcraft Tunic | -28.6 |
+| Battlegear of Valor | Bracers of Valor, Legplates of Valor | -46.5 |
 
 
 ## Arms pre-raid: Head
@@ -362,16 +363,16 @@ Several pieces together, against the best set.
 |---|---|---|---|---|
 | 1 | Lionheart Helm (12640) | +0.0 | 205 | Pre-BiS |
 | 2 | Mask of the Unforgiven (13404) | -21.4 | 133 | — |
-| 3 | Scarlet Executioner's Guise (284086) | -23.7 | 128 | — |
-| 4 | Stalwart Helm (250599) | -24.2 | 127 | — |
-| 5 | Fury Visor (20521) | -25.8 | 122 | Budget Pre-BiS |
-| 6 | Eye of Rend (12587) | -28.9 | 107 | — |
-| 7 | Helm of the Executioner (22411) | -29.4 | 108 | — |
-| 8 | Outlaw's Collar (279253) | -34.8 | 86 | — |
-| cut | Ragefury Eyepatch (11735) | -37.4 | 78 | — |
-| cut | Crown of Tyranny (13359) | -44.1 | 72 | — |
-| cut | Dinofrill Casque (280019) | -46.5 | 62 | — |
-| cut | Enchanted Thorium Helm (12620) | -57.3 | 26 | — |
+| 3 | Stalwart Helm (250599) | -24.3 | 127 | — |
+| 4 | Scarlet Executioner's Guise (284086) | -24.3 | 128 | — |
+| 5 | Fury Visor (20521) | -25.9 | 122 | Budget Pre-BiS |
+| 6 | Eye of Rend (12587) | -29.5 | 107 | — |
+| 7 | Helm of the Executioner (22411) | -30.0 | 108 | — |
+| 8 | Outlaw's Collar (279253) | -34.9 | 86 | — |
+| cut | Ragefury Eyepatch (11735) | -37.5 | 78 | — |
+| cut | Crown of Tyranny (13359) | -44.2 | 72 | — |
+| cut | Dinofrill Casque (280019) | -46.6 | 62 | — |
+| cut | Enchanted Thorium Helm (12620) | -57.4 | 26 | — |
 
 ## Arms pre-raid: Shoulders
 
@@ -379,13 +380,13 @@ Several pieces together, against the best set.
 |---|---|---|---|---|
 | 1 | Dark Warder's Pauldrons (22241) | +0.0 | 54 | Pre-BiS |
 | 2 | Death's Clutch (14503) | -3.0 | 70 | — |
-| 3 | Lightforge Spaulders (16729) | -6.4 | 74 | — |
+| 3 | Lightforge Spaulders (16729) | -6.5 | 74 | — |
 | 4 | Hermit's Pauldron (275737) | -7.2 | 91 | — |
 | 5 | Savage Gladiator Shoulders (277117) | -7.4 | 74 | — |
 | 6 | Razorsteel Shoulders (20517) | -8.0 | 72 | — |
 | 7 | Truestrike Shoulders (12927) | -8.0 | 99 | — |
-| 8 | Soulstealer Mantle (13374) | -14.3 | 50 | — |
-| cut | Dawnbringer Shoulders (12625) | -15.4 | 0 | — |
+| 8 | Soulstealer Mantle (13374) | -14.4 | 50 | — |
+| cut | Dawnbringer Shoulders (12625) | -15.5 | 0 | — |
 
 ## Arms pre-raid: Back
 
@@ -396,12 +397,12 @@ Several pieces together, against the best set.
 | 3 | Arcanoweave Cloak (272411) | -8.2 | 50 | — |
 | 4 | Stalwart Cloak (272415) | -8.2 | 50 | — |
 | 5 | Cape of the Black Baron (13340) | -9.3 | 46 | — |
-| 6 | Blackveil Cape (11626) | -11.5 | 38 | — |
-| 7 | Shroud of Domination (22337) | -12.4 | 37 | — |
+| 6 | Blackveil Cape (11626) | -12.1 | 38 | — |
+| 7 | Shroud of Domination (22337) | -13.0 | 37 | — |
 | 8 | Pale Moon Cloak (18734) | -13.1 | 35 | — |
 | cut | Heliotrope Cloak (18496) | -13.4 | 32 | — |
-| cut | Stoneskin Gargoyle Cape (13397) | -18.3 | 29 | — |
-| cut | Mighty Cloak (10148) | -26.9 | 0 | — |
+| cut | Stoneskin Gargoyle Cape (13397) | -18.9 | 29 | — |
+| cut | Mighty Cloak (10148) | -27.0 | 0 | — |
 
 ## Arms pre-raid: Chest
 
@@ -409,17 +410,17 @@ Several pieces together, against the best set.
 |---|---|---|---|---|
 | 1 | Timbermaw Tunic (252484) | +0.0 | 137 | Amazing (Pre-BiS) |
 | 2 | Savage Gladiator Chain (11726) | -8.1 | 109 | Good (Budget Pre-BiS) |
-| 3 | Dawn Armor (252483) | -10.3 | 148 | — |
+| 3 | Dawn Armor (252483) | -10.9 | 148 | — |
 | 4 | Breastplate of Bloodthirst (12757) | -12.7 | 139 | — |
 | 5 | Tombstone Breastplate (13944) | -12.8 | 91 | — |
 | 6 | Ogre Forged Hauberk (18530) | -14.8 | 85 | — |
 | 7 | Breastplate of Heroism (226862) | -18.7 | 119 | — |
-| 8 | Shadowcraft Tunic (16721) | -25.0 | 86 | — |
-| cut | Icemail Jerkin (1981) | -26.2 | 93 | — |
-| cut | Furbolg Rib Protector (280084) | -29.8 | 111 | — |
-| cut | Burnished Pridescales (280073) | -30.4 | 86 | — |
-| cut | Robes of Dark Summons (280057) | -41.1 | 91 | — |
-| cut | Dark Iron Plate (11604) | -41.5 | 0 | — |
+| 8 | Shadowcraft Tunic (16721) | -25.6 | 86 | — |
+| cut | Icemail Jerkin (1981) | -26.8 | 93 | — |
+| cut | Furbolg Rib Protector (280084) | -30.4 | 111 | — |
+| cut | Burnished Pridescales (280073) | -30.5 | 86 | — |
+| cut | Robes of Dark Summons (280057) | -41.8 | 91 | — |
+| cut | Dark Iron Plate (11604) | -42.2 | 0 | — |
 
 ## Arms pre-raid: Wrists
 
@@ -428,10 +429,10 @@ Several pieces together, against the best set.
 | 1 | Vambraces of the Sadist (13400) | +0.0 | 48 | Pre-BiS |
 | 2 | Battleborn Armbraces (12936) | -4.0 | 83 | — |
 | 3 | Bracers of Valor (16735) | -7.6 | 21 | — |
-| 4 | Gargantuan Wristguards (280010) | -7.7 | 60 | — |
-| 5 | Spike Crested Bracers (280061) | -7.8 | 65 | — |
+| 4 | Gargantuan Wristguards (280010) | -7.8 | 60 | — |
+| 5 | Spike Crested Bracers (280061) | -7.9 | 65 | — |
 | 6 | Slashclaw Bracers (13211) | -9.3 | 63 | — |
-| 7 | Blackmist Armguards (12966) | -9.9 | 61 | — |
+| 7 | Blackmist Armguards (12966) | -10.0 | 61 | — |
 | 8 | Oathbound Bracers (274599) | -10.0 | 56 | — |
 | cut | Time-Forgotten Bindings (287041) | -13.4 | 50 | — |
 
@@ -439,61 +440,61 @@ Several pieces together, against the best set.
 
 | # | Item | Δ DPS | EP | Guide |
 |---|---|---|---|---|
-| 1 | Devilsaur Gauntlets (15063) | +0.0 | 60 | Pre-BiS |
+| 1 | Gauntlets of Heroism (226861) | +0.0 | 72 | — |
 | 2 | Timbermaw Brawlers (19049) | +0.0 | 71 | — |
-| 3 | Gauntlets of Heroism (226861) | +0.0 | 72 | — |
-| 4 | Reiver Claws (13162) | -1.2 | 57 | — |
-| 5 | Bloodmail Gauntlets (14615) | -1.2 | 57 | — |
-| 6 | Gargoyle Slashers (13957) | -1.7 | 54 | — |
-| 7 | Death Grips (18722) | -3.6 | 74 | — |
-| 8 | Stormshroud Gloves (21278) | -7.5 | 83 | — |
-| cut | Gauntlets of Accuracy (18349) | -8.8 | 77 | — |
-| cut | Voone's Vice Grips (13963) | -13.1 | 91 | — |
-| cut | Stonegrip Gauntlets (13072) | -14.2 | 20 | — |
-| cut | Dreadmist Wraps (16705) | -17.9 | 50 | — |
+| 3 | Devilsaur Gauntlets (15063) | -3.5 | 60 | Pre-BiS |
+| 4 | Reiver Claws (13162) | -4.7 | 57 | — |
+| 5 | Bloodmail Gauntlets (14615) | -4.7 | 57 | — |
+| 6 | Gargoyle Slashers (13957) | -5.2 | 54 | — |
+| 7 | Death Grips (18722) | -7.1 | 74 | — |
+| 8 | Stormshroud Gloves (21278) | -11.0 | 83 | — |
+| cut | Gauntlets of Accuracy (18349) | -12.3 | 77 | — |
+| cut | Voone's Vice Grips (13963) | -16.6 | 91 | — |
+| cut | Stonegrip Gauntlets (13072) | -17.7 | 20 | — |
+| cut | Dreadmist Wraps (16705) | -21.4 | 50 | — |
 
 ## Arms pre-raid: Waist
 
 | # | Item | Δ DPS | EP | Guide |
 |---|---|---|---|---|
 | 1 | Valiant's Waistguard (272403) | +0.0 | 73 | Pre-BiS |
-| 2 | Might of the Timbermaw (19044) | -0.2 | 71 | — |
+| 2 | Might of the Timbermaw (19044) | -0.8 | 71 | — |
 | 3 | Omokk's Girth Restrainer (13959) | -2.6 | 63 | — |
-| 4 | Warpwood Binding (18393) | -4.4 | 55 | — |
+| 4 | Warpwood Binding (18393) | -5.0 | 55 | — |
 | 5 | Cloudrunner Girdle (13252) | -5.4 | 53 | — |
-| 6 | Prowler's Leather Waistguard (252473) | -6.2 | 52 | — |
-| 7 | Marksman's Girdle (22232) | -9.2 | 87 | — |
+| 6 | Prowler's Leather Waistguard (252473) | -6.3 | 52 | — |
+| 7 | Marksman's Girdle (22232) | -9.8 | 87 | — |
 | 8 | Girdle of Uther (13077) | -11.0 | 36 | — |
-| cut | Brigam Girdle (13142) | -11.5 | 81 | — |
-| cut | Ban'thok Sash (11662) | -20.7 | 50 | — |
-| cut | Clutch of Andros (13956) | -20.7 | 50 | — |
+| cut | Brigam Girdle (13142) | -11.6 | 81 | — |
+| cut | Ban'thok Sash (11662) | -21.3 | 50 | — |
+| cut | Clutch of Andros (13956) | -21.3 | 50 | — |
 
 ## Arms pre-raid: Legs
 
 | # | Item | Δ DPS | EP | Guide |
 |---|---|---|---|---|
 | 1 | Titanic Leggings (22385) | +0.0 | 199 | — |
-| 2 | Devilsaur Leggings (15062) | -5.8 | 78 | Pre-BiS |
-| 3 | Blademaster Leggings (12963) | -27.3 | 107 | — |
-| 4 | Plaguehound Leggings (18736) | -28.0 | 103 | — |
-| 5 | Cloudkeeper Legplates (14554) | -30.6 | 79 | — |
-| 6 | Warbear Woolies (15065) | -31.2 | 93 | — |
-| 7 | Defias Enforcer's Legguards (276746) | -33.5 | 86 | — |
-| 8 | Azerothium Legplates (279265) | -34.1 | 84 | — |
-| cut | Legplates of Heroism (226859) | -35.0 | 81 | — |
-| cut | Legplates of Reinforced Crystal (280024) | -42.2 | 72 | — |
-| cut | Handcrafted Mastersmith Leggings (13498) | -43.1 | 71 | — |
-| cut | Legplates of Valor (16732) | -43.4 | 70 | — |
-| cut | Eldritch Reinforced Legplates (18380) | -44.5 | 65 | — |
-| cut | Enchanted Thorium Leggings (12619) | -50.2 | 44 | — |
+| 2 | Blademaster Leggings (12963) | -27.4 | 107 | — |
+| 3 | Plaguehound Leggings (18736) | -28.0 | 103 | — |
+| 4 | Cloudkeeper Legplates (14554) | -30.7 | 79 | — |
+| 5 | Warbear Woolies (15065) | -31.3 | 93 | — |
+| 6 | Defias Enforcer's Legguards (276746) | -33.6 | 86 | — |
+| 7 | Azerothium Legplates (279265) | -34.2 | 84 | — |
+| 8 | Legplates of Heroism (226859) | -35.6 | 81 | — |
+| 9 | Devilsaur Leggings (15062) | -35.8 | 78 | Pre-BiS |
+| cut | Legplates of Reinforced Crystal (280024) | -42.3 | 72 | — |
+| cut | Handcrafted Mastersmith Leggings (13498) | -43.2 | 71 | — |
+| cut | Legplates of Valor (16732) | -43.5 | 70 | — |
+| cut | Eldritch Reinforced Legplates (18380) | -44.6 | 65 | — |
+| cut | Enchanted Thorium Leggings (12619) | -50.4 | 44 | — |
 
 ## Arms pre-raid: Feet
 
 | # | Item | Δ DPS | EP | Guide |
 |---|---|---|---|---|
 | 1 | Battleboots of Heroism (226857) | +0.0 | 94 | Pre-BiS |
-| 2 | Windreaver Greaves (13967) | -1.9 | 86 | — |
-| 3 | Bloodmail Boots (14616) | -2.4 | 84 | — |
+| 2 | Windreaver Greaves (13967) | -1.8 | 86 | — |
+| 3 | Bloodmail Boots (14616) | -2.3 | 84 | — |
 | 4 | Sabatons of Heroism (226871) | -9.2 | 62 | — |
 | 5 | Furbolg Berserker's Boots (287033) | -9.7 | 55 | — |
 | 6 | Shadowcraft Boots (16711) | -11.1 | 52 | — |
@@ -514,9 +515,9 @@ Several pieces together, against the best set.
 | 4 | Tempest Talisman (18317) | -7.6 | 32 | — |
 | 5 | Beads of Ogre Might (22150) | -9.4 | 74 | — |
 | 6 | Pendant of Celerity (22340) | -10.7 | 68 | — |
-| 7 | Sentimental Locket (276740) | -11.7 | 66 | — |
+| 7 | Sentimental Locket (276740) | -12.3 | 66 | — |
 | 8 | Nacreous Shell Necklace (22403) | -16.3 | 50 | — |
-| cut | Star of Mystaria (12103) | -16.6 | 65 | — |
+| cut | Star of Mystaria (12103) | -16.7 | 65 | — |
 | cut | Horn of Ve'han (275736) | -18.1 | 65 | — |
 
 ## Arms pre-raid: Rings
@@ -532,10 +533,10 @@ Several pieces together, against the best set.
 | 7 | Tarnished Elven Ring (18500) | -1.6 | 68 | — |
 | 8 | Signet of the Soulless Rider (284102) | -5.8 | 56 | — |
 | cut | Ring of Demonic Guile (18314) | -7.1 | 50 | — |
-| cut | Rune Band of Wizardry (22339) | -7.7 | 50 | — |
+| cut | Rune Band of Wizardry (22339) | -7.8 | 50 | — |
 | cut | Venomvessel Ring (280015) | -8.0 | 55 | — |
-| cut | Painweaver Band (13098) | -13.6 | 44 | — |
-| cut | Ring of Protection (15855) | -26.9 | 0 | — |
+| cut | Painweaver Band (13098) | -13.7 | 44 | — |
+| cut | Ring of Protection (15855) | -27.0 | 0 | — |
 
 ## Arms pre-raid: Trinkets
 
@@ -547,35 +548,35 @@ Several pieces together, against the best set.
 | 4 | Hand of Justice (11815) | +0.0 | 12 | BiS |
 | 5 | Behemoth Bones (280065) | -6.5 | 34 | — |
 | 6 | Counterattack Lodestone (18537) | -7.6 | 30 | — |
-| 7 | Lucky Shovelnose Tuft (280060) | -9.3 | 24 | — |
+| 7 | Lucky Shovelnose Tuft (280060) | -9.4 | 24 | — |
 | 8 | Adaptive Combat Assistant (272437) | -9.7 | 17 | — |
 | 9 | Vigilance Charm (18370) | -9.9 | 22 | — |
-| 10 | Smolderweb's Eye (13213) | -15.9 | 50 | — |
+| 10 | Smolderweb's Eye (13213) | -16.0 | 50 | — |
 | 11 | Cannonball Runner (13382) | -16.0 | 25 | Situational AoE (Undead) |
-| 12 | Seal of the Dawn (13209) | -17.7 | 0 | Situational (BiS Undead) |
+| 12 | Seal of the Dawn (13209) | -17.8 | 0 | Situational (BiS Undead) |
 | cut | Frozen Heart of the Mountain (249469) | -16.2 | 45 | — |
-| cut | Shard of the Splithooves (10659) | -17.7 | 0 | — |
-| cut | Demon's Blood (10779) | -17.7 | 0 | — |
+| cut | Shard of the Splithooves (10659) | -17.8 | 0 | — |
+| cut | Demon's Blood (10779) | -17.8 | 0 | — |
 
 ## Arms pre-raid: Two-handed
 
 | # | Item | Δ DPS | EP | Guide |
 |---|---|---|---|---|
 | 1 | Destiny (647) | +0.0 | 923 | Amazing (Pre-BiS) |
-| 2 | Blackblade of Shahram (12592) | -28.5 | 994 | — |
+| 2 | Blackblade of Shahram (12592) | -28.4 | 994 | — |
 | 3 | Runeblade of Baron Rivendare (13505) | -47.3 | 994 | added (not in the guide) |
-| 4 | Arcanite Reaper (12784) | -63.2 | 963 | — |
-| 5 | Forest Defender's Axe (279260) | -72.8 | 1068 | — |
-| 6 | Relentless Scythe (13163) | -80.8 | 963 | — |
-| 7 | Barbarous Blade (18520) | -83.5 | 984 | Budget Pre-BiS |
+| 4 | Arcanite Reaper (12784) | -63.3 | 963 | — |
+| 5 | Forest Defender's Axe (279260) | -72.9 | 1068 | — |
+| 6 | Relentless Scythe (13163) | -80.9 | 963 | — |
+| 7 | Barbarous Blade (18520) | -83.6 | 984 | Budget Pre-BiS |
 | 8 | Huntsman's Harpoon (22314) | -91.0 | 926 | — |
-| cut | Flameslash Crescent (280056) | -92.3 | 995 | — |
-| cut | Treant's Bane (18538) | -98.6 | 1081 | — |
-| cut | Legionite Glaive (250619) | -103.7 | 1034 | — |
-| cut | Peacemaker (18725) | -106.0 | 934 | — |
-| cut | Hammer of Thundering Hooves (280018) | -112.2 | 987 | — |
-| cut | Beastslayer's Trident (279910) | -112.6 | 1013 | — |
-| cut | Blade of Hanna (2801) | -168.9 | 1011 | — |
+| cut | Flameslash Crescent (280056) | -92.4 | 995 | — |
+| cut | Treant's Bane (18538) | -98.8 | 1081 | — |
+| cut | Legionite Glaive (250619) | -103.9 | 1034 | — |
+| cut | Peacemaker (18725) | -106.1 | 934 | — |
+| cut | Hammer of Thundering Hooves (280018) | -112.4 | 987 | — |
+| cut | Beastslayer's Trident (279910) | -112.7 | 1013 | — |
+| cut | Blade of Hanna (2801) | -169.2 | 1011 | — |
 
 ## Arms pre-raid: Ranged
 
@@ -586,7 +587,7 @@ Several pieces together, against the best set.
 | 3 | Skypierce Javelin (287070) | -1.2 | 23 | — |
 | 4 | Riphook (12653) | -1.7 | 22 | — |
 | 5 | Guttbuster (13139) | -1.8 | 21 | — |
-| 6 | Flightblade Throwing Axe (13173) | -2.2 | 20 | — |
+| 6 | Flightblade Throwing Axe (13173) | -2.3 | 20 | — |
 | 7 | Deep Jungle Rifle (280020) | -3.5 | 39 | — |
 | 8 | Gorewood Bow (16996) | -5.6 | 10 | — |
 | 9 | Blackcrow (12651) | -5.7 | 51 | — |

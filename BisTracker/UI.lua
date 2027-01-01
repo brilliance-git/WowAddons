@@ -536,15 +536,15 @@ local function buildImport()
   save:SetScript("OnClick", function()
     local ids, missed, slots, tiers = Lists.Parse(f.box:GetText(), Sources.ResolveName)
     -- An empty box would wipe the list: ask for a second click first.
-    if #ids == 0 and #Lists.data[f.li].items > 0 and not f.confirmEmpty then
+    if #ids == 0 and #f.list.items > 0 and not f.confirmEmpty then
       f.confirmEmpty = true
-      ns.Core.print("|cffff8040that would empty " .. Lists.Colored(f.li) .. "|cffff8040.|r Click Save again to do it, or Cancel.")
+      ns.Core.print("|cffff8040that would empty " .. Lists.Colored(f.li, f.list.name) .. "|cffff8040.|r Click Save again to do it, or Cancel.")
       return
     end
     f.confirmEmpty = nil
-    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers)
+    ns.Core.SetList(f.li, f.name:GetText(), ids, slots, tiers, f.list)
     ns.Log.Add("import", "list", f.li, "saved", #ids, "items, unmatched", #missed, missed)
-    ns.Core.print(Lists.Colored(f.li) .. ": saved " .. #ids .. " items.")
+    ns.Core.print(Lists.Colored(f.li, f.list.name) .. ": saved " .. #ids .. " items.")
     if #missed > 0 then
       ns.Core.print("|cffff8040couldn't match " .. #missed .. " line(s)|r (use the item ID or a link for these):")
       for i = 1, math.min(8, #missed) do DEFAULT_CHAT_FRAME:AddMessage("   " .. missed[i]) end
@@ -579,6 +579,7 @@ end
 function UI.Import(li)
   importFrame = importFrame or buildImport()
   importFrame.li = li
+  importFrame.list = Lists.data[li]   -- Save goes here even if you switch spec or order meanwhile
   importFrame.title:SetText("Import " .. Lists.Name(li))
   importFrame.name:SetText(Lists.Name(li))
   importFrame.box:SetText(Lists.Format(Lists.data[li], function(id)

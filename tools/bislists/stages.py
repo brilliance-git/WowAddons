@@ -231,10 +231,9 @@ class Stage:
                 best = max((d, i) for d, i in zip(dps, ids) if d is not None)[1]
                 self.adopt({slot: best}, "left off the lists")
 
-    def improve(self):
-        """Swap in whatever beats the set, until nothing does."""
-        every = [(sec, i) for sec, ids in self.cands.items() for i in ids]
-        scores, _ = self.score(every, 800)
+    def improve(self, scores):
+        """Swap in whatever beats the set, until nothing does. scores (from
+        self.score) pick each slot's five most promising items to retry."""
         for r in range(1, ROUNDS + 1):
             top = []
             for sec in self.cands:
@@ -271,15 +270,20 @@ class Stage:
         B.log("%s %s" % (self.spec["list"], self.conf["title"]))
         self.set_report = []
         self.clear_disallowed()
-        self.improve()
         every = [(sec, i) for sec, ids in self.cands.items() for i in ids]
-        scores, _ = self.score(every, 1500, 100)
-        top = []
-        for sec in self.cands:
-            rows = sorted((k for k in scores if k[0] == sec), key=lambda k: -scores[k][0])
-            top += rows[:9]
-        fresh, self.dps = self.score(top, self.args.iterations * 2, 101)
-        scores.update(fresh)
+        self.improve(self.score(every, 800)[0])
+        for attempt in range(3):
+            scores, _ = self.score(every, 1500, 100)
+            top = []
+            for sec in self.cands:
+                rows = sorted((k for k in scores if k[0] == sec), key=lambda k: -scores[k][0])
+                top += rows[:9]
+            fresh, self.dps = self.score(top, self.args.iterations * 2, 101)
+            scores.update(fresh)
+            # An item that looked weak in an earlier set can win in the final one.
+            if attempt == 2 or max(g for g, _ in scores.values()) <= 2 * MIN_GAIN:
+                break
+            self.improve(dict(scores))
         # The best set's own two rings (trinkets) tie at 0: split them by how
         # each does alone.
         alone = {}
@@ -289,11 +293,12 @@ class Stage:
             da, db = self.sim([self.put(self.base, {slot + 1: None}), self.put(self.base, {slot: None})], 6000, 102)
             alone[a], alone[b] = da, db
         self.worn = {g.get("id") for g in self.base}
-        self.rows = OrderedDict()
+        self.rows, self.missed = OrderedDict(), []
         for sec, ids in self.cands.items():
             rows = [(scores[(sec, i)][0], i) for i in ids if (sec, i) in scores]
             rows.sort(key=lambda x: (x[1] not in self.worn, -x[0], -alone.get(x[1], 0)))
-            # Within sim noise of the best set but not in it: level with it.
+            # A little ahead of the best set is sim noise: level with it.
+            self.missed += [(sec, i, g) for g, i in rows if g > 2 * MIN_GAIN]
             self.rows[sec] = [(min(g, 0.0), i) for g, i in rows]
             self.rows[sec].sort(key=lambda x: (x[1] not in self.worn, -x[0], -alone.get(x[1], 0)))
         return self
@@ -310,6 +315,11 @@ class Stage:
             rep.append("Changed against WoWSims' set:\n")
             rep += ["- %s instead of %s (%s)" % (n, o, why) for o, n, why in self.history]
             rep.append("")
+        if self.missed:
+            rep.append("**Check these:** they beat the best set but weren't swapped in.\n")
+            rep += ["- %s: %s %+.1f DPS" % (sec, self.items[i]["name"], g) for sec, i, g in self.missed]
+            rep.append("")
+            B.log("  WARNING: %d items beat the best set, see the report" % len(self.missed))
         if self.set_report:
             rep.append("\n## %s: item sets\n\nSeveral pieces together, against the best set.\n" % title)
             rep.append("| Set | Pieces | Δ DPS |\n|---|---|---|")

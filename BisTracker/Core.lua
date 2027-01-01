@@ -265,9 +265,10 @@ function Core.Refresh()
   end)
 end
 
--- Replace a list's items (and name, slot overrides, tier labels).
-function Core.SetList(li, name, ids, slots, tiers)
-  local l = BisTrackerDB.lists[li]
+-- Replace a list's items (and name, slot overrides, tier labels). target: the
+-- list itself, when list li may have been switched since.
+function Core.SetList(li, name, ids, slots, tiers, target)
+  local l = target or BisTrackerDB.lists[li]
   if name and name ~= "" then l.name = name end
   l.items = ids
   l.slots = slots or {}
@@ -442,7 +443,7 @@ end
 -- ("raid" or "prebis"); the stage is nil for a list with only one order.
 function Core.Spec()
   local name = BisTrackerDB.lists[2].name
-  local s = seedByName(name)
+  local s = seedByName(name) or seedByName(BisTrackerDB.spec)   -- you can rename a list
   return s and s.spec or name, s and s.stage
 end
 
@@ -535,12 +536,17 @@ local function refreshSeeded()
   -- (/bis restore <list> last).
   db.previousLists = db.previousLists or {}
   local function backup(name, l)
-    if l.seedVersion and db.backupLists[name] then db.previousLists[name] = l else db.backupLists[name] = l end
+    if l.seedVersion and db.backupLists[name] then
+      db.previousLists[name] = l
+      return " last"
+    end
+    db.backupLists[name] = l
+    return ""
   end
-  local updated = {}
+  local updated, restore = {}, {}   -- restore[name] = what /bis restore needs after the name
   local s1 = seed[1]
   if s1 and stale(db.lists[1], s1) then
-    backup(s1.name, db.lists[1])
+    restore[s1.name] = backup(s1.name, db.lists[1])
     db.lists[1] = parsed(s1)
     updated[#updated + 1] = s1
   end
@@ -548,7 +554,7 @@ local function refreshSeeded()
     local saved = db.specLists[s.name]
     if db.lists[2] and db.lists[2].name == s.name then saved = db.lists[2] end
     if stale(saved, s) then
-      backup(s.name, saved)
+      restore[s.name] = backup(s.name, saved)
       local l = parsed(s)
       db.specLists[s.name] = l
       if db.lists[2] == saved then db.lists[2] = l end
@@ -558,7 +564,7 @@ local function refreshSeeded()
   for _, s in ipairs(updated) do
     ns.Log.Add("lists", "updated built-in", s.name, "to version", s.version, "-", s.source or "")
     print("BiS Tracker: the |cffffd100" .. s.name .. "|r list was rebuilt (" .. (s.source or "new version")
-      .. "). |cffffd100/bis restore " .. s.name .. "|r brings back your old one.")
+      .. "). |cffffd100/bis restore " .. s.name .. restore[s.name] .. "|r brings back your old one.")
   end
   if #updated > 0 then Lists.data = db.lists; Lists.Invalidate(); Sources.Invalidate() end
 end
@@ -1054,6 +1060,7 @@ SlashCmdList.BISTRACKER = function(msg)
     local li = tonumber(rest)
     if not li then
       for i = 1, Lists.COUNT do if Lists.Name(i):lower() == rest:lower() then li = i end end
+      if not li and rest ~= "" and ((Core.Spec()) or ""):lower() == rest:lower() then li = 2 end
     end
     if not (li and BisTrackerDB.lists[li]) then
       print("usage: /bis import " .. Lists.Name(1):lower() .. "  or  /bis import " .. Lists.Name(2):lower())
