@@ -809,7 +809,7 @@ local castAt = {}      -- spell name -> GetTime() of your last cast
 local gcdStart = 0     -- when your last cast started the global cooldown
 local slamStart = 0    -- when you started casting Slam
 local slamCast = false -- a Slam cast is running (its cooldown only starts when it ends)
-local function CastingSlam() return slamCast and GetTime() - slamStart < 2 end
+local function CastingSlam() return slamCast and GetTime() - slamStart < 4 end   -- hits can push the cast back
 -- Improved Slam replaces Slam with a faster one that leaves the swing timer
 -- alone. Only then is it worth going before Mortal Strike.
 local function ImprovedSlam()
@@ -851,15 +851,21 @@ local function HamstringRage()
     return specMode == "arms" and db.armsHamstringRage or db.hamstringRage
 end
 
+-- Would a 1.5s global cooldown started at the next chance end before a main spell is ready?
+local function FillerFits()
+    local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
+    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
+        if Known(name) and not (name == S.Slam and CastingSlam()) and ReadyIn(name) < free then return false end
+    end
+    return true
+end
+
 -- Everything but the rage threshold: is this global cooldown free for Hamstring?
 -- Returns true and the reason to show.
 local function HamstringFits()
     if db.hamstring == "off" or not UnitAffectingCombat("player") or IsExecutePhase() then return false end
     if SweepingCharges() > 0 or not Ready(S.Hamstring) then return false end   -- it would waste a charge
-    local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
-    for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
-        if Known(name) and not (name == S.Slam and CastingSlam()) and ReadyIn(name) < free then return false end
-    end
+    if not FillerFits() then return false end
     local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
     if db.hamstring ~= "always" and not wf then return false end
     return true, wf and "Windfury procs" or "filler"
@@ -959,10 +965,10 @@ local function ArmsNextAction()
 
     -- For rage. With enough of it Hamstring is the better filler, so then only
     -- when Hamstring is off or would waste a Sweeping Strikes charge, and never
-    -- in front of Mortal Strike.
+    -- in front of Mortal Strike or Slam.
     local noHam = db.hamstring == "off" or SweepingCharges() > 0
         or (db.hamstring == "wf" and not FindAura("player", S.WindfuryTotem, "HELPFUL"))
-    if (low or (noHam and ReadyIn(S.MortalStrike) >= math.max(0, gcdStart + GCD - GetTime()) + GCD))
+    if (low or (noHam and FillerFits()))
         and Ready(S.RecklessSwings) then
         return S.RecklessSwings, low and "rage" or "filler"
     end
