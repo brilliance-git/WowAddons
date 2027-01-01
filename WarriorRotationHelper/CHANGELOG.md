@@ -1,5 +1,12 @@
 # Warrior Rotation Helper changelog
 
+## 1.14.0
+- Arms follows the wowsims order: Overpower > Slam > Mortal Strike > Rend > Spearing Strike. Before, Rend and Spearing Strike came ahead of Overpower and Slam. The whole update does about 3% more damage in a simplified simulation matched to 13 raid pulls with Windfury Totem, and about 2% without the totem.
+- Arms under 20% health: Overpower > Slam (30+ rage) > Mortal Strike > Execute > Spearing Strike. Slam is new there, Rend is gone.
+- Arms: Reckless Swings only under 30 rage, where you need it. With more, it no longer takes the place of Hamstring or delays Mortal Strike.
+- Arms: Hamstring weave from 30 rage instead of 45. A threshold you set yourself is kept (45 itself is moved once).
+- Arms: Bloodrage is suggested when you have under 30 rage and nothing else can be pressed.
+
 ## 1.13.0
 - Arms: Mortal Strike now comes before Rend and Spearing Strike, in execute phase too. In raid logs those two were the most common reason it was pressed late. Under 30 rage, when you can't afford it, Rend and Spearing Strike still come first.
 - Fixed: a dodged Rend counted as up for 21s, so it wasn't suggested again. It now is, when Overpower lights up at the same moment in Battle Stance, which shows the dodge was yours. A parried Rend still counts as up, because the game doesn't say whose attack was parried.
