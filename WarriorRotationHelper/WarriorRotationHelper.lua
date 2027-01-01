@@ -808,6 +808,16 @@ end
 local castAt = {}      -- spell name -> GetTime() of your last cast
 local gcdStart = 0     -- when your last cast started the global cooldown
 local slamStart = 0    -- when you started casting Slam
+local slamCast = false -- a Slam cast is running (its cooldown only starts when it ends)
+local function CastingSlam() return slamCast and GetTime() - slamStart < 2 end
+-- Improved Slam replaces Slam with a faster one that leaves the swing timer
+-- alone. Only then is it worth going before Mortal Strike.
+local function ImprovedSlam()
+    local id = SpellRef(S.Slam)
+    if type(id) ~= "number" then return false end
+    for _, rank in ipairs(RANKS[S.Slam]) do if id == rank then return false end end
+    return true
+end
 local ON_GCD = { [S.BattleShout] = true, [S.DemoShout] = true, [S.BerserkerRage] = true,
                  [S.DeathWish] = true, [S.Recklessness] = true }
 for name in pairs(ATTACKS) do ON_GCD[name] = true end
@@ -848,7 +858,7 @@ local function HamstringFits()
     if SweepingCharges() > 0 or not Ready(S.Hamstring) then return false end   -- it would waste a charge
     local free = math.max(0, gcdStart + GCD - GetTime()) + GCD
     for _, name in ipairs(specMode == "arms" and { S.MortalStrike, S.Slam } or { S.Bloodthirst, S.Whirlwind }) do
-        if Known(name) and ReadyIn(name) < free then return false end
+        if Known(name) and not (name == S.Slam and CastingSlam()) and ReadyIn(name) < free then return false end
     end
     local wf = FindAura("player", S.WindfuryTotem, "HELPFUL")
     if db.hamstring ~= "always" and not wf then return false end
@@ -900,11 +910,14 @@ local function ArmsNextAction()
 
     -- Slam's global cooldown is only 1s with Improved Slam. Under 20% it is
     -- only worth it with 30+ rage: below that the rage goes to Execute.
-    if not (execute and low) and Ready(S.Slam) then return S.Slam end
+    -- Without the talent it holds up your swing, so Mortal Strike goes first.
+    local slam = not (execute and low) and not CastingSlam() and Ready(S.Slam)
+    if slam and ImprovedSlam() then return S.Slam end
 
     -- Mortal Strike. Short of its 30 rage the list goes on, so Spearing Strike
     -- can build it.
     if Ready(S.MortalStrike) then return S.MortalStrike end
+    if slam then return S.Slam end
 
     if execute then
         if Ready(S.Execute) then return S.Execute end
@@ -944,9 +957,15 @@ local function ArmsNextAction()
         end
     end
 
-    -- Only for rage: with enough of it, Hamstring is the better filler and
-    -- delays nothing.
-    if low and Ready(S.RecklessSwings) then return S.RecklessSwings, "rage" end
+    -- For rage. With enough of it Hamstring is the better filler, so then only
+    -- when Hamstring is off or would waste a Sweeping Strikes charge, and never
+    -- in front of Mortal Strike.
+    local noHam = db.hamstring == "off" or SweepingCharges() > 0
+        or (db.hamstring == "wf" and not FindAura("player", S.WindfuryTotem, "HELPFUL"))
+    if (low or (noHam and ReadyIn(S.MortalStrike) >= math.max(0, gcdStart + GCD - GetTime()) + GCD))
+        and Ready(S.RecklessSwings) then
+        return S.RecklessSwings, low and "rage" or "filler"
+    end
 
     -- Maintain Thunder Clap & Demoralizing Shout (/wrh debuffs)
     if db.armsDebuffs then
@@ -1118,7 +1137,7 @@ local function NextWaiting()
     end
     local best, bestWait
     for _, name in ipairs(candidates) do
-        if Known(name) then
+        if Known(name) and not (name == S.Slam and CastingSlam()) then
             local wait = CooldownLeft(name)
             if not best or wait < bestWait then best, bestWait = name, wait end
         end
@@ -1751,6 +1770,7 @@ SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("UNIT_COMBAT", "target")
 SafeRegister("UNIT_SPELLCAST_SUCCEEDED", "player")
 SafeRegister("UNIT_SPELLCAST_START", "player")   -- Slam's global cooldown starts with its cast
+SafeRegister("UNIT_SPELLCAST_STOP", "player")
 -- Talent/spec/spellbook changes all trigger a spec re-check.
 local SPEC_EVENTS = { PLAYER_TALENT_UPDATE = true, ACTIVE_TALENT_GROUP_CHANGED = true,
                       SPELLS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
@@ -1870,12 +1890,15 @@ local function OnEvent(event, unit, arg1, arg2, arg3)
         NoteAutoAttack()
     elseif event == "UNIT_SPELLCAST_START" then
         local spellID = Clean(arg2)
-        if spellID and SpellNameOf(spellID) == S.Slam then slamStart = GetTime(); gcdStart = slamStart end
+        if spellID and SpellNameOf(spellID) == S.Slam then slamStart = GetTime(); gcdStart = slamStart; slamCast = true end
+    elseif event == "UNIT_SPELLCAST_STOP" then
+        slamCast = false   -- finished or interrupted
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- UNIT_SPELLCAST_SUCCEEDED: unit, castGUID, spellID -> spellID is arg2.
         local spellID = Clean(arg2)
         local name = spellID and SpellNameOf(spellID)
         if name then NoteCastTime(name) end
+        if name == S.Slam then slamCast = false end
         -- Only attacks make a following dodge "yours" (not shouts, stances...).
         if name and ATTACKS[name] then
             lastCast = GetTime()
