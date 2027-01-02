@@ -334,20 +334,42 @@ local function sameSlot(li, x, id, slot)
   return xs == slot
 end
 
--- Owned gear that isn't on list li, in the same slot, with a higher item
--- level than id and at least its quality: a rough stand-in for "better"
--- (the guide doesn't rank it). Quality matters: a blue with a higher item
--- level (Helm of Valor) isn't better than an epic (Lionheart Helm). A Valor
--- piece never hides Heroism; it upgrades into it.
-local function betterOffList(li, id, slot, out)
-  local lvl, q = Lists.levelOf(id), Lists.qualityOf(id)
-  if not (lvl and q) then return end
+-- Is owned item x clearly better than list item id, going by item level and
+-- quality? Quality matters: a blue with a higher item level (Helm of Valor)
+-- isn't better than an epic (Lionheart Helm).
+local function beats(x, id)
+  local xl, xq, l, q = Lists.levelOf(x), Lists.qualityOf(x), Lists.levelOf(id), Lists.qualityOf(id)
+  return (xl and xq and l and q and xl > l and xq >= q) and true or false
+end
+
+local function isValor(x)
+  return Lists.VALOR[x] or (Lists.nameOf and (Lists.nameOf(x) or ""):find(" of Valor$"))
+end
+
+-- Owned gear that isn't on list li but is likely better than the item at
+-- `rank` in `inSlot`. The list doesn't rank it, so item level stands in, and
+-- that's only a rough guide: lists often put a lower item level first. So it
+-- never outranks a BiS pick (the top two for rings and trinkets), and it has
+-- to beat everything ranked below the item too. That way the list's order
+-- holds: an item is never outgrown while one ranked below it isn't.
+-- A Valor piece never hides Heroism; it upgrades into it.
+local function betterOffList(li, r, inSlot, worn, out)
+  if r.rank <= worn or r.tier == "BiS" then return end
   if not index then buildIndex() end
+  local id = inSlot[r.rank]
   for _, x in ipairs(owned()) do
-    if x ~= id and not (index[x] and index[x][li]) and sameSlot(li, x, id, slot) then
-      local xl, xq = Lists.levelOf(x), Lists.qualityOf(x)
-      local valor = Lists.HEROISM[id] and (Lists.VALOR[x] or (Lists.nameOf and (Lists.nameOf(x) or ""):find(" of Valor$")))
-      if xl and xq and xl > lvl and xq >= q and not valor then out[#out + 1] = x end
+    if not (index[x] and index[x][li]) and sameSlot(li, x, id, r.slot)
+      and not (Lists.HEROISM[id] and isValor(x)) then
+      local better = true
+      for i = r.rank, #inSlot do
+        local y = inSlot[i]
+        -- Skip what x can't replace (a shield for a weapon, Heroism for Valor).
+        if sameSlot(li, x, y, r.slot) and not (Lists.HEROISM[y] and isValor(x)) and not beats(x, y) then
+          better = false
+          break
+        end
+      end
+      if better then out[#out + 1] = x end
     end
   end
 end
@@ -356,8 +378,8 @@ end
 -- something ranked higher for the same slot on that list (two higher for
 -- rings and trinkets, since you wear two). Items the guide marks plain "BiS"
 -- count as equal, so owning either co-BiS pick covers the other.
--- Gear you own that isn't on the list counts too when its item level is
--- higher (the guide doesn't rank it, so item level stands in).
+-- Gear you own that isn't on the list can count too, by item level, but never
+-- against a BiS pick (see betterOffList).
 -- A Heroism piece you can reach from your Valor piece counts as owned here
 -- (Lists.ValorFor), so drops ranked below it drop out too.
 -- Returns the better item you own (or will upgrade into), or false.
@@ -374,7 +396,8 @@ function Lists.Outgrown(li, itemID)
     local tiers = Lists.data[li].tiers or {}
     local worn = WORN_TWO[r.slot] and 2 or 1
     local count = 0
-    for i, x in ipairs(Lists.InSlot(li, r.slot)) do
+    local inSlot = Lists.InSlot(li, r.slot)
+    for i, x in ipairs(inSlot) do
       if x ~= itemID and secured(x) and (i < r.rank or (tiers[x] == "BiS" and r.tier == "BiS")) then
         count = count + 1
         if count == 1 then result = x end
@@ -382,7 +405,7 @@ function Lists.Outgrown(li, itemID)
     end
     if count < worn then
       local off = {}
-      betterOffList(li, itemID, r.slot, off)
+      betterOffList(li, r, inSlot, worn, off)
       for _, x in ipairs(off) do
         count = count + 1
         if not result then result = x end
