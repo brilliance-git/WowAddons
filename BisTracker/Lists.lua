@@ -352,19 +352,21 @@ end
 -- never outranks a BiS pick (the top two for rings and trinkets), and it has
 -- to beat everything ranked below the item too. That way the list's order
 -- holds: an item is never outgrown while one ranked below it isn't.
--- A Valor piece never hides Heroism; it upgrades into it.
+-- A Valor piece never hides Heroism, or anything ranked above it: it upgrades
+-- into Heroism.
 local function betterOffList(li, r, inSlot, worn, out)
   if r.rank <= worn or r.tier == "BiS" then return end
   if not index then buildIndex() end
   local id = inSlot[r.rank]
   for _, x in ipairs(owned()) do
-    if not (index[x] and index[x][li]) and sameSlot(li, x, id, r.slot)
-      and not (Lists.HEROISM[id] and isValor(x)) then
+    if not (index[x] and index[x][li]) and sameSlot(li, x, id, r.slot) and beats(x, id) then
       local better = true
       for i = r.rank, #inSlot do
         local y = inSlot[i]
-        -- Skip what x can't replace (a shield for a weapon, Heroism for Valor).
-        if sameSlot(li, x, y, r.slot) and not (Lists.HEROISM[y] and isValor(x)) and not beats(x, y) then
+        -- Skip what x can't replace (a shield for a weapon) and what the game
+        -- hasn't loaded yet.
+        if sameSlot(li, x, y, r.slot) and Lists.levelOf(y) and Lists.qualityOf(y)
+          and (not beats(x, y) or (Lists.HEROISM[y] and isValor(x))) then
           better = false
           break
         end
