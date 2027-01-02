@@ -1,5 +1,9 @@
 # BiS Tracker changelog
 
+## 1.26.2
+- Fixed: a BiS pick could say "(have better)" because you own something that isn't on the list with a higher item level. Item level alone no longer outranks a list's BiS pick (the top two for rings and trinkets).
+- Further down a list, gear that isn't on it now hides an item only when it also beats everything ranked below that item, so an item is no longer hidden while a lower-ranked one still shows. Some items that were hidden come back, in the lists, tooltips, alerts, highlights and dungeon targets.
+
 ## 1.26.1
 - Fixed: a list could be given the name of another built-in list (Arms named Fury, say), and saved copies of the two could then replace each other. `/bis name` and the import window no longer allow it. Your own first list can still be named Prot or Prot pre-raid; it then replaces the copy saved under that name.
 
